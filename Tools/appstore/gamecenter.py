@@ -135,7 +135,7 @@ def main():
             now = datetime.datetime.now(datetime.timezone.utc)
             monday = (now + datetime.timedelta(days=7 - now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
             attrs.update(recurrenceStartDate=monday.strftime("%Y-%m-%dT%H:%M:%S.000Z"), recurrenceDuration="PT168H",      # in hours: Apple refuses P7D and P7DT0H0M0S
-                         recurrenceRule="FREQ=WEEKLY;INTERVAL=1")
+                         recurrenceRule="FREQ=DAILY;INTERVAL=7")      # Apple takes only MINUTELY/HOURLY/DAILY
         return attrs
 
     each("Leaderboard", G["leaderboards"], boards, board,
