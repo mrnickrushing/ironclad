@@ -61,7 +61,10 @@ The project was started from Reel Empire (`~/reelempire`): the platform code (`G
   raiders within 12 m). Each has a `Hint` shown while it rides. Junctions on miles 2 and 6 of each leg (`Core/Sim.Line.cs`,
   `Content.Branches`, `RouteDef.Branches`, `Sim.Throw`, `TakeBranch`; `run.junction`/`switchTo`/`leg`, the branch
   ridden is `boostKind`/`boostMiles`, `Sim.OnBranch`, `MileLength`): main line, cutting, trestle, grade, water stop,
-  telegraph, freight, gulch, fitters' camp. The firebox (`Core/Sim.Boiler.cs`: `Stoke`, `Needle`, `BoilerRate` on every
+  telegraph, freight, gulch, fitters' camp; on mile 9 of each leg the boss's ground (`Content.ArenaMile`, `BranchDef.Arena`,
+  `Sim.Arena`: box canyon, river ford, dry lake duel). First runs: `SlowMo.Hold` at the first junction, `Hud.HandTarget`
+  points at the lever and then the fire door. Boards `ironclad.board.fireman` (`State.bestChain`) and
+  `ironclad.board.gulch` (`State.gulchMiles`); firebox sound `Sfx.TickBoiler` and haptics `Haptics.Rigid/Soft/Heavy/Warning/Tick`. The firebox (`Core/Sim.Boiler.cs`: `Stoke`, `Needle`, `BoilerRate` on every
   gun's cooldown, `Stoked` event; `run.pressure`/`sweet`/`streak`/`steamLeft`). HUD in `UI/Hud.Line.cs` (junction
   panel, route strip, firebox), scenery in `World/TrainView.Line.cs` (built ahead from the junction; `Cleared` keeps
   grass and props out of the gorge and the rock). Tests: `LineTests`, `BoilerTests`. Tactic cards (`CardDef.Behaviour`, once a run, `Needs` a wagon,

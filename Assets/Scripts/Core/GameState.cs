@@ -102,6 +102,7 @@ namespace Ironclad.Core
         public int streak;                  // perfect shovels in a row
         public double steamLeft;            // seconds of a full head of steam
         public int shovels, perfects;
+        public int chain;                   // perfect shovels in a row, full heads of steam and all (the fireman's board)
         public bool trial;                  // the week's trial: its own train, no steel, no workshop      // what a choice taken does to the next miles
         public double surge;                // seconds of Steam Recharge's faster fire left
     }
@@ -150,6 +151,7 @@ namespace Ironclad.Core
         // Counts some of the day's tasks are made of.
         public long crits, fieldBuys, stationsClean, stationsLight, choicesTaken;
         public long perfects, steams, junctions;         // perfect shovels, full heads of steam, switches thrown off the main line
+        public long bestChain, gulchMiles, arenas;      // most perfect shovels in a row, miles rolled through the gulch, bosses beaten on their own ground
         public List<Tally> carKills = new List<Tally>();       // raiders turned back by each kind of wagon
         public int cohort = -1;             // 0..99, fixed per save: which way a test of the shop's timing goes
         public double lastRunSteel;         // what the last run paid (for the Rolling Mill's preview)

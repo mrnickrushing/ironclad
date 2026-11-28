@@ -62,8 +62,10 @@ namespace Ironclad.Tests
             Assert.AreEqual(j.Count, j.Distinct().Count());
             foreach (var b in j.Skip(1)) CollectionAssert.Contains(s.Route.Branches, b, "the line's own branches");
             Assert.AreEqual(s.MileLength, s.JunctionIn, 0.2);
+            bool changed = false; s.Changed += () => changed = true;
             NextMile(s);
             Assert.IsNull(s.Junction);
+            Assert.IsTrue(changed, "the interface hears that the junction is passed");
             Assert.AreEqual(Content.MainLine, s.OnBranch.Id);
             Assert.AreEqual(0, s.State.junctions, "the main line is no branch taken");
             NextMile(s); NextMile(s); NextMile(s);
@@ -187,6 +189,98 @@ namespace Ironclad.Tests
             Assert.AreEqual(6, t.Run.mile);
             Assert.AreEqual(4, t.Junction.Count, "one branch more");
             CollectionAssert.DoesNotContain(t.Junction, "telegraph", "a leg doesn't offer a branch taken on it");
+        }
+
+        /// <summary>Rolls to the mile before the station and takes this ground for the boss there.</summary>
+        static Sim Ground(string arena, params string[] wagons)
+        {
+            var s = Quiet(wagons.Length == 0 ? new[] { "gatling" } : wagons);
+            while (s.Run.mile < Content.ArenaMile) NextMile(s);
+            Assert.IsNotNull(s.Junction, "the line splits for the boss's ground");
+            int at = s.Junction.IndexOf(arena);
+            if (at < 0) { s.Run.junction = new List<string> { Content.MainLine, arena }; at = 1; }
+            Assert.IsTrue(s.Throw(at));
+            NextMile(s);
+            Assert.IsTrue(s.BossMile);
+            Assert.AreEqual(arena, s.Arena.Id);
+            return s;
+        }
+
+        static EnemyState RideOutBoss(Sim s)
+        {
+            for (int i = 0; i < 30 && !s.Run.enemies.Exists(e => Content.Enemy(e.kind).Boss); i++) s.Tick(0.1);
+            return s.Run.enemies.Find(e => Content.Enemy(e.kind).Boss);
+        }
+
+        [Test]
+        public void TheMileBeforeEachStationOffersTheBosssGround()
+        {
+            var s = Quiet("gatling");
+            while (s.Run.mile < Content.ArenaMile) NextMile(s);
+            var j = s.Junction;
+            Assert.IsNotNull(j);
+            Assert.AreEqual(Content.MainLine, j[0]);
+            Assert.AreEqual(3, j.Count);
+            foreach (var b in j.Skip(1)) Assert.IsTrue(Content.Branch(b).Arena, b + " is a boss's ground");
+            foreach (var r in Content.Routes) foreach (var b in r.Branches) Assert.IsFalse(Content.Branch(b).Arena, "the line's own junctions never offer a boss's ground");
+            NextMile(s);
+            Assert.IsTrue(s.BossMile);
+            Assert.IsNull(s.Arena, "left alone: the open main line");
+        }
+
+        [Test]
+        public void InTheBoxCanyonTheBossComesAlongTheTrackAndTakesMore()
+        {
+            var s = Ground("boxcanyon", "gatling", "mortar");
+            var b = RideOutBoss(s);
+            Assert.IsNotNull(b);
+            Assert.Less(System.Math.Abs(b.z), 1.5, "on the rails");
+            double hp = b.hp;
+            s.Run.enemies.ForEach(e => e.stun = 99);
+            // The same blow on open ground and in the canyon.
+            typeof(Sim).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, new object[] { b, 10.0, false });
+            Assert.AreEqual(14, hp - b.hp, 1e-6, "+40% in the canyon");
+        }
+
+        [Test]
+        public void AtTheFordRaidersWadeUpBesideTheTrainAndThePurseIsDoubled()
+        {
+            var s = Ground("ford", "gatling");
+            var boss = RideOutBoss(s);
+            Assert.Greater(boss.z, 0, "the boss holds the far bank");
+            s.Run.enemies.Clear();
+            Arrive(s, "outrider", 30);
+            var near = s.Run.enemies.Where(e => e.z < 0).ToList();
+            Assert.Greater(near.Count, 0);
+            foreach (var e in near) Assert.Less(-e.z, Content.SpawnRing * 0.5, "close in, out of the river");
+            Assert.AreEqual(2, s.OnBranch.Steel);
+        }
+
+        [Test]
+        public void TheDryLakeIsADuelForAnExtraSeal()
+        {
+            var plain = Quiet("gatling");
+            while (plain.Run.mile < Content.StationEvery) NextMile(plain);
+            var b0 = RideOutBoss(plain);
+            var s = Ground("drylake", "gatling");
+            Assert.AreEqual(0, s.Run.queue.Count, "no riders");
+            var b = RideOutBoss(s);
+            Assert.AreEqual(1, s.Run.enemies.Count, "and no escort: it comes alone");
+            Assert.AreEqual(b0.hpMax * 1.6, b.hpMax, b0.hpMax * 1e-6, "but 60% tougher");
+            long seals = s.State.seals;
+            typeof(Sim).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, new object[] { b, b.hp * 2, false });
+            Assert.AreEqual(seals + 2, s.State.seals, "its own seal and one more");
+            Assert.AreEqual(1, s.State.arenas);
+        }
+
+        [Test]
+        public void MilesThroughTheGulchAreCounted()
+        {
+            var s = Take("gulch");
+            NextMile(s); NextMile(s);
+            Assert.AreEqual(2, s.State.gulchMiles);
+            NextMile(s);
+            Assert.AreEqual(2, s.State.gulchMiles, "not on the main line");
         }
 
         [Test]

@@ -17,7 +17,7 @@ namespace Ironclad.Game
 
         // ---- the junction ----
 
-        Text _junctionTime; Image _junctionFill; string _junctionShown;
+        Text _junctionTime; Image _junctionFill; string _junctionShown; RectTransform _firstLever;
 
         void BuildJunction()
         {
@@ -30,8 +30,9 @@ namespace Ironclad.Game
             string key = s.Run.mile + "|" + string.Join(",", j);
             if (_junctionShown != key) { _junctionShown = key; box.gameObject.AddComponent<PopIn>(); Sfx.Play("open", 0.6f); Haptics.Light(); }
             var b = box.rectTransform;
-            var rib = Ui.Ribbon("R", b, Ui.Blue); rib.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-30, -4), new Vector2(420, 80));
-            var t = Ui.Label("T", rib.transform, "JUNCTION AHEAD", 32, Color.white); t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(30, 16); t.rectTransform.offsetMax = new Vector2(-30, 0); t.Stroke(2f);
+            bool arena = j.Count > 1 && Content.Branch(j[1]) != null && Content.Branch(j[1]).Arena;      // where the boss is fought
+            var rib = Ui.Ribbon("R", b, arena ? Ui.Coral : Ui.Blue); rib.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-30, -4), new Vector2(420, 80));
+            var t = Ui.Label("T", rib.transform, arena ? "CHOOSE THE GROUND" : "JUNCTION AHEAD", 32, Color.white); t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(30, 16); t.rectTransform.offsetMax = new Vector2(-30, 0); t.Stroke(2f);
             var timer = Ui.Img("Timer", b, new Color(0, 0, 0, 0.12f), true); timer.sprite = Ui.Round; timer.rectTransform.Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-40, -26), new Vector2(64, 64));
             _junctionFill = Ui.Img("Fill", timer.transform, Ui.Gold); _junctionFill.sprite = Ui.Round; _junctionFill.rectTransform.Fill(4);
             _junctionFill.type = Image.Type.Filled; _junctionFill.fillMethod = Image.FillMethod.Radial360;
@@ -60,6 +61,7 @@ namespace Ironclad.Game
                 var lever = Ui.ArtImg("Lever", row.transform, "tag", on ? Ui.Coral : new Color(0, 0, 0, 0.12f), 16);
                 lever.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, 0), new Vector2(124, 44));
                 var ll = Ui.Label("L", lever.transform, on ? "THROWN" : "THROW", 22, on ? Color.white : Ui.Dim); ll.rectTransform.Fill(4); if (on) ll.Stroke(1.5f);
+                if (i == 1) _firstLever = lever.rectTransform;      // where the first-run hand points
             }
             var sel = Content.Branch(s.SwitchedTo);
             var body = Ui.Label("B", b, sel.Body, 22, Ui.Ink, TextAnchor.MiddleCenter, false); body.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(W - 50, 62));
@@ -110,7 +112,7 @@ namespace Ironclad.Game
             // Which branch each mile of the leg is on: the junction miles' choices fill the miles after them.
             var on = new string[Content.StationEvery + 1];
             int taken = 0;
-            foreach (int jm in Content.JunctionMiles)
+            foreach (int jm in Content.LegForks)
             {
                 string id = taken < r.leg.Count ? r.leg[taken] : null;
                 if (id == null && first + jm - 1 == r.mile) id = "?" + s.SwitchedTo;      // still to be decided: where the switch is thrown
@@ -123,11 +125,21 @@ namespace Ironclad.Game
             {
                 int mile = first + m - 1;
                 bool past = mile < r.mile, now = mile == r.mile, station = m == Content.StationEvery;
-                bool junction = Array.IndexOf(Content.JunctionMiles, m) >= 0;
+                bool junction = Array.IndexOf(Content.LegForks, m) >= 0;
                 var cell = Ui.Img("M" + m, _strip, past ? new Color(0.95f, 0.68f, 0.16f, 0.85f) : now ? Color.white : new Color(0.1f, 0.06f, 0.04f, 0.55f), true);
                 cell.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x0 + (m - 1) * (cw + gap), 0), new Vector2(cw, now ? 44 : 34));
                 string id = on[m];
-                if (id != null && id.TrimStart('?') != Content.MainLine)
+                if (station)
+                {
+                    // The station's mile: the boss's crown, and the ground it is fought on in the corner.
+                    var ic = Ui.Img("Ic", cell.transform, now ? Ui.Coral : new Color(1f, 0.7f, 0.3f)); ic.sprite = Ui.Ic("crown"); ic.preserveAspect = true; ic.rectTransform.Fill(6);
+                    if (id != null && id.TrimStart('?') != Content.MainLine)
+                    {
+                        var g = Ui.Img("Ground", cell.transform, id[0] == '?' ? new Color(1, 1, 1, 0.6f) : Color.white); g.sprite = Ui.Ic(Content.Branch(id.TrimStart('?')).Icon); g.preserveAspect = true;
+                        g.rectTransform.Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-6, -6), new Vector2(26, 26));
+                    }
+                }
+                else if (id != null && id.TrimStart('?') != Content.MainLine)
                 {
                     var d = Content.Branch(id.TrimStart('?'));
                     var ic = Ui.Img("Ic", cell.transform, id[0] == '?' ? new Color(1, 1, 1, 0.55f) : now ? Ui.Coral : Color.white); ic.sprite = Ui.Ic(d.Icon); ic.preserveAspect = true; ic.rectTransform.Fill(5);
@@ -136,17 +148,14 @@ namespace Ironclad.Game
                 {
                     var f = Ui.Label("J", cell.transform, "Y", 26, now ? Ui.Coral : new Color(1, 1, 1, 0.85f)); f.rectTransform.Fill(); if (!now) f.Stroke(1.5f);      // the track forks here
                 }
-                else if (station)
-                {
-                    var ic = Ui.Img("Ic", cell.transform, now ? Ui.Coral : new Color(1f, 0.7f, 0.3f)); ic.sprite = Ui.Ic("crown"); ic.preserveAspect = true; ic.rectTransform.Fill(6);
-                }
+
             }
         }
 
         // ---- the firebox mini-game ----
 
         Image _tubeFill, _needle, _good, _perfect, _fireGlow, _steamRim; Image[] _pips; Text _fireLabel, _fireCall, _psi; RectTransform _needleTrack, _stokeBtn;
-        float _callLife, _shake;
+        float _callLife, _shake, _valveTick; Text _stokeText;
 
         void BuildFirebox()
         {
@@ -197,7 +206,7 @@ namespace Ironclad.Game
             var door = Ui.ArtImg("Stoke", b, "card", Color.white, 26); door.raycastTarget = true; _stokeBtn = door.rectTransform;
             _stokeBtn.Place(Vector2.zero, Vector2.zero, new Vector2(84, 26), new Vector2(206, 122));
             _fireGlow = Ui.Img("Glow", door.transform, Ember, true); _fireGlow.rectTransform.Fill(7);
-            var sl = Ui.Label("L", door.transform, "STOKE", 44, Color.white); sl.rectTransform.Fill(); sl.Stroke(3f);
+            var sl = Ui.Label("L", door.transform, "STOKE", 44, Color.white); sl.rectTransform.Fill(); sl.Stroke(3f); _stokeText = sl;
             door.gameObject.AddComponent<PressDown>().Down = StokeFire;
 
             // How the last shovel went, over the gauge.
@@ -218,11 +227,16 @@ namespace Ironclad.Game
             string call; Color col;
             switch (q)
             {
-                case Shovel.Perfect: call = "PERFECT!"; col = new Color(1f, 0.85f, 0.3f); Sfx.Play("shovel", 0.8f, 1.1f); Sfx.Play("roar", 0.5f, 1.1f + 0.08f * S.Run.streak); Haptics.Medium(); break;
-                case Shovel.Good: call = "GOOD"; col = new Color(0.6f, 0.95f, 0.5f); Sfx.Play("shovel", 0.7f); Sfx.Play("roar", 0.3f); Haptics.Light(); break;
-                default: call = "CLINKER"; col = new Color(0.75f, 0.7f, 0.66f); Sfx.Play("shovel", 0.6f, 0.75f); Sfx.Play("error", 0.25f); break;
+                // The blade through the coal, the coal on the door, the fire answering: each perfect shovel in a row
+                // rings a step higher and knocks a little harder.
+                case Shovel.Perfect:
+                    call = S.Run.chain >= 3 ? "PERFECT x" + S.Run.chain + "!" : "PERFECT!"; col = new Color(1f, 0.85f, 0.3f);
+                    Sfx.Play("scrape", 0.45f, 1.05f); Sfx.Play("shovel", 0.8f, 1.1f); Sfx.Play("clink", 0.35f, 1f + 0.09f * S.Run.streak); Sfx.Play("roar", 0.5f, 1.1f + 0.08f * S.Run.streak);
+                    Haptics.Rigid(0.55f + 0.09f * S.Run.streak); break;
+                case Shovel.Good: call = "GOOD"; col = new Color(0.6f, 0.95f, 0.5f); Sfx.Play("scrape", 0.4f); Sfx.Play("shovel", 0.7f); Sfx.Play("roar", 0.3f); Haptics.Soft(0.7f); break;
+                default: call = "CLINKER"; col = new Color(0.75f, 0.7f, 0.66f); Sfx.Play("scrape", 0.35f, 0.8f); Sfx.Play("shovel", 0.6f, 0.75f); Sfx.Play("error", 0.25f); Haptics.Warning(); break;
             }
-            if (valve) { call = "VALVE LIFTED!"; col = Steam; Sfx.Play("hiss", 0.8f); Haptics.Medium(); if (TrainView.Instance != null) TrainView.Instance.VentFx(); }
+            if (valve) { call = "VALVE LIFTED!"; col = Steam; Sfx.Play("hiss", 0.8f); Sfx.Play("clang", 0.3f, 0.7f); Haptics.Heavy(); if (TrainView.Instance != null) TrainView.Instance.VentFx(); }
             if (steam)
             {
                 call = "FULL STEAM!"; col = new Color(1f, 0.6f, 0.25f);
@@ -260,8 +274,21 @@ namespace Ironclad.Game
             float flick = 0.85f + 0.15f * Mathf.PerlinNoise(Time.unscaledTime * 6, 0.3f);
             var hot = s.FullSteam ? Color.Lerp(Ember, new Color(1f, 0.72f, 0.22f), Mathf.PingPong(Time.unscaledTime * 3, 1)) : Ember;      // a full head of steam: the fire roars
             _fireGlow.color = Color.Lerp(new Color(0.45f, 0.16f, 0.08f), hot, s.FullSteam ? 1 : 0.35f + 0.65f * p) * new Color(flick, flick, flick, 1);
+            // Near the top of the gauge the phone ticks like a heartbeat, quicker as the valve gets closer.
+            if (p >= 0.88f && s.Running)
+            {
+                _valveTick -= Time.unscaledDeltaTime;
+                if (_valveTick <= 0) { Haptics.Tick(); _valveTick = Mathf.Lerp(0.7f, 0.3f, (p - 0.88f) / 0.12f); }
+            }
+            else _valveTick = 0;
             bool ready = r.shovelIn <= 0 && s.Running;
-            _stokeBtn.localScale = Vector3.one * (ready ? 1 : 0.95f);
+            // Learning the firebox: until a few perfect shovels are in, the door calls NOW! while the needle is close and
+            // the gold mark pulses.
+            bool learning = s.State.perfects < 3 && s.State.runs < 8;
+            bool close = learning && ready && Math.Abs(needle - sw) <= Content.GoodHalf * 0.8f;
+            if (_stokeText != null) { _stokeText.text = close ? "NOW!" : "STOKE"; _stokeText.color = close ? new Color(1f, 0.92f, 0.5f) : Color.white; }
+            _perfect.rectTransform.localScale = learning ? Vector3.one * (1 + 0.25f * Mathf.PingPong(Time.unscaledTime * 3, 1)) : Vector3.one;
+            _stokeBtn.localScale = Vector3.one * (ready ? (close ? 1.06f : 1) : 0.95f);
             _shake = Mathf.MoveTowards(_shake, 0, Time.unscaledDeltaTime * 3);
             _stokeBtn.anchoredPosition = new Vector2(84 + Mathf.Sin(Time.unscaledTime * 70) * 5 * _shake, 26);
             if (_steamRim.gameObject.activeSelf != s.FullSteam) _steamRim.gameObject.SetActive(s.FullSteam);

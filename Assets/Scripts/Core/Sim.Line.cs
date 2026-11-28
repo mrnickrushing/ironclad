@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ironclad.Core
 {
     /// <summary>
-    /// Laying the line. Twice on every leg the track splits at a junction (Content.JunctionMiles): while the train rolls
+    /// Laying the line. Twice on every leg the track splits at a junction (Content.JunctionMiles), and once more on the mile before the station for the boss's ground (Content.ArenaMile): while the train rolls
     /// up to it the player throws the switch, and the branch taken changes how the next miles are fought: rock walls
     /// that keep raiders to the track, a trestle with one bank, a climb that pays double, a water stop with an ambush.
     /// Left alone the switch stays on the main line. Which branches turn up depends on the line (RouteDef.Branches).
@@ -52,8 +52,11 @@ namespace Ironclad.Core
             var r = State.run;
             r.junction.Clear(); r.switchTo = 0;
             int m = r.mile % Content.StationEvery;
-            if (Array.IndexOf(Content.JunctionMiles, m) < 0 || r.trial) return;
-            var pool = new List<string>(Route.Branches ?? new string[0]);
+            bool arena = m == Content.ArenaMile;      // the line splits for the boss's ground
+            if ((!arena && Array.IndexOf(Content.JunctionMiles, m) < 0) || r.trial) return;
+            var pool = new List<string>();
+            if (arena) { foreach (var b in Content.Branches) if (b.Arena) pool.Add(b.Id); }
+            else pool.AddRange(Route.Branches ?? new string[0]);
             pool.RemoveAll(id => Content.Branch(id) == null || r.leg.Contains(id));      // a leg doesn't offer the same branch twice
             r.junction.Add(Content.MainLine);
             int want = r.wired ? 3 : 2;
@@ -72,6 +75,7 @@ namespace Ironclad.Core
             var r = State.run;
             string id = SwitchedTo;
             r.junction.Clear(); r.switchTo = 0;
+            Touch();        // the switch is passed: the interface lets go of the junction, even left on the main line
             var b = Content.Branch(id);
             if (b == null) return;
             r.leg.Add(id);
@@ -111,5 +115,10 @@ namespace Ironclad.Core
         double BranchHit { get { var b = OnBranch; return b == null ? 1 : b.Hit; } }
         double BranchSteel { get { var b = OnBranch; return b == null ? 1 : b.Steel; } }
         double BranchScrip { get { var b = OnBranch; return b == null ? 1 : b.Scrip; } }
+
+        /// <summary>True on ground where raiders can only come along the track and the mortar can't fire.</summary>
+        bool Walled { get { return On("cutting") || On("boxcanyon"); } }
+        /// <summary>The boss's ground being fought on (null: none).</summary>
+        public BranchDef Arena { get { var b = OnBranch; return b != null && b.Arena ? b : null; } }
     }
 }

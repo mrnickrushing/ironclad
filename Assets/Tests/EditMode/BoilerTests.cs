@@ -78,6 +78,19 @@ namespace Ironclad.Tests
         }
 
         [Test]
+        public void TheLongestRunOfPerfectShovelsIsKeptForTheFiremansBoard()
+        {
+            var s = Run();
+            for (int i = 0; i < 7; i++) { s.Run.pressure = 0.4; NeedleOff(s, 0); Assert.AreEqual(Shovel.Perfect, s.Stoke()); }
+            Assert.AreEqual(7, s.State.bestChain, "a full head of steam doesn't end it");
+            NeedleOff(s, s.Run.sweet > 0.5 ? -0.12 : 0.12);
+            Assert.AreEqual(Shovel.Good, s.Stoke());
+            Assert.AreEqual(0, s.Run.chain);
+            for (int i = 0; i < 3; i++) { s.Run.pressure = 0.4; NeedleOff(s, 0); s.Stoke(); }
+            Assert.AreEqual(7, s.State.bestChain, "the best is kept");
+        }
+
+        [Test]
         public void CrammingTheFireLiftsTheSafetyValve()
         {
             var s = Run();

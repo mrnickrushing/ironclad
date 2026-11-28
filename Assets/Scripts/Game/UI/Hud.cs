@@ -128,7 +128,7 @@ namespace Ironclad.Game
         void Welcome()
         {
             var card = Card(980, 600, "ALL ABOARD");
-            Ui.Label("B", card, "The Baron's raiders hold every mile of this line.\n\nYour train fights by itself. Take it as far down the track as you can: every mile pays <b>steel</b>, and steel builds a stronger train for the next run.", 34, Ui.Ink, TextAnchor.UpperCenter, false)
+            Ui.Label("B", card, "The Baron's raiders hold every mile of this line.\n\nYour train fights by itself. <b>Throw the switch</b> at junctions to choose your route, and <b>stoke the firebox</b> to make every gun fire faster. Every mile pays <b>steel</b> for a stronger train.", 34, Ui.Ink, TextAnchor.UpperCenter, false)
                 .rectTransform.Band(true, -100, 300, 60);
             var go = Ui.Button("Go", card, "LET'S ROLL", Ui.Green, () => { S.State.tutorialStep = 1; CloseCard(); GameRoot.Instance.Save(); }, 46);
             ((RectTransform)go.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 44), new Vector2(460, 124));
@@ -138,7 +138,14 @@ namespace Ironclad.Game
         RectTransform HandTarget()
         {
             var s = S; var r = s.Run;
-            if (ModalOpen || ScreenOpen || s.State.tutorialStep >= 2) return null;
+            if (ModalOpen || ScreenOpen) return null;
+            // The line and the firebox, for a new player: the first junction's lever, then the fire door.
+            if (_shown == Face.Run && r != null && s.State.runs < 3 && !r.trial)
+            {
+                if (s.Junction != null && s.State.junctions == 0 && _firstLever != null && r.switchTo == 0) return _firstLever;
+                if (s.Junction == null && s.State.perfects < 3 && (r.mile > 1 || r.mileTime >= 8 || s.State.runs > 0) && _stokeBtn != null) return _stokeBtn;
+            }
+            if (s.State.tutorialStep >= 2) return null;
             if (_shown == Face.Depot)
             {
                 if (s.State.runs == 0) return _departButton;

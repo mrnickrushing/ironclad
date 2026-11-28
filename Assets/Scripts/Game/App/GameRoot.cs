@@ -118,6 +118,8 @@ namespace Ironclad.Game
             bool rolling = Sim.Running;
             Sfx.TickMusic(rolling ? 0 : 1, Time.unscaledDeltaTime, 1f, rolling ? Look.Danger : 0);
             Sfx.TickAmbience(rolling ? 1 : 0, Time.unscaledDeltaTime, (float)Sim.Speed);
+            var run = Sim.Run;
+            Sfx.TickBoiler(rolling && run != null, run != null ? (float)run.pressure : 0, (float)Sim.SteamUp, Sim.FullSteam, Time.unscaledDeltaTime);
             if ((_saveIn -= Time.unscaledDeltaTime) <= 0) { _saveIn = 10f; Save(); }
             KeepAwake();
         }

@@ -38,10 +38,15 @@ namespace Ironclad.Tests
         }
 
         [Test]
-        public void TheThreeBoardsAreInTheFile()
+        public void TheBoardsAreInTheFile()
         {
             var json = File();
-            foreach (var id in new[] { "ironclad.board.miles", "ironclad.board.distance", "ironclad.board.raiders" }) StringAssert.Contains("\"" + id + "\"", json);
+            foreach (var id in new[] { "ironclad.board.miles", "ironclad.board.distance", "ironclad.board.raiders", "ironclad.board.fireman", "ironclad.board.gulch", "ironclad.board.week" })
+            {
+                StringAssert.Contains("\"" + id + "\"", json);
+                var m = Regex.Match(json, "\"id\": \"" + Regex.Escape(id) + "\",[^}]*?\"image\": \"([^\"]+)\"", RegexOptions.Singleline);
+                Assert.IsTrue(m.Success, id + " has a picture");
+            }
         }
     }
 }

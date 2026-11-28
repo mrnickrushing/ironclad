@@ -9,7 +9,7 @@ using UnityEngine.SocialPlatforms.GameCenter;
 namespace Ironclad.Game
 {
     /// <summary>
-    /// Apple's Game Center: three leaderboards, a weekly one, and the game's achievements, mirrored. The player signs in with their
+    /// Apple's Game Center: five leaderboards, a weekly one, and the game's achievements, mirrored. The player signs in with their
     /// own Game Center account (iOS asks once); nothing goes through our servers. Ids must match the ones created in
     /// App Store Connect by Tools/appstore/gamecenter.py: leaderboards <c>ironclad.board.*</c>, achievements
     /// <c>ironclad.ach.&lt;achievement id&gt;</c>. Does nothing in the Editor.
@@ -17,6 +17,8 @@ namespace Ironclad.Game
     public static class GameCenter
     {
         public const string Miles = "ironclad.board.miles", Distance = "ironclad.board.distance", Raiders = "ironclad.board.raiders";
+        /// <summary>The most perfect shovels in a row, and every mile rolled through the gulch.</summary>
+        public const string Fireman = "ironclad.board.fireman", Gulch = "ironclad.board.gulch";
         /// <summary>A recurring board that starts again every Monday: the furthest mile of one run that week.</summary>
         public const string Weekly = "ironclad.board.week";
         public const string AchievementPrefix = "ironclad.ach.";
@@ -49,6 +51,8 @@ namespace Ironclad.Game
             Score(Miles, s.BestMile);
             Score(Distance, s.State.miles);
             Score(Raiders, s.State.kills);
+            Score(Fireman, s.State.bestChain);
+            Score(Gulch, s.State.gulchMiles);
             if (_sent == null) _sent = new HashSet<string>(PlayerPrefs.GetString(SentKey, "").Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries));
             foreach (var a in Sim.Achievements)
             {

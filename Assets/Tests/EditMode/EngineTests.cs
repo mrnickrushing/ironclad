@@ -160,6 +160,7 @@ namespace Ironclad.Tests
             Assert.IsTrue(s.RerollCards());
             Assert.AreEqual(0, s.State.gems);
             s.TakeCard(0); s.Depart();
+            s.Run.hullMax = s.Run.hull = 1e12;      // the second leg's Convoy can outlast a two-gun train: this is about the deal, not the fight
             for (int i = 0; i < 4000 && !s.AtStation && !s.RunEnded; i++) s.Tick(0.5);
             Assert.IsTrue(s.AtStation);
             Assert.IsTrue(s.FreeReroll, "a new station, a new free deal");

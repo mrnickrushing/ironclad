@@ -48,11 +48,27 @@ flats have no cutting).
 | The gulch | 2 | Double steel and scrip; raiders hit 30% harder. |
 | Fitters' camp | 1 | Two guns get a free field level; the stop costs six seconds. |
 
+### The boss's ground
+On the mile before every station (`Content.ArenaMile`, mile 9 of the leg) the line splits once more, and the station's
+mile, where the boss rides, is fought on the ground chosen (`BranchDef.Arena`, `Sim.Arena`). Every line offers these;
+the panel's ribbon says CHOOSE THE GROUND.
+
+| Ground | What it does |
+|---|---|
+| The main line | The boss as it comes. |
+| The box canyon | Sheer walls: the boss and its riders only along the track, the mortar can't fire, the boss takes +40% from every gun. |
+| The river ford | Raiders wade up out of the river right beside the train on the near side, the boss holds the far bank. Double steel, the boss's purse included. |
+| The dry lake | A duel: no riders and no escort (the Convoy's guard included), the boss 60% tougher, one extra seal. |
+
+The station's cell on the route strip carries the chosen ground's icon. `State.arenas` counts bosses beaten on their own
+ground.
+
 The HUD shows the junction (one row a branch, THROW / THROWN, a ring for the time left) over the whistle, and the leg's
 route under the mile: a cell a mile, forks at the junctions, the branches taken. The country changes with the branch
 (`TrainView.Line.cs`): rock walls in the cutting (and the light goes down), the gorge and river under the trestle, red
 canyon walls in the gulch, the siding and its stranded freight, the water tower, the telegraph office and its poles, the
-fitters' tents.
+fitters' tents; for the boss's ground: dark walls with torches and the Baron's banners, the river with the raiders'
+boats drawn up by the causeway, white cracked salt with mesas on the horizon.
 
 ## The firebox (`Core/Sim.Boiler.cs`)
 A mini-game in the run, optional. A needle sweeps the gauge (1.4 s each way, real time, so the same at any running
@@ -63,7 +79,19 @@ steam: every gun 30% faster for 8 s. Past full the safety valve lifts, the press
 so the fire is kept high, not crammed. The fire drains toward banked (0.4) and drains twice as fast on the grade.
 Left alone nothing is lost: the guns fire exactly as they did before the firebox. With AUTO on the fireman keeps a
 working fire but never a hot one, and perfect shovels are the player's. Awards: the Master Fireman mastery (500 perfect
-shovels); daily tasks for perfect shovels and branches taken.
+shovels); daily tasks for perfect shovels and branches taken; the Best Fireman leaderboard (most perfect shovels in a
+row, `State.bestChain`: a full head of steam doesn't end the run of them, a good shovel, a clinker or the valve does).
+
+Feel: every shovel scrapes the coal and thumps in; a perfect one rings on the door a step higher with each in the streak
+and knocks the phone harder (a rigid haptic), a good one is a soft knock, a clinker the warning pattern. The fire's roar
+under the fight rises with the pressure; near the top the boiler starts to hiss and the phone ticks like a heartbeat,
+quicker as the valve gets close; the valve lifting is a heavy thump.
+
+### Learning it (first runs)
+The welcome card names both. At a new player's first junction (`State.junctions` 0, in their first two runs) the fight
+slows to 0.4x (`SlowMo.Hold`) and the hand points at a lever until the switch is thrown or the train is there. Then,
+until three perfect shovels are in, the hand points at the fire door, the gold mark pulses and the door says NOW! while
+the needle is close.
 
 ## The train
 The engine has its own deck gun. Behind it ride up to eight wagons (two at first): Gatling, Cannon, Supply (neighbours
@@ -95,7 +123,9 @@ Not done on purpose: forced ads, energy, pay-only walls, punishing streaks, fake
 
 ## Daily and long-term
 A seven-day gift (a missed day loses nothing), three daily tasks from a list of six, awards, gems the first time each
-station on a line is reached, and a weekly Game Center leaderboard of the furthest run (resets every Monday). With AUTO on a finished run collects itself and the train sets off again.
+station on a line is reached, and a weekly Game Center leaderboard of the furthest run (resets every Monday). Game
+Center also keeps the furthest mile, miles rolled, raiders turned back, Best Fireman and Gulch Runner (every mile rolled
+through the gulch, `State.gulchMiles`). With AUTO on a finished run collects itself and the train sets off again.
 
 ## Still to build
 A card in Ironhorse Frontier that points to this game once it has an App Store page.
