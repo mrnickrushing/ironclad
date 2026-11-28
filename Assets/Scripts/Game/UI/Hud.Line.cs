@@ -23,7 +23,7 @@ namespace Ironclad.Game
         {
             var s = S; var j = s.Junction;
             if (j == null) return;
-            const float W = 560, RowH = 64;
+            const float W = 560, RowH = 74;
             float h = 84 + j.Count * (RowH + 6) + 74;
             var box = Ui.ArtImg("Junction", _face, "panel", Color.white, 40); box.raycastTarget = true;
             box.rectTransform.Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-24, 222), new Vector2(W, h));      // lower right, over the whistle, clear of the train
@@ -53,18 +53,20 @@ namespace Ironclad.Game
                 var disc = Ui.Img("Disc", row.transform, on ? Ui.Coral : Color.Lerp(Ui.Blue, Ui.Ink, 0.2f), true); disc.sprite = Ui.Round;
                 disc.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(48, 48));
                 var g = Ui.Img("Glyph", disc.transform, Color.white); g.sprite = Ui.Ic(d.Icon ?? "compass"); g.preserveAspect = true; g.rectTransform.Fill(11);
-                var nm = Ui.Label("N", row.transform, d.Name, 28, Ui.Ink, TextAnchor.LowerLeft); nm.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(68, -4), new Vector2(W - 230, 32));
-                nm.resizeTextForBestFit = true; nm.resizeTextMinSize = 16; nm.resizeTextMaxSize = 28;
-                var tg = Ui.Label("G", row.transform, d.Tag, 20, on ? Ui.Ink : Ui.Dim, TextAnchor.UpperLeft, false); tg.rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(68, 5), new Vector2(W - 230, 24));
-                tg.resizeTextForBestFit = true; tg.resizeTextMinSize = 12; tg.resizeTextMaxSize = 20;
+                // Name and tag kept inside the card's border: two lines centred on the row, clear of the lever.
+                var nm = Ui.Label("N", row.transform, d.Name, 26, Ui.Ink, TextAnchor.LowerLeft); nm.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(70, 1), new Vector2(W - 250, 30));
+                nm.resizeTextForBestFit = true; nm.resizeTextMinSize = 16; nm.resizeTextMaxSize = 26;
+                var tg = Ui.Label("G", row.transform, d.Tag, 18, on ? Ui.Ink : Ui.Dim, TextAnchor.UpperLeft, false); tg.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 1), new Vector2(70, -1), new Vector2(W - 250, 24));
+                tg.resizeTextForBestFit = true; tg.resizeTextMinSize = 12; tg.resizeTextMaxSize = 18;
                 // The lever: thrown to this branch, or not.
                 var lever = Ui.ArtImg("Lever", row.transform, "tag", on ? Ui.Coral : new Color(0, 0, 0, 0.12f), 16);
-                lever.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, 0), new Vector2(124, 44));
+                lever.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(128, 46));
                 var ll = Ui.Label("L", lever.transform, on ? "THROWN" : "THROW", 22, on ? Color.white : Ui.Dim); ll.rectTransform.Fill(4); if (on) ll.Stroke(1.5f);
                 if (i == 1) _firstLever = lever.rectTransform;      // where the first-run hand points
             }
             var sel = Content.Branch(s.SwitchedTo);
-            var body = Ui.Label("B", b, sel.Body, 22, Ui.Ink, TextAnchor.MiddleCenter, false); body.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(W - 50, 62));
+            string text = arena && sel.Id == Content.MainLine ? "Open ground: the boss comes as it is, with its escort and riders." : sel.Body;
+            var body = Ui.Label("B", b, text, 22, Ui.Ink, TextAnchor.MiddleCenter, false); body.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(W - 50, 62));
             body.resizeTextForBestFit = true; body.resizeTextMinSize = 13; body.resizeTextMaxSize = 22; body.lineSpacing = 0.9f;
         }
 
@@ -86,30 +88,49 @@ namespace Ironclad.Game
         // ---- the leg's route strip ----
 
         RectTransform _strip; int _stripMile = -1; string _stripLeg;
+        RectTransform _stripFill; float _stripAt, _stripEnd;      // the gold run along the rail, from mile 1 to where the train is
+
+        const float StripStep = 66;      // between two miles on the strip
 
         void BuildStrip()
         {
             _strip = Ui.Rect("Route", _face);
-            _strip.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -176), new Vector2(660, 46));
+            _strip.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -178), new Vector2(StripStep * (Content.StationEvery - 1) + 80, 58));
             _stripMile = -1; _stripLeg = null;
             UpdateStrip();
         }
 
-        /// <summary>The leg from the last station to the next: a cell a mile, forks at the junctions, the branches taken.</summary>
+        static float StripX(int m) { return (m - 1 - (Content.StationEvery - 1) / 2f) * StripStep; }
+
+        /// <summary>
+        /// The leg from the last station to the next, drawn as a stretch of line: a rail with a gold run along it up to
+        /// the train, a dot a mile, a fork drawn at each junction, a disc with the branch's sign on the miles it covers
+        /// (blue ahead, gold behind, red where the train is), and the station at the end: the boss's crown on red, with
+        /// the ground it is fought on in a badge.
+        /// </summary>
         void UpdateStrip()
         {
             var s = S; var r = s.Run;
             if (_strip == null || r == null) return;
             bool show = _shown == Face.Run && !r.trial;
             if (_strip.gameObject.activeSelf != show) _strip.gameObject.SetActive(show);
+            if (!show) return;
+            int first = (r.mile - 1) / Content.StationEvery * Content.StationEvery + 1;
+            int here = r.mile - first + 1;
+            // The gold run creeps along the rail as the mile is rolled.
+            if (_stripFill != null)
+            {
+                float k = Mathf.Clamp01((float)(r.mileTime / Math.Max(1, s.MileLength)));
+                float x = Mathf.Min(_stripEnd, _stripAt + k * StripStep);
+                _stripFill.sizeDelta = new Vector2(Mathf.Max(0, x - StripX(1)), 6);
+            }
             string leg = string.Join(",", r.leg) + "|" + s.SwitchedTo;
-            if (!show || (r.mile == _stripMile && leg == _stripLeg)) return;
+            if (r.mile == _stripMile && leg == _stripLeg) return;
             _stripMile = r.mile; _stripLeg = leg;
             Ui.Clear(_strip);
-            int first = (r.mile - 1) / Content.StationEvery * Content.StationEvery + 1;
-            const float cw = 62, gap = 4;
-            float x0 = -(Content.StationEvery - 1) * (cw + gap) / 2;
-            // Which branch each mile of the leg is on: the junction miles' choices fill the miles after them.
+            var cream = new Color(1f, 0.95f, 0.84f); var dark = new Color(0.12f, 0.07f, 0.05f);
+
+            // Which branch each mile of the leg is on: the forks' choices fill the miles after them.
             var on = new string[Content.StationEvery + 1];
             int taken = 0;
             foreach (int jm in Content.LegForks)
@@ -121,35 +142,96 @@ namespace Ironclad.Game
                 var d = Content.Branch(id.TrimStart('?'));
                 for (int k = 1; d != null && k <= d.Miles && jm + k <= Content.StationEvery; k++) on[jm + k] = id;
             }
+
+            // The plate under it all, and the rail.
+            var plate = Ui.Img("Plate", _strip, new Color(0.08f, 0.05f, 0.03f, 0.42f), true); plate.rectTransform.Fill();
+            float railW = StripX(Content.StationEvery) - StripX(1);
+            var rail = Ui.Img("Rail", _strip, new Color(cream.r, cream.g, cream.b, 0.35f), true);
+            rail.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(StripX(1), 0), new Vector2(railW, 6));
+            for (int m = 1; m < Content.StationEvery; m++)
+                for (int t = 1; t <= 2; t++)
+                {
+                    var tie = Ui.Img("Tie", _strip, new Color(cream.r, cream.g, cream.b, 0.3f));      // sleepers between the miles
+                    tie.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(StripX(m) + StripStep * t / 3f, 0), new Vector2(3, 14));
+                }
+            var fill = Ui.Img("Run", _strip, Ui.Gold, true);
+            _stripFill = fill.rectTransform;
+            _stripFill.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(StripX(1), 0), new Vector2(StripX(here) - StripX(1), 6));
+            _stripAt = StripX(here); _stripEnd = StripX(Content.StationEvery);
+
             for (int m = 1; m <= Content.StationEvery; m++)
             {
                 int mile = first + m - 1;
                 bool past = mile < r.mile, now = mile == r.mile, station = m == Content.StationEvery;
-                bool junction = Array.IndexOf(Content.LegForks, m) >= 0;
-                var cell = Ui.Img("M" + m, _strip, past ? new Color(0.95f, 0.68f, 0.16f, 0.85f) : now ? Color.white : new Color(0.1f, 0.06f, 0.04f, 0.55f), true);
-                cell.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x0 + (m - 1) * (cw + gap), 0), new Vector2(cw, now ? 44 : 34));
+                bool fork = Array.IndexOf(Content.LegForks, m) >= 0;
                 string id = on[m];
+                bool branch = id != null && id.TrimStart('?') != Content.MainLine;
+                float x = StripX(m);
                 if (station)
                 {
-                    // The station's mile: the boss's crown, and the ground it is fought on in the corner.
-                    var ic = Ui.Img("Ic", cell.transform, now ? Ui.Coral : new Color(1f, 0.7f, 0.3f)); ic.sprite = Ui.Ic("crown"); ic.preserveAspect = true; ic.rectTransform.Fill(6);
-                    if (id != null && id.TrimStart('?') != Content.MainLine)
+                    // The station: the boss's crown on red, the ground in a badge.
+                    if (now) Ring(x, 60, Ui.Gold);
+                    Disc(x, 50, cream);
+                    Disc(x, 44, now || past ? Ui.Coral : new Color(0.55f, 0.16f, 0.1f));
+                    Glyph(x, 0, 28, "crown", now ? Color.white : new Color(1f, 0.8f, 0.35f));
+                    if (branch)
                     {
-                        var g = Ui.Img("Ground", cell.transform, id[0] == '?' ? new Color(1, 1, 1, 0.6f) : Color.white); g.sprite = Ui.Ic(Content.Branch(id.TrimStart('?')).Icon); g.preserveAspect = true;
-                        g.rectTransform.Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-6, -6), new Vector2(26, 26));
+                        var g = Content.Branch(id.TrimStart('?'));
+                        Disc(x + 19, 30, dark, 15); Disc(x + 19, 26, id[0] == '?' ? new Color(1, 1, 1, 0.6f) : cream, 15);
+                        Glyph(x + 19, 15, 16, g.Icon, Ui.Ink);
                     }
+                    continue;
                 }
-                else if (id != null && id.TrimStart('?') != Content.MainLine)
+                if (branch)
                 {
+                    // A mile on a branch: its sign in a disc.
                     var d = Content.Branch(id.TrimStart('?'));
-                    var ic = Ui.Img("Ic", cell.transform, id[0] == '?' ? new Color(1, 1, 1, 0.55f) : now ? Ui.Coral : Color.white); ic.sprite = Ui.Ic(d.Icon); ic.preserveAspect = true; ic.rectTransform.Fill(5);
+                    bool plan = id[0] == '?';
+                    if (now) Ring(x, 46, Ui.Gold);
+                    Disc(x, 38, cream);
+                    Disc(x, 33, now ? Ui.Coral : past ? Ui.Gold : plan ? new Color(Ui.Blue.r, Ui.Blue.g, Ui.Blue.b, 0.6f) : Ui.Blue);
+                    Glyph(x, 0, 20, d.Icon, plan ? new Color(1, 1, 1, 0.75f) : Color.white);
+                    continue;
                 }
-                else if (junction)
+                if (fork)
                 {
-                    var f = Ui.Label("J", cell.transform, "Y", 26, now ? Ui.Coral : new Color(1, 1, 1, 0.85f)); f.rectTransform.Fill(); if (!now) f.Stroke(1.5f);      // the track forks here
+                    // A junction: the track drawn forking.
+                    if (now) Ring(x, 42, Ui.Gold);
+                    Disc(x, 34, cream);
+                    Disc(x, 29, now ? Ui.Coral : past ? new Color(0.62f, 0.44f, 0.12f) : dark);
+                    var col = now || past ? Color.white : cream;
+                    Bar(x, -5, 3.5f, 11, 0, col);
+                    Bar(x - 3.4f, 4, 3.5f, 11, 34, col);
+                    Bar(x + 3.4f, 4, 3.5f, 11, -34, col);
+                    continue;
                 }
-
+                // An ordinary mile: a dot.
+                if (now) { Ring(x, 30, Ui.Gold); Disc(x, 22, cream); Disc(x, 16, Ui.Coral); }
+                else { Disc(x, 16, past ? cream : dark); Disc(x, 11, past ? Ui.Gold : new Color(cream.r, cream.g, cream.b, 0.55f)); }
             }
+        }
+
+        Image Disc(float x, float size, Color c, float y = 0)
+        {
+            var d = Ui.Img("Dot", _strip, c, true);
+            d.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(size, size));
+            return d;
+        }
+
+        /// <summary>A soft gold ring that pulses round where the train is.</summary>
+        void Ring(float x, float size, Color c) { Disc(x, size, new Color(c.r, c.g, c.b, 0.7f)).gameObject.AddComponent<Throb>(); }
+
+        void Glyph(float x, float y, float size, string icon, Color c)
+        {
+            var g = Ui.Img("Ic", _strip, c); g.sprite = Ui.Ic(icon); g.preserveAspect = true;
+            g.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(size, size));
+        }
+
+        void Bar(float x, float y, float w, float h, float angle, Color c)
+        {
+            var b = Ui.Img("Bar", _strip, c, true);
+            b.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(w, h));
+            b.rectTransform.localRotation = Quaternion.Euler(0, 0, angle);
         }
 
         // ---- the firebox mini-game ----
