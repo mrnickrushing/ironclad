@@ -80,7 +80,7 @@ namespace Ironclad.Game
                 if (changed && ModalOpen) CloseCard();      // a card belongs to the face it was opened over
                 Ui.Clear(_face);
                 _chips.Clear(); _departButton = null; _workshopButton = null; _whistle = null;
-                _tubeFill = null; _junctionTime = null; _strip = null;
+                _tubeFill = null; _junctionTime = null; _strip = null; _stripFill = null;
                 switch (want)
                 {
                     case Face.Depot: BuildDepot(); break;
