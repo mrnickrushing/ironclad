@@ -49,7 +49,7 @@ namespace Ironclad.Game
                     to = from + (float)(d.Miles * Content.MileSeconds) * Cruise;
                 }
             }
-            Look.ShadeWant = r != null && rolling && s.OnBranch != null && s.OnBranch.Id == "cutting" ? 1 : 0;
+            Look.ShadeWant = r != null && rolling && s.OnBranch != null && (s.OnBranch.Id == "cutting" || s.OnBranch.Id == "boxcanyon") ? 1 : 0;
 
             // A different plan: what was built ahead of the train for the old one goes (behind it, it rolls away).
             if (kind != _plan)
@@ -70,14 +70,19 @@ namespace Ironclad.Game
         /// <summary>True where the country is taken away by a branch: the gorge under the trestle.</summary>
         bool Cleared(float x, float z)
         {
-            if (z > -2.4f && z < 6) return false;
+            if (z > -2.4f && z < 2.6f) return false;
+            bool nearLine = z >= 2.6f && z < 6;      // the strip beside the far rail: only the salt takes it
             for (int i = 0; i < _pieces.Count; i++)
             {
                 var p = _pieces[i];
                 if (x <= p.X - 1 || x >= p.X + PieceLen + 1) continue;
+                if (p.Kind == "drylake") return true;                 // salt, and nothing growing on it
+                if (nearLine) continue;
                 if (p.Kind == "trestle") return true;
                 if (p.Kind == "cutting" && (z < -5.2f || z > 6.1f)) return true;      // inside the rock
                 if (p.Kind == "gulch" && (z < -7.3f || z > 8.4f)) return true;
+                if (p.Kind == "boxcanyon" && (z < -4.6f || z > 5.3f)) return true;
+                if (p.Kind == "ford" && z < -2.4f) return true;       // the river
             }
             return false;
         }
@@ -218,6 +223,86 @@ namespace Ironclad.Game
                         var m = Figure("man_4_idle", root, 1.6f); m.localPosition = new Vector3(5, 0.05f, 6); m.localRotation = Quaternion.Euler(0, 210, 0);
                     }
                     put("pole", 7, 12, 5.2f, 0, null);
+                    break;
+                // ---- the boss's ground ----
+                case "boxcanyon":
+                    {
+                        // Sheer dark walls close in on both sides, torches on them, the Baron's red banners on top.
+                        var rock = new Color(0.42f, 0.32f, 0.34f); var band = new Color(0.66f, 0.42f, 0.36f);
+                        Walls(root, n, rock, band, 5.4f, 9.5f, 3.2f, -4.8f, 1.6f);
+                        if (n % 2 == 1)
+                        {
+                            var torch = Models.Built("Torch", root, mb => { mb.Box(new Vector3(0, 2.6f, 0), new Vector3(0.16f, 1.8f, 0.16f), new Color(0.3f, 0.22f, 0.16f)); mb.Box(new Vector3(0, 3.6f, 0), new Vector3(0.36f, 0.4f, 0.36f), new Color(2.6f, 1.2f, 0.4f)); });
+                            torch.transform.localPosition = new Vector3(R(4, 20), 0, 5.2f);
+                            var l = new GameObject("Light").AddComponent<Light>(); l.transform.SetParent(torch.transform, false); l.transform.localPosition = new Vector3(0, 3.6f, -0.6f);
+                            l.type = LightType.Point; l.color = new Color(1f, 0.55f, 0.25f); l.range = 11; l.intensity = 7; l.shadows = LightShadows.None;
+                        }
+                        if (n % 3 == 0) { var f = put("flag", 5, R(4, 20), R(9.5f, 11), 0, new Color(1.4f, 0.35f, 0.3f)); f.localPosition += new Vector3(0, 9.5f, 0); }
+                        put("rock_d", R(0.8f, 1.4f), R(2, 20), R(4.2f, 4.8f), R(0, 360), rock);
+                    }
+                    break;
+                case "ford":
+                    {
+                        // The line runs on a low stone causeway; the river spreads out on the near side, white water
+                        // round the stones and the raiders' boats drawn up close; the far bank is shingle and dry ground.
+                        var water = new Color(0.3f, 0.55f, 0.66f); var deep = new Color(0.2f, 0.4f, 0.52f); var stone = new Color(0.55f, 0.53f, 0.5f);
+                        var shingle = new Color(0.72f, 0.66f, 0.55f); var foam = new Color(0.9f, 0.96f, 1f); var hull = new Color(0.42f, 0.3f, 0.2f);
+                        var river = Models.Built("Ford", root, mb =>
+                        {
+                            mb.Matte();
+                            var up = Vector3.up;
+                            mb.QuadSmooth(new Vector3(-0.5f, 0.05f, -14), new Vector3(-0.5f, 0.05f, -2.9f), new Vector3(PieceLen + 0.5f, 0.05f, -2.9f), new Vector3(PieceLen + 0.5f, 0.05f, -14), up, up, up, up, deep, water, water, deep);
+                            mb.Quad(new Vector3(-0.5f, 0.05f, -70), new Vector3(-0.5f, 0.05f, -14), new Vector3(PieceLen + 0.5f, 0.05f, -14), new Vector3(PieceLen + 0.5f, 0.05f, -70), deep);
+                            mb.Quad(new Vector3(-0.5f, 0.04f, 2.8f), new Vector3(-0.5f, 0.04f, 4.6f), new Vector3(PieceLen + 0.5f, 0.04f, 4.6f), new Vector3(PieceLen + 0.5f, 0.04f, 2.8f), shingle);
+                            for (float px = 0.6f; px < PieceLen; px += 1.5f)
+                            {
+                                float j = Jag(n * 31 + (int)(px * 3));
+                                mb.Box(new Vector3(px, 0.14f, -2.75f), new Vector3(1.3f, 0.32f + 0.12f * j, 0.5f), stone * (0.85f + 0.2f * j));      // the causeway's edge
+                                mb.Box(new Vector3(px + 0.4f, 0.07f, -3.25f - 0.3f * j), new Vector3(0.9f, 0.02f, 0.14f), foam);      // white water on the stones
+                            }
+                            for (int k = 0; k < 6; k++) mb.Box(new Vector3(R(0, PieceLen), 0.07f, R(-30, -6)), new Vector3(R(1, 2.4f), 0.02f, 0.1f), foam * 0.95f);      // ripples
+                            for (int k = 0; k < 5; k++) { float rx = R(0, PieceLen); mb.Box(new Vector3(rx, 0.5f, R(4.2f, 5)), new Vector3(0.08f, 1f, 0.08f), new Color(0.45f, 0.6f, 0.3f)); }      // reeds on the far bank
+                            if (n % 2 == 0)
+                            {
+                                // A raiders' boat drawn up in the shallows.
+                                float bx = R(3, 20), bz = R(-9, -6.5f);
+                                mb.Box(new Vector3(bx, 0.22f, bz), new Vector3(3.2f, 0.36f, 1.1f), hull);
+                                mb.Box(new Vector3(bx, 0.44f, bz), new Vector3(2.6f, 0.08f, 0.8f), hull * 0.7f);
+                                mb.Box(new Vector3(bx + 1.9f, 0.3f, bz), new Vector3(0.7f, 0.28f, 0.6f), hull);
+                                mb.Box(new Vector3(bx - 0.6f, 0.42f, bz + 0.9f), new Vector3(2.2f, 0.05f, 0.08f), new Color(0.6f, 0.5f, 0.36f));      // an oar
+                            }
+                        });
+                        river.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        if (n % 2 == 1) put("rock_a", R(1, 1.8f), R(2, 20), R(-12, -5), R(0, 360), new Color(0.5f, 0.52f, 0.52f));      // boulders in the stream
+                    }
+                    break;
+                case "drylake":
+                    {
+                        // White salt to the horizon, cracked into plates; mesas far off on the far side and the odd
+                        // bleached bone.
+                        var salt = new Color(0.93f, 0.91f, 0.86f); var crack = new Color(0.78f, 0.74f, 0.68f); var mesa = new Color(0.78f, 0.52f, 0.4f);
+                        var flat = Models.Built("Salt", root, mb =>
+                        {
+                            mb.Matte();
+                            mb.Quad(new Vector3(-0.5f, 0.03f, -70), new Vector3(-0.5f, 0.03f, -2.7f), new Vector3(PieceLen + 0.5f, 0.03f, -2.7f), new Vector3(PieceLen + 0.5f, 0.03f, -70), salt);
+                            mb.Quad(new Vector3(-0.5f, 0.03f, 2.7f), new Vector3(-0.5f, 0.03f, 70), new Vector3(PieceLen + 0.5f, 0.03f, 70), new Vector3(PieceLen + 0.5f, 0.03f, 2.7f), salt);
+                            for (int k = 0; k < 26; k++)
+                            {
+                                float cz = R(0, 1) < 0.5f ? R(-30, -3.2f) : R(3.2f, 34);
+                                mb.Box(new Vector3(R(0, PieceLen), 0.04f, cz), new Vector3(R(1.2f, 3.2f), 0.01f, 0.07f), crack);
+                                mb.Box(new Vector3(R(0, PieceLen), 0.04f, cz + R(-1, 1)), new Vector3(0.07f, 0.01f, R(1.2f, 3f)), crack);
+                            }
+                            if (n % 2 == 0)
+                            {
+                                // A mesa standing on the far horizon, banded and flat topped.
+                                float mx = R(2, 20), w = R(8, 14), h = R(6, 10);
+                                mb.Box(new Vector3(mx, h / 2, R(44, 52)), new Vector3(w, h, 6), mesa);
+                                mb.Box(new Vector3(mx, h * 0.55f, R(43, 44)), new Vector3(w * 0.98f, h * 0.15f, 0.2f), mesa * 1.12f);
+                            }
+                        });
+                        flat.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        if (n % 3 == 1) put("rock_c", R(0.5f, 0.9f), R(2, 20), R(-10, -5), R(0, 360), new Color(0.95f, 0.93f, 0.88f));
+                    }
                     break;
                 case "camp":
                     if (first)

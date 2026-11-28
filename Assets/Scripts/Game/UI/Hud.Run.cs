@@ -205,7 +205,8 @@ namespace Ironclad.Game
             }
             // The junctions and the firebox, until the player has used them.
             if (s.Junction != null && s.State.junctions == 0 && s.State.runs < 8) return "A junction ahead: tap a branch to throw the switch before the train gets there";
-            if (s.State.perfects < 3 && s.State.runs < 8 && (r.mile >= 3 || s.State.runs > 0) && s.Junction == null) return "Tap STOKE as the needle crosses the gold mark: a hot fire makes every gun faster";
+            if (s.Arena != null && s.State.arenas == 0 && s.State.runs < 20) return s.Arena.Name + ": " + s.Arena.Tag.ToLowerInvariant();
+            if (s.State.perfects < 3 && s.State.runs < 8 && (r.mile > 1 || r.mileTime >= 8 || s.State.runs > 0) && s.Junction == null) return "Tap STOKE as the needle crosses the gold mark: a hot fire makes every gun faster";
             if (s.State.runs >= 3) { if (s.State.runs < 12) for (int i = 1; i < r.cars.Count; i++) if (r.cars[i].Out) return r.scrip >= s.FieldCost(i) ? "A wagon is out of action: tap FIX to put its plating back" : "A wagon with no plating stops firing until it is fixed or you reach a station"; return null; }
             bool canBuy = false; for (int i = 0; i < r.cars.Count; i++) if (r.scrip >= s.FieldCost(i)) canBuy = true;
             for (int i = 1; i < r.cars.Count; i++) if (r.cars[i].Out) return r.scrip >= s.FieldCost(i) ? "A wagon is out of action: tap FIX to put its plating back" : "A wagon with no plating stops firing until it is fixed or you reach a station";
@@ -241,6 +242,8 @@ namespace Ironclad.Game
                     + (s.BossMile ? "<color=#FFB347>" + Content.Enemy(Sim.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "station at mile " + ((r.mile - 1) / Content.StationEvery + 1) * Content.StationEvery);
             }
             UpdateJunction();
+            // A new player's first junction: the fight slows right down until the switch is thrown (or the train is there).
+            SlowMo.Hold = rollingFace && s.Junction != null && s.State.junctions == 0 && s.State.runs < 2 && r.switchTo == 0 && !r.trial ? 0.4f : 1;
             UpdateStrip();
             UpdateFirebox();
             _scripText.text = Format.Money(r.scrip);

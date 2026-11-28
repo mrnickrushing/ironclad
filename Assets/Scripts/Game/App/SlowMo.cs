@@ -20,15 +20,27 @@ namespace Ironclad.Game
         }
 
         /// <summary>Back to full speed at once (a card, the end of the run, the app going to the background).</summary>
-        public static void Clear() { _left = 0; Time.timeScale = 1; }
+        public static void Clear() { _left = 0; Hold = 1; _held = 1; Time.timeScale = 1; }
+
+        /// <summary>A steady slow-down held for as long as it is set (the first junction, for a new player to read it);
+        /// 1 is none. Eased in and out.</summary>
+        public static float Hold = 1;
+        static float _held = 1;
 
         public static void Tick(float unscaledDt, bool allowed)
         {
-            if (!allowed || _left <= 0) { if (Time.timeScale != 1) Time.timeScale = 1; _left = 0; return; }
-            _left -= unscaledDt;
-            // Held for the first half, then eased back to full speed.
-            float k = Mathf.Clamp01(_left / Mathf.Max(0.01f, _length * 0.5f));
-            Time.timeScale = Mathf.Lerp(1f, _scale, k * k * (3 - 2 * k));
+            _held = Mathf.MoveTowards(_held, allowed ? Hold : 1, unscaledDt * 1.5f);
+            float scale = 1;
+            if (!allowed || _left <= 0) _left = 0;
+            else
+            {
+                _left -= unscaledDt;
+                // Held for the first half, then eased back to full speed.
+                float k = Mathf.Clamp01(_left / Mathf.Max(0.01f, _length * 0.5f));
+                scale = Mathf.Lerp(1f, _scale, k * k * (3 - 2 * k));
+            }
+            scale = Mathf.Min(scale, _held);
+            if (Time.timeScale != scale) Time.timeScale = scale;
         }
     }
 }

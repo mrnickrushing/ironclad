@@ -34,6 +34,28 @@
    "image": "gamecenter/board_raiders.png"
   },
   {
+   "id": "ironclad.board.fireman",
+   "ref": "fireman",
+   "name": "Best Fireman",
+   "description": "The most perfect shovels of coal thrown into the firebox in a row.",
+   "suffix": " shovels",
+   "singular": " shovel",
+   "glyph": "fire",
+   "tier": 2,
+   "image": "gamecenter/board_fireman.png"
+  },
+  {
+   "id": "ironclad.board.gulch",
+   "ref": "gulch",
+   "name": "Gulch Runner",
+   "description": "Every mile your trains have rolled through the gulch.",
+   "suffix": " miles",
+   "singular": " mile",
+   "glyph": "mountain",
+   "tier": 2,
+   "image": "gamecenter/board_gulch.png"
+  },
+  {
    "id": "ironclad.board.week",
    "ref": "week",
    "name": "This Week's Furthest Run",

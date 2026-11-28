@@ -55,6 +55,12 @@ namespace Ironclad.Core
         public double Threat = 1;           // raiders on each of its miles
         public double Hit = 1;              // how hard the raiders there strike
         public double Length = 1;           // how long each of its miles takes to roll
+        // The boss's ground: offered at the junction on the mile before a station, the boss is fought on it.
+        public bool Arena;
+        public double BossHurt = 1;         // what every gun does to the boss there
+        public double BossHp = 1;           // how tough the boss is there
+        public bool Duel;                   // the boss comes alone: no escort, no riders
+        public int Seals;                   // seals for bringing it down, over its own
     }
 
     /// <summary>A line to cross. Each is harder than the last and pays more steel.</summary>
@@ -176,6 +182,10 @@ namespace Ironclad.Core
         // ---- the junctions: the player lays the line ----
         /// <summary>Miles into each leg at which the train rolls up to a junction (the branch starts with the next mile).</summary>
         public static readonly int[] JunctionMiles = { 2, 6 };
+        /// <summary>The mile of each leg at which the line splits for the boss's ground (the station's mile is fought on it).</summary>
+        public const int ArenaMile = StationEvery - 1;
+        /// <summary>Every mile of a leg where the line splits, in order.</summary>
+        public static readonly int[] LegForks = { 2, 6, ArenaMile };
         public const string MainLine = "main";
 
         public static readonly List<BranchDef> Branches = new List<BranchDef>
@@ -189,6 +199,10 @@ namespace Ironclad.Core
             new BranchDef { Id = "freight", Tag = "MORE RAIDERS · +60% STEEL", Name = "FREIGHT SIDING", Body = "Stranded freight, raiders closing in. Half as many raiders again, and +60% steel.", Icon = "box", Steel = 1.6, Threat = 1.5 },
             new BranchDef { Id = "gulch", Tag = "x2 PAY · HIT HARDER", Name = "THE GULCH", Body = "A short cut: double steel and scrip, but the raiders there hit 30% harder.", Icon = "coins", Steel = 2, Scrip = 2, Hit = 1.3 },
             new BranchDef { Id = "camp", Tag = "+2 FIELD LEVELS", Name = "FITTERS' CAMP", Body = "Stopping costs six seconds, and the fitters work on two of your guns: a field level each.", Icon = "wrench", Miles = 1 },
+            // The boss's ground, chosen on the mile before every station.
+            new BranchDef { Id = "boxcanyon", Arena = true, Miles = 1, Tag = "ONE WAY IN · BOSS TAKES +40%", Name = "THE BOX CANYON", Body = "Sheer walls: the boss and its riders can only come along the track, and pinned there it takes 40% more from every gun. The mortar can't lob out of it.", Icon = "bolt", BossHurt = 1.4 },
+            new BranchDef { Id = "ford", Arena = true, Miles = 1, Tag = "RAIDERS FROM THE RIVER · x2 STEEL", Name = "THE RIVER FORD", Body = "A low causeway through the river. The boss holds the far bank while raiders wade up right beside the train. Double steel, the boss's purse too.", Icon = "sack", Steel = 2 },
+            new BranchDef { Id = "drylake", Arena = true, Miles = 1, Tag = "A DUEL · +1 SEAL", Name = "THE DRY LAKE", Body = "White salt and nowhere to hide: the boss comes alone, with no escort and no riders, but 60% tougher. Win the duel for an extra seal.", Icon = "star", Duel = true, BossHp = 1.6, Seals = 1 },
         };
         public static BranchDef Branch(string id) { return Branches.Find(b => b.Id == id); }
 

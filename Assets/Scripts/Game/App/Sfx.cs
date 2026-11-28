@@ -14,6 +14,7 @@ namespace Ironclad.Game
         static AudioSource _bed;
         static int _next;
         static AudioSource _day, _night, _chuff, _danger;
+        static AudioSource _fire, _steam;       // the firebox's roar and the boiler's hiss, while the run rolls
         const float MusicLevel = 0.32f;
 
         /// <summary>Music on or off (its own switch: plenty of people want the sounds without it).</summary>
@@ -131,6 +132,85 @@ namespace Ironclad.Game
             return s;
         }
 
+        static AudioSource LoopSource(Transform parent, string name, AudioClip clip)
+        {
+            var s = new GameObject(name).AddComponent<AudioSource>();
+            s.transform.SetParent(parent, false);
+            s.clip = clip; s.loop = true; s.volume = 0; s.spatialBlend = 0; s.playOnAwake = false;
+            return s;
+        }
+
+        /// <summary>
+        /// The firebox while the run rolls: the fire's roar under the fight, louder and brighter as the pressure climbs and
+        /// roaring on a full head of steam; the boiler's hiss creeps in near the top of the gauge, a warning that the safety
+        /// valve is close. Silent when nothing is rolling (<paramref name="on"/> false).
+        /// </summary>
+        public static void TickBoiler(bool on, float pressure, float steamUp, bool fullSteam, float dt)
+        {
+            if (_fire == null) return;
+            float near = Mathf.Clamp01((pressure - 0.82f) / 0.18f);
+            Fade(_fire, on ? Mathf.Lerp(0.025f, 0.09f, steamUp) + (fullSteam ? 0.06f : 0) : 0, dt * 0.3f);
+            _fire.pitch = Mathf.Lerp(0.85f, 1.15f, steamUp) + (fullSteam ? 0.12f : 0);
+            Fade(_steam, on ? near * near * 0.13f + (fullSteam ? 0.025f : 0) : 0, dt * 0.5f);
+            _steam.pitch = Mathf.Lerp(0.92f, 1.3f, near);
+        }
+
+        static void Fade(AudioSource s, float want, float step)
+        {
+            s.volume = Mathf.MoveTowards(s.volume, want, step);
+            if (s.volume > 0.001f && !s.isPlaying) s.Play();
+            else if (s.volume <= 0.001f && s.isPlaying) s.Stop();
+        }
+
+        /// <summary>Noise between two cut-offs, steady, in a seamless loop; <paramref name="crackle"/> pops a second
+        /// (coal spitting in the fire).</summary>
+        static AudioClip NoiseLoop(string name, float seconds, float lowCut, float highCut, float crackle)
+        {
+            const int rate = 22050;
+            int n = (int)(seconds * rate);
+            var data = new float[n];
+            var rng = new System.Random(name.GetHashCode());
+            float hi = 0, lo = 0, a = Mathf.Clamp01(2 * Mathf.PI * highCut / rate), b = Mathf.Clamp01(2 * Mathf.PI * lowCut / rate), pop = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n, w = (float)rng.NextDouble() * 2 - 1;
+                hi += a * (w - hi); lo += b * (w - lo);
+                float band = hi - lo * (lowCut > 200 ? 1 : 0);
+                if (crackle > 0 && rng.NextDouble() < crackle / rate) pop = 0.5f + 0.5f * (float)rng.NextDouble();
+                pop *= 0.992f;
+                float env = 0.8f + 0.2f * Mathf.Sin(t * Mathf.PI * 6);      // whole cycles: no step at the seam
+                data[i] = Mathf.Clamp((band * (lowCut > 200 ? 3.2f : 2.6f)) * env + pop * w * 0.9f, -1, 1);
+            }
+            for (int i = 0; i < 2000; i++) { float k = i / 2000f; data[i] = data[i] * k + data[n - 2000 + i] * (1 - k); }   // no click at the seam
+            var clip = AudioClip.Create(name, n, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>The shovel dragged through the coal: gritty noise, brightening as the blade digs in.</summary>
+        static AudioClip Scrape()
+        {
+            const int rate = 22050; const float seconds = 0.3f;
+            int n = (int)(seconds * rate);
+            var data = new float[n];
+            var rng = new System.Random(31);
+            float hi = 0, lo = 0, grain = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float k = i / (float)n;
+                float w = (float)rng.NextDouble() * 2 - 1;
+                float a = Mathf.Clamp01(2 * Mathf.PI * Mathf.Lerp(1800, 5200, k) / rate);
+                hi += a * (w - hi); lo += 0.04f * (w - lo);
+                if (rng.NextDouble() < 0.004) grain = 1;      // a lump of coal catching the blade
+                grain *= 0.985f;
+                float env = Mathf.Min(1, i / 300f) * (1 - k * k) * (0.55f + 0.45f * grain);
+                data[i] = Mathf.Clamp((hi - lo) * 2.4f * env, -1, 1);
+            }
+            var clip = AudioClip.Create("scrape", n, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
         public static bool Muted
         {
             get { return PlayerPrefs.GetInt("re_muted", 0) == 1; }
@@ -159,6 +239,8 @@ namespace Ironclad.Game
             _danger = new GameObject("Music danger").AddComponent<AudioSource>();
             _danger.transform.SetParent(go.transform, false);
             _danger.clip = Tension(); _danger.loop = true; _danger.volume = 0; _danger.spatialBlend = 0; _danger.playOnAwake = false; _danger.priority = 0;
+            _fire = LoopSource(go.transform, "Firebox", NoiseLoop("Firebox", 3f, 40f, 420f, 9f));
+            _steam = LoopSource(go.transform, "Boiler hiss", NoiseLoop("Hiss", 2f, 2600f, 9500f, 0f));
             AudioListener.volume = Muted ? 0 : 1;
         }
 
@@ -206,6 +288,8 @@ namespace Ironclad.Game
                 case "shovel": seconds = 0.22f; cutoff = 7000; decay = 20; tone = 95; toneLevel = 0.55f; drop = 0.4f; break;
                 case "roar": seconds = 0.9f; cutoff = 520; decay = 3.2f; tone = 46; toneLevel = 0.5f; drop = 0.2f; break;
                 case "hiss": seconds = 1.2f; cutoff = 9000; decay = 2.2f; break;
+                case "clink": seconds = 0.18f; cutoff = 9000; decay = 26; tone = 1650; toneLevel = 0.6f; break;      // coal on the firebox door
+                case "scrape": return Scrape();
                 case "whistle": return WhistleClip();
                 default: return null;
             }
@@ -219,7 +303,7 @@ namespace Ironclad.Game
                 lp += a * ((float)rng.NextDouble() * 2 - 1 - lp);
                 float env = Mathf.Exp(-decay * t) * Mathf.Min(1, i / 40f) * (1 - k * k * k);
                 phase += 2 * Mathf.PI * tone * (1 - drop * k) / rate;
-                float ring = name == "clang" ? Mathf.Sin(phase) * 0.5f + Mathf.Sin(phase * 2.76f) * 0.3f + Mathf.Sin(phase * 5.4f) * 0.2f : Mathf.Sin(phase);
+                float ring = name == "clang" || name == "clink" ? Mathf.Sin(phase) * 0.5f + Mathf.Sin(phase * 2.76f) * 0.3f + Mathf.Sin(phase * 5.4f) * 0.2f : Mathf.Sin(phase);
                 data[i] = Mathf.Clamp((lp * 1.8f + ring * toneLevel) * env, -1, 1);
             }
             var clip = AudioClip.Create(name, n, 1, rate, false);

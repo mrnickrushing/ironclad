@@ -89,6 +89,7 @@ namespace Ironclad.Core
             r.queue.Clear();
             double budget = (5 + 1.5 * r.mile + Math.Max(0, Content.EarlyRiders - r.mile)) * BranchThreat;      // the first miles are busy, not empty
             if (r.mile % Content.StationEvery == 0) budget *= 0.5;      // the Baron's carriage rides with a smaller escort
+            if (r.mile % Content.StationEvery == 0 && Arena != null && Arena.Duel) budget = 0;      // the dry lake: a duel
             var pool = Content.Enemies.FindAll(e => !e.Boss && e.Mile <= r.mile);
             while (budget >= 1 && r.queue.Count < 60)
             {
@@ -120,7 +121,7 @@ namespace Ironclad.Core
             var e = new EnemyState { id = r.nextId++, kind = kind };
             e.hpMax = e.hp = d.Hp * MileHp(r.mile);
             e.damage = d.Damage * MileDamage(r.mile) * BranchHit;
-            bool cutting = On("cutting");       // rock walls: everybody comes along the track
+            bool cutting = Walled;       // rock walls: everybody comes along the track
             e.cooldown = d.Interval * 0.5;
             if (beside != null && !d.Rail && !cutting)
             {
@@ -136,9 +137,11 @@ namespace Ironclad.Core
             else
             {
                 double side = Roll() < 0.5 ? -1 : 1;
-                if (On("trestle")) side = 1;     // the near side is a long drop
+                bool ford = On("ford");
+                if (On("trestle") || ford && d.Boss) side = 1;     // the near side is a long drop; at the ford the boss holds the far bank
                 e.x = back / 2 + (Roll() - 0.5) * (-back + 34);
                 e.z = side * Content.SpawnRing * (0.75 + 0.25 * Roll());
+                if (ford && side < 0) e.z = -Content.SpawnRing * (0.28 + 0.08 * Roll());      // wading up out of the river, right beside the train
             }
             r.enemies.Add(e);
             Arrived?.Invoke(e);
@@ -183,8 +186,9 @@ namespace Ironclad.Core
                 r.bossKind = BossKind(r.mile);
                 var b = Spawn(r.bossKind);
                 double grow = 1 + 0.6 * (r.mile / Content.StationEvery - 1);
-                b.hpMax = b.hp = b.hp * grow;
-                for (int k = 0; k < Content.Enemy(r.bossKind).Escorts; k++)
+                var ground = Arena;
+                b.hpMax = b.hp = b.hp * grow * (ground != null ? ground.BossHp : 1);
+                for (int k = 0; k < (ground != null && ground.Duel ? 0 : Content.Enemy(r.bossKind).Escorts); k++)
                 {
                     var g = Spawn("warwagon", b);
                     g.escort = true; g.hpMax = g.hp = g.hp * 0.7;
@@ -249,7 +253,7 @@ namespace Ironclad.Core
             }
 
             // The train fires.
-            bool walls = On("cutting");
+            bool walls = Walled;
             double boiler = BoilerRate;
             for (int c = 0; c < r.cars.Count; c++)
             {
@@ -467,6 +471,7 @@ namespace Ironclad.Core
             var r = State.run;
             var def = Content.Enemy(e.kind);
             if (def.Shield > 0 && r.enemies.Exists(o => o.escort && o.hp > 0)) damage *= 1 - def.Shield;
+            if (def.Boss && Arena != null) damage *= Arena.BossHurt;      // pinned in the box canyon
             if (_from >= 0 && _from < r.cars.Count) r.cars[_from].dealt += Math.Min(damage, e.hp);
             e.hp -= damage;
             Hit?.Invoke(e, damage, crit);
@@ -479,7 +484,9 @@ namespace Ironclad.Core
             if (d.Boss)
             {
                 State.bosses++; AddExp(5);
-                if (!r.trial) { State.seals++; r.seals++; r.steel += Content.BossSteel * MileSteel(Route, r.mile) / Content.SteelPerMileBase * SteelMult; }
+                int more = Arena != null ? Arena.Seals : 0;
+                if (!r.trial) { State.seals += 1 + more; r.seals += 1 + more; r.steel += Content.BossSteel * MileSteel(Route, r.mile) / Content.SteelPerMileBase * SteelMult * BranchSteel; }
+                if (Arena != null) State.arenas++;
             }
             if (r.mark == e.id) r.mark = 0;
             Fell?.Invoke(e, scrip);
@@ -489,6 +496,7 @@ namespace Ironclad.Core
         {
             var r = State.run;
             double steel = MileSteel(Route, r.mile) * SteelMult * BranchSteel;
+            if (On("gulch") && !r.trial) State.gulchMiles++;
             if (r.boostMiles > 0 && --r.boostMiles == 0) { string left = r.boostKind; r.boostKind = ""; LeaveBranch(left); }
             if (r.trial) steel = 0;      // a trial pays nothing but its place on the week's list
             r.steel += steel;

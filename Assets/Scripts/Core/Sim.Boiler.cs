@@ -62,7 +62,8 @@ namespace Ironclad.Core
                 case Shovel.Perfect:
                     r.pressure += Content.ShovelPerfect;
                     r.perfects++; State.perfects++;
-                    r.streak++;
+                    r.streak++; r.chain++;
+                    if (r.chain > State.bestChain) State.bestChain = r.chain;
                     r.sweet = 0.2 + Roll() * 0.65;      // the mark moves after every perfect shovel
                     if (r.streak >= Content.SteamStreak)
                     {
@@ -72,16 +73,16 @@ namespace Ironclad.Core
                     break;
                 case Shovel.Good:
                     r.pressure += Content.ShovelGood;
-                    r.streak = 0;
+                    r.streak = 0; r.chain = 0;
                     break;
                 default:
                     r.pressure = Math.Max(Content.BoilerFloor, r.pressure - Content.ShovelClinker);
-                    r.streak = 0;
+                    r.streak = 0; r.chain = 0;
                     break;
             }
             if (r.pressure > Content.ValveAt)
             {
-                r.pressure = Content.ValveTo; r.streak = 0; valve = true;
+                r.pressure = Content.ValveTo; r.streak = 0; r.chain = 0; valve = true;
             }
             Stoked?.Invoke(q, valve, steam);
             return q;
