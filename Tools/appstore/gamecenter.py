@@ -134,7 +134,7 @@ def main():
             # A board that starts again every Monday at 00:00 UTC, from the next Monday after it is made.
             now = datetime.datetime.now(datetime.timezone.utc)
             monday = (now + datetime.timedelta(days=7 - now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
-            attrs.update(recurrenceStartDate=monday.strftime("%Y-%m-%dT%H:%M:%S.000Z"), recurrenceDuration="P7DT0H0M0S",      # Apple wants the time part spelled out
+            attrs.update(recurrenceStartDate=monday.strftime("%Y-%m-%dT%H:%M:%S.000Z"), recurrenceDuration="PT168H",      # in hours: Apple refuses P7D and P7DT0H0M0S
                          recurrenceRule="FREQ=WEEKLY;INTERVAL=1")
         return attrs
 
