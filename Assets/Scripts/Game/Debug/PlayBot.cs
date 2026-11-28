@@ -94,6 +94,10 @@ namespace Ironclad.Game
                 if (s.WhistleReady && r.enemies.Count >= 8) SoundWhistle();
                 if (r.enemies.Count > 0 && rnd.Next(12) == 0) s.Mark(r.enemies[rnd.Next(r.enemies.Count)].id);
                 if (rnd.Next(40) == 0) CycleSpeed();
+                // The line and the firebox: throw a random branch at each junction, shovel when the needle is near.
+                var j = s.Junction;
+                if (j != null && rnd.Next(6) == 0) s.Throw(rnd.Next(j.Count));
+                if (!s.State.auto && Math.Abs(s.Needle - r.sweet) < 0.12 + rnd.NextDouble() * 0.2) s.Stoke();
                 return;
             }
             if (_shown == Face.Station && r != null)
