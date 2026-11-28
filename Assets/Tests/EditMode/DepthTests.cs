@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace Ironclad.Tests
 {
-    /// <summary>The four bosses, the line's choices between stations, cards that change how a wagon fights and the
+    /// <summary>The four bosses, cards that change how a wagon fights and the
     /// wagons' tiers.</summary>
     public class DepthTests
     {
@@ -106,43 +106,6 @@ namespace Ironclad.Tests
             Assert.Greater(near.hp, 500);
             Assert.AreEqual(500, far.hp, 1e-9, "only within 12 m");
             Assert.LessOrEqual(near.hp, near.hpMax);
-        }
-
-        [Test]
-        public void TheLineOffersAChoiceHalfwayToEachStation()
-        {
-            var s = Quiet("gatling");
-            Assert.IsNull(s.Choice);
-            s.Run.mile = 4; s.Run.mileTime = 1e6;
-            s.Tick(0.1);
-            Assert.AreEqual(5, s.Run.mile);
-            Assert.IsNotNull(s.Choice, "an offer at mile 5");
-            for (int i = 0; i < 70 && s.Choice != null; i++) s.Tick(0.25);
-            Assert.IsNull(s.Choice, "it doesn't wait for ever");
-            Assert.AreEqual("", s.Run.boostKind, "and letting it go by costs nothing");
-            Assert.AreEqual(0, s.State.choicesTaken);
-        }
-
-        [Test]
-        public void TheGulchPaysDoubleAndHitsHarder()
-        {
-            var s = Quiet("gatling");
-            s.Run.choice = "gulch"; s.Run.choiceIn = 10;
-            var e = Put(s, "rider", 5, 30);
-            double dmg = e.damage;
-            Assert.IsTrue(s.Choose(true));
-            Assert.AreEqual(dmg * 1.3, e.damage, 1e-9);
-            Assert.AreEqual(1, s.State.choicesTaken);
-            double steel = s.Run.steel;
-            s.Run.enemies.Clear(); s.Run.mileTime = 1e6; s.Tick(0.1);
-            double gained = s.Run.steel - steel;
-            Assert.AreEqual(Sim.MileSteel(s.Route, s.Run.mile - 1) * s.SteelMult * 2, gained, 1e-6, "double steel for the mile");
-            Assert.IsFalse(s.Choose(true), "nothing on offer now");
-
-            var f = Quiet("gatling", "cannon");
-            f.Run.choice = "fitter";
-            f.Choose(true);
-            Assert.AreEqual(2, f.Run.cars.Sum(c => c.field), "the fitter works on two guns");
         }
 
         [Test]

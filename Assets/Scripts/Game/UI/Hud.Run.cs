@@ -153,10 +153,11 @@ namespace Ironclad.Game
             _whistleFill = Ui.Img("Cool", _whistle.transform, new Color(0.1f, 0.06f, 0.04f, 0.6f), true); _whistleFill.rectTransform.Fill(6);
             _whistleFill.type = Image.Type.Filled; _whistleFill.fillMethod = Image.FillMethod.Vertical; _whistleFill.sprite = Ui.Round;
 
-            // The line's offer between stations: take it or let it go by (the countdown declines).
-            _choiceTime = null;
-            var ch = S.Choice;
-            if (ch != null) BuildChoice(ch);
+            // The junction ahead, the leg's route under the mile, and the firebox.
+            _junctionTime = null;
+            BuildJunction();
+            BuildStrip();
+            BuildFirebox();
 
             // One line of help while the game is new.
             var hint = Ui.ArtImg("Hint", _face, "plate", Ui.Ink, 36); _hint = hint.rectTransform;
@@ -164,31 +165,6 @@ namespace Ironclad.Game
             _hintText = Ui.Label("T", _hint, "", 30, Color.white, TextAnchor.MiddleCenter, false); _hintText.rectTransform.Fill(8); _hintText.rectTransform.offsetMin = new Vector2(8, 12);
             _hintText.resizeTextForBestFit = true; _hintText.resizeTextMinSize = 18; _hintText.resizeTextMaxSize = 30;      // one line inside the plate, never spilling out
             UpdateRun();
-        }
-
-        Text _choiceTime; Image _choiceFill; string _choiceShown;
-
-        void BuildChoice(ChoiceDef ch)
-        {
-            var box = Ui.ArtImg("Choice", _face, "panel", Color.white, 40); box.raycastTarget = true;
-            box.rectTransform.Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-24, 240), new Vector2(520, 350));      // lower right, clear of the train
-            if (_choiceShown != ch.Id + S.Run.mile) { _choiceShown = ch.Id + S.Run.mile; box.gameObject.AddComponent<PopIn>(); Sfx.Play("open", 0.6f); }
-            var b = box.rectTransform;
-            var rib = Ui.Ribbon("R", b, Ui.Blue); rib.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -4), new Vector2(440, 84));
-            var t = Ui.Label("T", rib.transform, ch.Title, 32, Color.white); t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(30, 16); t.rectTransform.offsetMax = new Vector2(-30, 0); t.Stroke(2f);
-            t.resizeTextForBestFit = true; t.resizeTextMinSize = 18; t.resizeTextMaxSize = 32;
-            var body = Ui.Label("B", b, ch.Body, 26, Ui.Ink, TextAnchor.MiddleCenter, false); body.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -50), new Vector2(460, 160));
-            body.resizeTextForBestFit = true; body.resizeTextMinSize = 16; body.resizeTextMaxSize = 26;
-            var timer = Ui.Img("Timer", b, new Color(0, 0, 0, 0.12f), true); timer.sprite = Ui.Round; timer.rectTransform.Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-20, -20), new Vector2(64, 64));
-            _choiceFill = Ui.Img("Fill", timer.transform, Ui.Gold); _choiceFill.sprite = Ui.Round; _choiceFill.rectTransform.Fill(4);
-            _choiceFill.type = Image.Type.Filled; _choiceFill.fillMethod = Image.FillMethod.Radial360;
-            _choiceTime = Ui.Label("N", timer.transform, "", 28, Color.white); _choiceTime.rectTransform.Fill(); _choiceTime.Stroke(2f);
-            string id = ch.Id;
-            var take = Ui.Button("Take", b, ch.Take, Ui.Green, () => { if (S.Choose(true)) { Sfx.Play("claim", 0.7f); Haptics.Medium(); Telemetry.Log("Choice.made", ("Choice.id", id), ("Choice.took", "1")); } }, 28);
-            ((RectTransform)take.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-118, 20), new Vector2(226, 90));
-            var leave = Ui.Button("Leave", b, ch.Leave, Ui.Off, () => { if (S.Choose(false)) { Sfx.Play("close", 0.5f); Telemetry.Log("Choice.made", ("Choice.id", id), ("Choice.took", "0")); } }, 28);
-            ((RectTransform)leave.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(118, 20), new Vector2(226, 90));
-            foreach (var btn in new[] { take, leave }) { var l = btn.GetComponentInChildren<Text>(); l.resizeTextForBestFit = true; l.resizeTextMinSize = 16; l.resizeTextMaxSize = 28; }
         }
 
         void BuyField(int car)
@@ -227,6 +203,9 @@ namespace Ironclad.Game
                     if (e.hp > 0 && Content.Enemy(e.kind).Boss && Content.Enemy(e.kind).Hint != null && (pick == null || e.kind == r.bossKind)) pick = e;
                 if (pick != null) return Content.Enemy(pick.kind).Name + ": " + Content.Enemy(pick.kind).Hint;
             }
+            // The junctions and the firebox, until the player has used them.
+            if (s.Junction != null && s.State.junctions == 0 && s.State.runs < 8) return "A junction ahead: tap a branch to throw the switch before the train gets there";
+            if (s.State.perfects < 3 && s.State.runs < 8 && (r.mile >= 3 || s.State.runs > 0) && s.Junction == null) return "Tap STOKE as the needle crosses the gold mark: a hot fire makes every gun faster";
             if (s.State.runs >= 3) { if (s.State.runs < 12) for (int i = 1; i < r.cars.Count; i++) if (r.cars[i].Out) return r.scrip >= s.FieldCost(i) ? "A wagon is out of action: tap FIX to put its plating back" : "A wagon with no plating stops firing until it is fixed or you reach a station"; return null; }
             bool canBuy = false; for (int i = 0; i < r.cars.Count; i++) if (r.scrip >= s.FieldCost(i)) canBuy = true;
             for (int i = 1; i < r.cars.Count; i++) if (r.cars[i].Out) return r.scrip >= s.FieldCost(i) ? "A wagon is out of action: tap FIX to put its plating back" : "A wagon with no plating stops firing until it is fixed or you reach a station";
@@ -249,18 +228,21 @@ namespace Ironclad.Game
             _mileText.text = "MILE " + r.mile;
             // On the Baron's mile the bar under the ribbon is his carriage's health; otherwise how far through the mile.
             EnemyState boss = null; foreach (var e in r.enemies) if (e.hp > 0 && Content.Enemy(e.kind).Boss) { boss = e; break; }
-            float bar = boss != null ? (float)(boss.hp / boss.hpMax) : (float)(r.mileTime / Content.MileSeconds);
+            float bar = boss != null ? (float)(boss.hp / boss.hpMax) : (float)(r.mileTime / s.MileLength);
             _mileFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp(bar, 0.02f, 1), 1);
             _mileFill.color = boss != null ? Ui.Coral : Ui.Gold;
             bool rollingFace = _shown == Face.Run;
             if (_lineText.gameObject.activeSelf != rollingFace) { _lineText.gameObject.SetActive(rollingFace); _mileFill.transform.parent.gameObject.SetActive(rollingFace); }
             if (r.trial) _lineText.text = "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialNow.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "") + (s.BossMile ? "  ·  <color=#FFB347>" + Content.Enemy(Sim.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "");
-            else _lineText.text = s.Route.Name + (s.BossMile ? "  ·  <color=#FFB347>" + Content.Enemy(Sim.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "  ·  station at mile " + ((r.mile - 1) / Content.StationEvery + 1) * Content.StationEvery);
-            if (_choiceTime != null && r.choice.Length > 0)
+            else
             {
-                _choiceTime.text = Mathf.CeilToInt((float)Math.Max(0, r.choiceIn)) + "";
-                _choiceFill.fillAmount = Mathf.Clamp01((float)(r.choiceIn / Content.ChoiceSeconds));
+                var br = s.OnBranch;
+                _lineText.text = (br != null && br.Id != Content.MainLine ? "<color=#FFD36A>" + br.Name + "</color>  ·  " : s.Route.Name + "  ·  ")
+                    + (s.BossMile ? "<color=#FFB347>" + Content.Enemy(Sim.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "station at mile " + ((r.mile - 1) / Content.StationEvery + 1) * Content.StationEvery);
             }
+            UpdateJunction();
+            UpdateStrip();
+            UpdateFirebox();
             _scripText.text = Format.Money(r.scrip);
             _steelText.text = Format.Money(r.steel);
             _gemText.text = s.State.gems.ToString();

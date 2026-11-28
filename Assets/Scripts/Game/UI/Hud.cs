@@ -42,13 +42,13 @@ namespace Ironclad.Game
             _screenRoot = Ui.Rect("Screen", _root); _screenRoot.Fill();
             _modal = Ui.Rect("Modal", _root); _modal.Fill();
             _sim = S;
-            _sim.Changed += OnChanged; _sim.Plans += OnPlans; _sim.FirstStation += OnFirstStation;
+            _sim.Changed += OnChanged; _sim.Plans += OnPlans; _sim.FirstStation += OnFirstStation; _sim.Stoked += OnStoked; _sim.BranchTaken += OnBranchTaken;
             if (GameRoot.Instance.PendingCloud != null) OfferCloud();
         }
 
         void OnDestroy()
         {
-            if (_sim != null) { _sim.Changed -= OnChanged; _sim.Plans -= OnPlans; _sim.FirstStation -= OnFirstStation; }
+            if (_sim != null) { _sim.Changed -= OnChanged; _sim.Plans -= OnPlans; _sim.FirstStation -= OnFirstStation; _sim.Stoked -= OnStoked; _sim.BranchTaken -= OnBranchTaken; }
             if (Instance == this) Instance = null;
         }
 
@@ -80,6 +80,7 @@ namespace Ironclad.Game
                 if (changed && ModalOpen) CloseCard();      // a card belongs to the face it was opened over
                 Ui.Clear(_face);
                 _chips.Clear(); _departButton = null; _workshopButton = null; _whistle = null;
+                _tubeFill = null; _junctionTime = null; _strip = null;
                 switch (want)
                 {
                     case Face.Depot: BuildDepot(); break;

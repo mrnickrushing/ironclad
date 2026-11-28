@@ -1,8 +1,14 @@
 # Ironclad: design
 
-An idle tower defence where the tower moves. An armoured train crosses the frontier a mile at a time; raiders ride in
-from both sides and along the track; every wagon is a weapon and the order they are coupled in matters. A run ends when
-the engine's hull is gone. Steel earned on the way buys workshop upgrades that are kept, so each run gets further.
+A tower defence where the tower moves and the player chooses the route. An armoured train crosses the frontier a mile
+at a time; raiders ride in from both sides and along the track; every wagon is a weapon and the order they are coupled
+in matters. Twice a leg the line splits and the player throws the switch: each branch changes the fight (where raiders
+can come from, which guns can fire, how long the mile is, what it pays). In the cab the player can work the firebox, a
+timing mini-game that makes every gun fire faster. A run ends when the engine's hull is gone. Steel earned on the way
+buys workshop upgrades that are kept, so each run gets further.
+
+What sets it apart: the defence isn't set up on a fixed map and left to run. The map is chosen as the train goes
+(junctions), and a hot boiler rewards the player who is paying attention, while a banked fire costs nothing.
 
 ## A run
 - **Miles.** A mile takes 22 seconds. Its raiders arrive over the first 15; the ones still alive carry over.
@@ -22,6 +28,42 @@ the engine's hull is gone. Steel earned on the way buys workshop upgrades that a
   their guns droop; the wheels kick up dust (snow on the High Pass). A gold flag stands at the mile of the best run so
   far ("PAST YOUR BEST").
 - **Stations** deal the cards again once free, then for gems.
+
+## Junctions (`Core/Sim.Line.cs`, `Content.Branches`)
+On miles 2 and 6 of every leg (`Content.JunctionMiles`) a junction is ahead: the switch starts on the main line and
+the line offers two of its own branches (three after the telegraph office). The player throws the switch at any time
+before the train gets there (`Sim.Throw`); the train takes the branch when the mile ends (`TakeBranch`). A leg never
+offers a branch already taken on it; trials have no junctions. Each line has its own pool (`RouteDef.Branches`: the salt
+flats have no cutting).
+
+| Branch | Miles | What it does |
+|---|---|---|
+| The main line | 2 | Nothing changes. |
+| The deep cutting | 2 | Rock walls either side: raiders can only come along the track, and the mortar can't fire. |
+| The high trestle | 2 | A gorge on the near side: raiders only from the far bank. A knocked-out wagon stays out until the trestle is crossed. +50% steel. |
+| The grade | 2 | A long climb: miles are 35% longer (less with the steam up), 40% more raiders, the boiler drains twice as fast, double steel. |
+| Water stop | 1 | Hull +25%, every wagon's plating made good, the boiler topped up; the raiders waiting there ride in at once. |
+| Telegraph office | 2 | +60% scrip, and the next junction offers one branch more. |
+| Freight siding | 2 | +50% raiders, +60% steel. |
+| The gulch | 2 | Double steel and scrip; raiders hit 30% harder. |
+| Fitters' camp | 1 | Two guns get a free field level; the stop costs six seconds. |
+
+The HUD shows the junction (one row a branch, THROW / THROWN, a ring for the time left) over the whistle, and the leg's
+route under the mile: a cell a mile, forks at the junctions, the branches taken. The country changes with the branch
+(`TrainView.Line.cs`): rock walls in the cutting (and the light goes down), the gorge and river under the trestle, red
+canyon walls in the gulch, the siding and its stranded freight, the water tower, the telegraph office and its poles, the
+fitters' tents.
+
+## The firebox (`Core/Sim.Boiler.cs`)
+A mini-game in the run, optional. A needle sweeps the gauge (1.4 s each way, real time, so the same at any running
+speed); tapping STOKE while it is on the gold mark is a perfect shovel (+0.16 pressure), near it a good one (+0.09),
+anywhere else a clinker (-0.06). The mark moves after every perfect shovel. Above 0.55 pressure every gun fires faster,
+up to +22% at full, and the whistle builds steam up to 50% sooner. Five perfect shovels in a row give a full head of
+steam: every gun 30% faster for 8 s. Past full the safety valve lifts, the pressure drops to 0.7 and the streak is lost,
+so the fire is kept high, not crammed. The fire drains toward banked (0.4) and drains twice as fast on the grade.
+Left alone nothing is lost: the guns fire exactly as they did before the firebox. With AUTO on the fireman keeps a
+working fire but never a hot one, and perfect shovels are the player's. Awards: the Master Fireman mastery (500 perfect
+shovels); daily tasks for perfect shovels and branches taken.
 
 ## The train
 The engine has its own deck gun. Behind it ride up to eight wagons (two at first): Gatling, Cannon, Supply (neighbours

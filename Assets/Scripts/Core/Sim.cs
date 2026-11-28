@@ -38,6 +38,8 @@ namespace Ironclad.Core
         public event Action<double, double, double, double> Warning;
         /// <summary>The whistle spoiled a boss's aim.</summary>
         public event Action<EnemyState> Spoiled;
+        /// <summary>The train has taken a branch off the main line at a junction.</summary>
+        public event Action<BranchDef> BranchTaken;
 
         public Func<double> RealNow = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
         /// <summary>Seconds to add to UTC for the player's clock (days turn at local midnight).</summary>
@@ -69,6 +71,7 @@ namespace Ironclad.Core
             RollTasks();
             State.played += dt;
             if (!Running) { _carry = 0; return; }
+            TickBoiler(Math.Min(dt, 1));
             _carry += Math.Min(dt, 1) * Speed;
             while (_carry >= Content.Step && Running)
             {

@@ -1,14 +1,15 @@
 # Ironclad: Rail Defence
 
-An idle tower defence game for iPhone and iPad, played in landscape. The tower is an armoured train crossing the
-frontier. Each wagon is a weapon, raiders ride in waves, and a run ends when the engine's hull is gone. Steel earned
-on a run buys workshop upgrades that are kept, so each run gets further.
+A tower defence game for iPhone and iPad, played in landscape. The tower is an armoured train crossing the
+frontier. Each wagon is a weapon, raiders ride in waves, and a run ends when the engine's hull is gone. Twice a leg the
+player throws the switch at a junction and the branch changes the fight; the firebox is a timing mini-game that makes
+every gun fire faster. Steel earned on a run buys workshop upgrades that are kept, so each run gets further.
 
 - **Made by:** Rushing Technologies.
 - **Built with:** Unity 6000.0.85f1 and the Universal Render Pipeline (URP 17).
 - **App Store:** "Ironclad: Rail Defence", bundle `com.rushingtech.ironclad`.
-- **Who plays it:** mobile players who like idle and incremental games with short sessions. The game also earns while
-  it is closed, and the player comes back to collect.
+- **Who plays it:** mobile players who like tower defence and roguelike runs in short sessions. The depot also earns
+  while the game is closed, and the player comes back to collect.
 
 This is not a web app: there are no routes, no web server and no SQL database behind the game. The sections below
 describe the game's equivalents (screens, the save file, the statistics worker). Full design: `docs/DESIGN.md`.
@@ -56,7 +57,7 @@ for conflicts are in `Core/CloudRules.cs`).
 | Record | Main fields |
 |---|---|
 | `GameState` | `version`, `seed`, `savedAt`, `played`, `playerName`, `gems`, `steel`, `lifetime`, `route`, `speed`, `auto`, `express`, `train` (wagon ids, front to back), `cars` (built wagons and their levels), `upgrades`, `seals`, `perks`, `best` (best mile per line), `charters`/`engines`/`lifetimeAtRenew` (new engines), `skin`/`skins` (liveries), `run`, the totals (`runs`, `kills`, `miles`, `whistles`, `cardsTaken`, `bosses`), `depotAt`, `doubleDay`, `adDay`/`adCount`, `tutorialStep`, `goalIndex`, `achieved`, `seenFeatures`, `firstDay`, `giftDay`/`giftStreak`, `starterOffered`, `taskDay`/`taskClaimed`/`taskBase`, `owned`, `transactions`, `pending` |
-| `RunState` (the run in progress, saved too) | `route`, `mile`, `mileTime`, `phase` (Rolling/Station/Over), `hull`/`hullMax`, `scrip`, `steel`, `kills`, `cars`, `enemies`, `shells`, `queue`, `spawnIn`/`spawnGap`, `bossOut`, `mark`, `whistleIn`, `cards`, `offer`, `revived`, `doubled`, `seals`, `time`, `startBest`, `rerolled`, `retired`, `left`/`bossLeft` (the near miss) |
+| `RunState` (the run in progress, saved too) | `route`, `mile`, `mileTime`, `phase` (Rolling/Station/Over), `hull`/`hullMax`, `scrip`, `steel`, `kills`, `cars`, `enemies`, `shells`, `queue`, `spawnIn`/`spawnGap`, `bossOut`, `mark`, `whistleIn`, `cards`, `offer`, `revived`, `doubled`, `seals`, `time`, `startBest`, `rerolled`, `retired`, `left`/`bossLeft` (the near miss), `junction`/`switchTo`/`leg`/`wired`/`boostKind`/`boostMiles` (the line), `pressure`/`sweet`/`needleAt`/`shovelIn`/`streak`/`steamLeft`/`shovels`/`perfects` (the firebox) |
 | `CarState` | `type`, `plating`/`platingMax`, `field`, `cooldown`, `down`, `downFor` |
 | `EnemyState` | `id`, `kind`, `x`, `z`, `hp`/`hpMax`, `damage`, `cooldown`, `stun`, `facing`, `striking` |
 | `Shell`, `Pick`, `Level` | a shell in flight; a card and its rarity; an id with a level |

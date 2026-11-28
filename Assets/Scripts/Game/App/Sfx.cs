@@ -202,6 +202,10 @@ namespace Ironclad.Game
                 case "clang": seconds = 0.35f; cutoff = 6000; decay = 12; tone = 880; toneLevel = 0.6f; break;
                 case "zap": seconds = 0.2f; cutoff = 8000; decay = 16; tone = 1400; toneLevel = 0.5f; drop = 0.8f; break;
                 case "flame": seconds = 0.4f; cutoff = 1100; decay = 5; break;
+                // The firebox: a shovel scraping the coal in, the fire roaring up, the safety valve hissing.
+                case "shovel": seconds = 0.22f; cutoff = 7000; decay = 20; tone = 95; toneLevel = 0.55f; drop = 0.4f; break;
+                case "roar": seconds = 0.9f; cutoff = 520; decay = 3.2f; tone = 46; toneLevel = 0.5f; drop = 0.2f; break;
+                case "hiss": seconds = 1.2f; cutoff = 9000; decay = 2.2f; break;
                 case "whistle": return WhistleClip();
                 default: return null;
             }

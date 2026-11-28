@@ -51,6 +51,9 @@ namespace Ironclad.Game
         public static Color FogBase = new Color(0.86f, 0.8f, 0.68f);
         /// <summary>Where the day stands, 0..1: morning, noon, dusk at about 0.55, night from 0.68 to 0.9, then dawn.</summary>
         public static float Day = 0.12f;
+        /// <summary>1 in the deep cutting: rock walls either side keep the sun off the line.</summary>
+        public static float ShadeWant;
+        static float _shade;
         /// <summary>How dark it is, 0 day .. 1 night (for the headlamp and anything else that lights up).</summary>
         public static float Night { get; private set; }
         float _shown = 0.12f;
@@ -73,15 +76,16 @@ namespace Ironclad.Game
             int k = 0; while (k < Keys.Length - 2 && _shown > Keys[k + 1]) k++;
             float t = Mathf.InverseLerp(Keys[k], Keys[k + 1], _shown); t = t * t * (3 - 2 * t);
             Night = Mathf.Lerp(Dark[k], Dark[k + 1], t);
+            _shade = Mathf.MoveTowards(_shade, ShadeWant, Time.unscaledDeltaTime * 0.8f);
             if (_sun != null)
             {
                 _sun.color = Color.Lerp(SunColour[k], SunColour[k + 1], t);
-                _sun.intensity = Mathf.Lerp(SunPower[k], SunPower[k + 1], t) + Flash * 2.5f;
+                _sun.intensity = Mathf.Lerp(SunPower[k], SunPower[k + 1], t) * (1 - 0.35f * _shade) + Flash * 2.5f;
                 _sun.transform.rotation = Quaternion.Euler(Mathf.Lerp(SunHeight[k], SunHeight[k + 1], t), -128 + _shown * 70, 0);
                 _sun.shadowStrength = Mathf.Lerp(0.85f, 0.55f, Night);
             }
             var sky = Color.Lerp(SkyAmb[k], SkyAmb[k + 1], t);
-            RenderSettings.ambientSkyColor = sky;
+            RenderSettings.ambientSkyColor = sky * (1 - 0.2f * _shade);
             RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.55f, 0.58f, 0.56f), new Color(0.3f, 0.34f, 0.5f), Night);
             RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.3f, 0.32f, 0.26f), new Color(0.12f, 0.14f, 0.22f), Night);
             var fog = FogBase * Color.Lerp(FogTint[k], FogTint[k + 1], t); fog.a = 1;

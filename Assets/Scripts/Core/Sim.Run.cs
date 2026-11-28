@@ -87,7 +87,7 @@ namespace Ironclad.Core
         {
             var r = State.run;
             r.queue.Clear();
-            double budget = 5 + 1.5 * r.mile + Math.Max(0, Content.EarlyRiders - r.mile);      // the first miles are busy, not empty
+            double budget = (5 + 1.5 * r.mile + Math.Max(0, Content.EarlyRiders - r.mile)) * BranchThreat;      // the first miles are busy, not empty
             if (r.mile % Content.StationEvery == 0) budget *= 0.5;      // the Baron's carriage rides with a smaller escort
             var pool = Content.Enemies.FindAll(e => !e.Boss && e.Mile <= r.mile);
             while (budget >= 1 && r.queue.Count < 60)
@@ -119,14 +119,15 @@ namespace Ironclad.Core
             double back = CarX(r.cars.Count - 1);
             var e = new EnemyState { id = r.nextId++, kind = kind };
             e.hpMax = e.hp = d.Hp * MileHp(r.mile);
-            e.damage = d.Damage * MileDamage(r.mile) * (r.boostMiles > 0 && r.boostKind == "gulch" ? 1.3 : 1);
+            e.damage = d.Damage * MileDamage(r.mile) * BranchHit;
+            bool cutting = On("cutting");       // rock walls: everybody comes along the track
             e.cooldown = d.Interval * 0.5;
-            if (beside != null && !d.Rail)
+            if (beside != null && !d.Rail && !cutting)
             {
                 e.x = beside.x + (Roll() - 0.5) * 5;
                 e.z = beside.z + (Roll() + 0.6) * Math.Sign(beside.z) * 1.6;
             }
-            else if (d.Rail)
+            else if (d.Rail || cutting)
             {
                 bool ahead = Roll() < 0.5;
                 e.x = ahead ? Content.SpawnRing : back - Content.SpawnRing;
@@ -135,6 +136,7 @@ namespace Ironclad.Core
             else
             {
                 double side = Roll() < 0.5 ? -1 : 1;
+                if (On("trestle")) side = 1;     // the near side is a long drop
                 e.x = back / 2 + (Roll() - 0.5) * (-back + 34);
                 e.z = side * Content.SpawnRing * (0.75 + 0.25 * Roll());
             }
@@ -157,7 +159,7 @@ namespace Ironclad.Core
         {
             var r = State.run;
             r.time += dt; r.mileTime += dt;
-            if (r.whistleIn > 0) r.whistleIn -= dt;
+            if (r.whistleIn > 0) r.whistleIn -= dt * (1 + 0.5 * SteamUp);      // a hot boiler builds the whistle's steam sooner
 
             // Raiders ride in.
             if (r.queue.Count > 0 && r.enemies.Count < Content.MaxRaiders)
@@ -189,7 +191,6 @@ namespace Ironclad.Core
                 }
             }
             if (r.surge > 0) r.surge -= dt;
-            if (r.choice.Length > 0) { r.choiceIn -= dt; if (r.choiceIn <= 0) Choose(false); }
 
             // Raiders close in and strike.
             double slow = 1 - Math.Min(0.6, CardSum("slow"));
@@ -248,13 +249,16 @@ namespace Ironclad.Core
             }
 
             // The train fires.
+            bool walls = On("cutting");
+            double boiler = BoilerRate;
             for (int c = 0; c < r.cars.Count; c++)
             {
                 var car = r.cars[c];
                 var def = Content.Car(car.type);
                 if (car.Out || def.Support) continue;
+                if (walls && def.MinRange > 0) { car.cooldown = Math.Max(car.cooldown, 0.5); continue; }      // a mortar can't lob out of a cutting
                 if (car.cooldown > 0) { car.cooldown -= dt; if (car.cooldown > 0) continue; }
-                if (Fire(c, car, def)) car.cooldown += def.Interval / (RateMult * Haste(c)) * (c == r.cars.Count - 1 && c > 0 && CardSum("decoy") > 0 ? 1.4 : 1);
+                if (Fire(c, car, def)) car.cooldown += def.Interval / (RateMult * boiler * Haste(c)) * (c == r.cars.Count - 1 && c > 0 && CardSum("decoy") > 0 ? 1.4 : 1);
                 else car.cooldown = 0;
             }
 
@@ -306,14 +310,14 @@ namespace Ironclad.Core
                 var car = r.cars[c];
                 if (!car.down) { car.downFor = 0; continue; }
                 car.downFor += dt;
-                if (spare > 0 && car.downFor >= Content.SpareSeconds - Content.SpareLess * spare) { car.plating = Math.Max(car.plating, car.platingMax * 0.25); car.down = false; car.downFor = 0; Touch(); }
+                if (spare > 0 && car.downFor >= Content.SpareSeconds - Content.SpareLess * spare && !On("trestle")) { car.plating = Math.Max(car.plating, car.platingMax * 0.25); car.down = false; car.downFor = 0; Touch(); }
             }
 
             // The fallen are cleared away.
             r.enemies.RemoveAll(e => e.hp <= 0);
 
             // The mile is done once its time is up, its raiders have all ridden in and, on a boss's mile, the boss is down.
-            if (r.mileTime >= Content.MileSeconds && r.queue.Count == 0 && (!BossMile || r.bossOut && !r.enemies.Exists(e => Content.Enemy(e.kind).Boss)))
+            if (r.mileTime >= MileLength && r.queue.Count == 0 && (!BossMile || r.bossOut && !r.enemies.Exists(e => Content.Enemy(e.kind).Boss)))
                 FinishMile();
         }
 
@@ -322,7 +326,7 @@ namespace Ironclad.Core
         void Mend(CarState car, double amount)
         {
             car.plating = Math.Min(car.platingMax, car.plating + amount);
-            if (car.down && car.plating >= car.platingMax * 0.25) { car.down = false; Touch(); }
+            if (car.down && car.plating >= car.platingMax * 0.25 && !On("trestle")) { car.down = false; Touch(); }      // a wagon out on the trestle stays out until it is crossed
         }
 
         /// <summary>How much faster this car fires for the supply wagons coupled next to it.</summary>
@@ -469,7 +473,7 @@ namespace Ironclad.Core
             if (e.hp > 0) return;
             e.hp = 0;
             var d = Content.Enemy(e.kind);
-            double scrip = d.Bounty * Math.Pow(Content.BountyPerMile, r.mile - 1) * ScripMult * (r.boostMiles > 0 && r.boostKind == "gulch" ? 2 : 1);
+            double scrip = d.Bounty * Math.Pow(Content.BountyPerMile, r.mile - 1) * ScripMult * BranchScrip;
             r.scrip += scrip; r.kills++; State.kills++;
             if (_from >= 0 && _from < r.cars.Count) Add(State.carKills, r.cars[_from].type, 1);
             if (d.Boss)
@@ -484,8 +488,8 @@ namespace Ironclad.Core
         void FinishMile()
         {
             var r = State.run;
-            double steel = MileSteel(Route, r.mile) * SteelMult * BoostSteel;
-            if (r.boostMiles > 0 && --r.boostMiles == 0) r.boostKind = "";
+            double steel = MileSteel(Route, r.mile) * SteelMult * BranchSteel;
+            if (r.boostMiles > 0 && --r.boostMiles == 0) { string left = r.boostKind; r.boostKind = ""; LeaveBranch(left); }
             if (r.trial) steel = 0;      // a trial pays nothing but its place on the week's list
             r.steel += steel;
             State.miles++; AddExp(1);
@@ -500,62 +504,15 @@ namespace Ironclad.Core
             MileDone?.Invoke(r.mile, steel);
             if (BossMile) { EnterStation(); return; }
             r.mile++; r.mileTime = 0;
+            if (r.junction.Count > 0) TakeBranch();
             FillQueue();
-            if (r.mile % Content.StationEvery == Content.StationEvery / 2 && r.choice.Length == 0)
-            {
-                r.choice = Content.Choices[(int)(Roll() * Content.Choices.Count)].Id; r.choiceIn = Content.ChoiceSeconds;
-                Touch();
-            }
+            if (On("water")) { r.spawnGap *= 0.35; r.spawnIn = 0.4; }      // the ambush at the tank: they come all at once
+            if (On("camp") && r.boostMiles == Content.Branch("camp").Miles) r.mileTime = -6;      // the stop at the camp
+            OfferJunction();
         }
-
-        double BoostSteel { get { var r = State.run; return r.boostMiles <= 0 ? 1 : r.boostKind == "freight" ? 1.6 : r.boostKind == "gulch" ? 2 : 1; } }
 
         /// <summary>The boss that rides at this station's mile.</summary>
         public static string BossKind(int mile) { int k = Math.Max(0, mile / Content.StationEvery - 1); return Content.Bosses[k % Content.Bosses.Length]; }
-
-        /// <summary>The choice the line is offering now (null: none).</summary>
-        public ChoiceDef Choice { get { var r = State.run; return r == null || r.choice.Length == 0 || !Running ? null : Content.Choice(r.choice); } }
-
-        /// <summary>Takes the line's offer, or rolls on. Rolling on costs nothing.</summary>
-        public bool Choose(bool take)
-        {
-            var r = State.run;
-            if (r == null || r.choice.Length == 0) return false;
-            string id = r.choice; r.choice = ""; r.choiceIn = 0;
-            if (take)
-            {
-                State.choicesTaken++;
-                switch (id)
-                {
-                    case "fitter":
-                        r.mileTime -= 6;        // the stop: the mile runs that much longer
-                        var guns = new List<CarState>();
-                        foreach (var c in r.cars) if (!Content.Car(c.type).Support) guns.Add(c);
-                        for (int k = 0; k < 2 && guns.Count > 0; k++) { int g = (int)(Roll() * guns.Count); guns[g].field++; guns.RemoveAt(g); }
-                        break;
-                    case "freight":
-                        {
-                            double budget = (5 + 1.5 * r.mile) * 0.5;
-                            var pool = Content.Enemies.FindAll(e => !e.Boss && e.Mile <= r.mile);
-                            while (budget >= 1)
-                            {
-                                var e = pool[(int)(Roll() * pool.Count)];
-                                if (e.Threat > budget) { if (pool.TrueForAll(x => x.Threat > budget)) break; continue; }
-                                r.queue.Add(e.Id); budget -= e.Threat;
-                            }
-                            r.spawnGap = Content.SpawnSeconds / Math.Max(1, r.queue.Count);
-                            r.boostKind = "freight"; r.boostMiles = 2;
-                        }
-                        break;
-                    case "gulch":
-                        r.boostKind = "gulch"; r.boostMiles = 2;
-                        foreach (var e in r.enemies) e.damage *= 1.3;
-                        break;
-                }
-            }
-            Touch();
-            return true;
-        }
 
         /// <summary>The Long Gun's shot lands on the car it marked and the cars either side.</summary>
         void LongShot(EnemyState e)
@@ -580,6 +537,7 @@ namespace Ironclad.Core
             if (!r.legOut) State.stationsClean++;
             if (r.cars.Count - 1 <= 2) State.stationsLight++;
             r.legOut = false;
+            r.leg.Clear(); r.junction.Clear();
             DealCards();
             Touch();
         }

@@ -53,6 +53,8 @@ namespace Ironclad.Core
             new TaskDef { Id = "boss", Text = "Bring down {0} of the Baron's bosses", Goal = 2, Gems = 5, Stat = s => s.State.bosses },
             new TaskDef { Id = "runs", Text = "Finish {0} runs", Goal = 3, Gems = 5, Stat = s => s.State.runs },
             new TaskDef { Id = "crits", Text = "Land {0} crits", Goal = 120, Gems = 5, Stat = s => s.State.crits },
+            new TaskDef { Id = "perfect", Text = "Throw {0} perfect shovels of coal", Goal = 30, Gems = 5, Stat = s => s.State.perfects },
+            new TaskDef { Id = "branch", Text = "Take {0} branches off the main line", Goal = 3, Gems = 5, Stat = s => s.State.junctions, Strategy = true },
             new TaskDef { Id = "field", Text = "Buy {0} field levels with scrip", Goal = 25, Gems = 5, Stat = s => s.State.fieldBuys },
             new TaskDef { Id = "clean", Text = "Reach {0} stations without a wagon knocked out on the way", Goal = 2, Gems = 8, Stat = s => s.State.stationsClean, Strategy = true },
             new TaskDef { Id = "light", Text = "Reach a station pulling two wagons or fewer", Goal = 1, Gems = 8, Stat = s => s.State.stationsLight, Strategy = true },
