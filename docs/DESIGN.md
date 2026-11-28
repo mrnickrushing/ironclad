@@ -60,8 +60,14 @@ the panel's ribbon says CHOOSE THE GROUND.
 | The river ford | Raiders wade up out of the river right beside the train on the near side, the boss holds the far bank. Double steel, the boss's purse included. |
 | The dry lake | A duel: no riders and no escort (the Convoy's guard included), the boss 60% tougher, one extra seal. |
 
-The station's cell on the route strip carries the chosen ground's icon. `State.arenas` counts bosses beaten on their own
+The station on the route strip carries the chosen ground's sign in a badge. `State.arenas` counts bosses beaten on their own
 ground.
+
+The route strip under the mile is a stretch of line: a rail with a gold run up to the train, a dot a mile, a drawn
+fork at each junction, each branch's sign in a disc (blue ahead, gold behind, red where the train is), the station's
+crown on red. Signs: cutting a mountain, trestle an arch, grade climbing arrows, water stop a drop, telegraph a radio
+tower, freight crates, gulch coins, fitters' camp a tent; box canyon crosshairs, river ford waves, dry lake a sun
+(`Tools/art/icons.py`). Tapping the strip opens a key to the signs on this leg (`Hud.ToggleLegend`); a hint asks once.
 
 The HUD shows the junction (one row a branch, THROW / THROWN, a ring for the time left) over the whistle, and the leg's
 route under the mile: a cell a mile, forks at the junctions, the branches taken. The country changes with the branch

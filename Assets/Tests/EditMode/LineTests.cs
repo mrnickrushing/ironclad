@@ -284,6 +284,18 @@ namespace Ironclad.Tests
         }
 
         [Test]
+        public void EveryBranchHasItsOwnSignDrawn()
+        {
+            string dir = null;
+            foreach (var start in new[] { System.IO.Directory.GetCurrentDirectory(), TestContext.CurrentContext.TestDirectory })
+                for (var d = new System.IO.DirectoryInfo(start); d != null && dir == null; d = d.Parent)
+                    if (System.IO.Directory.Exists(System.IO.Path.Combine(d.FullName, "Assets", "Resources", "UI", "Ic"))) dir = System.IO.Path.Combine(d.FullName, "Assets", "Resources", "UI", "Ic");
+            Assert.IsNotNull(dir, "Assets/Resources/UI/Ic not found");
+            foreach (var b in Content.Branches) Assert.IsTrue(System.IO.File.Exists(System.IO.Path.Combine(dir, b.Icon + ".png")), b.Id + ": " + b.Icon);
+            Assert.AreEqual(Content.Branches.Count, Content.Branches.Select(b => b.Icon).Distinct().Count(), "no two branches share a sign");
+        }
+
+        [Test]
         public void AnOldSavesOfferOnTheLineIsLetGo()
         {
             var g = GameState.New();

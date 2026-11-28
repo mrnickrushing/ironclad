@@ -207,6 +207,7 @@ namespace Ironclad.Game
             if (s.Junction != null && s.State.junctions == 0 && s.State.runs < 8) return "A junction ahead: tap a branch to throw the switch before the train gets there";
             if (s.Arena != null && s.State.arenas == 0 && s.State.runs < 20) return s.Arena.Name + ": " + s.Arena.Tag.ToLowerInvariant();
             if (s.State.perfects < 3 && s.State.runs < 8 && (r.mile > 1 || r.mileTime >= 8 || s.State.runs > 0) && s.Junction == null) return "Tap STOKE as the needle crosses the gold mark: a hot fire makes every gun faster";
+            if (PlayerPrefs.GetInt(LegendSeen, 0) == 0 && s.State.runs >= 1 && s.State.runs < 15 && r.leg.Exists(id => id != Content.MainLine) && s.Junction == null) return "Tap the route under the mile to see what each sign means";
             if (s.State.runs >= 3) { if (s.State.runs < 12) for (int i = 1; i < r.cars.Count; i++) if (r.cars[i].Out) return r.scrip >= s.FieldCost(i) ? "A wagon is out of action: tap FIX to put its plating back" : "A wagon with no plating stops firing until it is fixed or you reach a station"; return null; }
             bool canBuy = false; for (int i = 0; i < r.cars.Count; i++) if (r.scrip >= s.FieldCost(i)) canBuy = true;
             for (int i = 1; i < r.cars.Count; i++) if (r.cars[i].Out) return r.scrip >= s.FieldCost(i) ? "A wagon is out of action: tap FIX to put its plating back" : "A wagon with no plating stops firing until it is fixed or you reach a station";
