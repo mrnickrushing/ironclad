@@ -1,0 +1,284 @@
+using System;
+using Ironclad.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Ironclad.Game
+{
+    /// <summary>
+    /// The line and the firebox in the run: the switch at a junction (one row per branch, the thrown one in gold), the
+    /// leg's route strip under the mile (junctions, the branches taken, the station), and the firebox mini-game (the
+    /// pressure gauge, the sweeping needle and its gold mark, the streak, the STOKE button).
+    /// </summary>
+    public sealed partial class Hud
+    {
+        static readonly Color Coal = new Color(0.12f, 0.08f, 0.06f, 0.88f), Ember = new Color(1f, 0.45f, 0.12f), Steam = new Color(0.86f, 0.93f, 1f);
+
+        // ---- the junction ----
+
+        Text _junctionTime; Image _junctionFill; string _junctionShown;
+
+        void BuildJunction()
+        {
+            var s = S; var j = s.Junction;
+            if (j == null) return;
+            const float W = 560, RowH = 64;
+            float h = 84 + j.Count * (RowH + 6) + 74;
+            var box = Ui.ArtImg("Junction", _face, "panel", Color.white, 40); box.raycastTarget = true;
+            box.rectTransform.Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-24, 222), new Vector2(W, h));      // lower right, over the whistle, clear of the train
+            string key = s.Run.mile + "|" + string.Join(",", j);
+            if (_junctionShown != key) { _junctionShown = key; box.gameObject.AddComponent<PopIn>(); Sfx.Play("open", 0.6f); Haptics.Light(); }
+            var b = box.rectTransform;
+            var rib = Ui.Ribbon("R", b, Ui.Blue); rib.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-30, -4), new Vector2(420, 80));
+            var t = Ui.Label("T", rib.transform, "JUNCTION AHEAD", 32, Color.white); t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(30, 16); t.rectTransform.offsetMax = new Vector2(-30, 0); t.Stroke(2f);
+            var timer = Ui.Img("Timer", b, new Color(0, 0, 0, 0.12f), true); timer.sprite = Ui.Round; timer.rectTransform.Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-40, -26), new Vector2(64, 64));
+            _junctionFill = Ui.Img("Fill", timer.transform, Ui.Gold); _junctionFill.sprite = Ui.Round; _junctionFill.rectTransform.Fill(4);
+            _junctionFill.type = Image.Type.Filled; _junctionFill.fillMethod = Image.FillMethod.Radial360;
+            _junctionTime = Ui.Label("N", timer.transform, "", 28, Color.white); _junctionTime.rectTransform.Fill(); _junctionTime.Stroke(2f);
+
+            int thrown = s.Run.switchTo;
+            for (int i = 0; i < j.Count; i++)
+            {
+                var d = Content.Branch(j[i]); int at = i; bool on = i == thrown;
+                var row = Ui.ArtImg("Branch", b, "card", on ? new Color(1f, 0.86f, 0.5f) : Color.white, 24); row.raycastTarget = true;
+                row.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -74 - i * (RowH + 6)), new Vector2(W - 40, RowH));
+                var btn = row.gameObject.AddComponent<Button>(); btn.targetGraphic = row;
+                btn.onClick.AddListener(() =>
+                {
+                    if (S.Run == null || S.Run.switchTo == at) return;
+                    if (S.Throw(at)) { Sfx.Play("clang", 0.5f, 1.2f); Sfx.Play("click", 0.6f, 0.8f); Haptics.Medium(); Telemetry.Log("Junction.thrown", ("Branch.id", d.Id)); }
+                });
+                var disc = Ui.Img("Disc", row.transform, on ? Ui.Coral : Color.Lerp(Ui.Blue, Ui.Ink, 0.2f), true); disc.sprite = Ui.Round;
+                disc.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(48, 48));
+                var g = Ui.Img("Glyph", disc.transform, Color.white); g.sprite = Ui.Ic(d.Icon ?? "compass"); g.preserveAspect = true; g.rectTransform.Fill(11);
+                var nm = Ui.Label("N", row.transform, d.Name, 28, Ui.Ink, TextAnchor.LowerLeft); nm.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(68, -4), new Vector2(W - 230, 32));
+                nm.resizeTextForBestFit = true; nm.resizeTextMinSize = 16; nm.resizeTextMaxSize = 28;
+                var tg = Ui.Label("G", row.transform, d.Tag, 20, on ? Ui.Ink : Ui.Dim, TextAnchor.UpperLeft, false); tg.rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(68, 5), new Vector2(W - 230, 24));
+                tg.resizeTextForBestFit = true; tg.resizeTextMinSize = 12; tg.resizeTextMaxSize = 20;
+                // The lever: thrown to this branch, or not.
+                var lever = Ui.ArtImg("Lever", row.transform, "tag", on ? Ui.Coral : new Color(0, 0, 0, 0.12f), 16);
+                lever.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, 0), new Vector2(124, 44));
+                var ll = Ui.Label("L", lever.transform, on ? "THROWN" : "THROW", 22, on ? Color.white : Ui.Dim); ll.rectTransform.Fill(4); if (on) ll.Stroke(1.5f);
+            }
+            var sel = Content.Branch(s.SwitchedTo);
+            var body = Ui.Label("B", b, sel.Body, 22, Ui.Ink, TextAnchor.MiddleCenter, false); body.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(W - 50, 62));
+            body.resizeTextForBestFit = true; body.resizeTextMinSize = 13; body.resizeTextMaxSize = 22; body.lineSpacing = 0.9f;
+        }
+
+        void UpdateJunction()
+        {
+            var s = S;
+            if (_junctionTime == null || s.Junction == null) return;
+            _junctionTime.text = Mathf.CeilToInt((float)s.JunctionIn) + "";
+            _junctionFill.fillAmount = Mathf.Clamp01((float)(s.JunctionIn / Math.Max(1, s.MileLength)));
+        }
+
+        void OnBranchTaken(BranchDef b)
+        {
+            Toast(b.Name + ": " + b.Tag.ToLowerInvariant());
+            Sfx.Play("chime", 0.6f);
+            Telemetry.Log("Branch.taken", ("Branch.id", b.Id), ("Run.mile", S.Run != null ? S.Run.mile.ToString() : "0"));
+        }
+
+        // ---- the leg's route strip ----
+
+        RectTransform _strip; int _stripMile = -1; string _stripLeg;
+
+        void BuildStrip()
+        {
+            _strip = Ui.Rect("Route", _face);
+            _strip.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -176), new Vector2(660, 46));
+            _stripMile = -1; _stripLeg = null;
+            UpdateStrip();
+        }
+
+        /// <summary>The leg from the last station to the next: a cell a mile, forks at the junctions, the branches taken.</summary>
+        void UpdateStrip()
+        {
+            var s = S; var r = s.Run;
+            if (_strip == null || r == null) return;
+            bool show = _shown == Face.Run && !r.trial;
+            if (_strip.gameObject.activeSelf != show) _strip.gameObject.SetActive(show);
+            string leg = string.Join(",", r.leg) + "|" + s.SwitchedTo;
+            if (!show || (r.mile == _stripMile && leg == _stripLeg)) return;
+            _stripMile = r.mile; _stripLeg = leg;
+            Ui.Clear(_strip);
+            int first = (r.mile - 1) / Content.StationEvery * Content.StationEvery + 1;
+            const float cw = 62, gap = 4;
+            float x0 = -(Content.StationEvery - 1) * (cw + gap) / 2;
+            // Which branch each mile of the leg is on: the junction miles' choices fill the miles after them.
+            var on = new string[Content.StationEvery + 1];
+            int taken = 0;
+            foreach (int jm in Content.JunctionMiles)
+            {
+                string id = taken < r.leg.Count ? r.leg[taken] : null;
+                if (id == null && first + jm - 1 == r.mile) id = "?" + s.SwitchedTo;      // still to be decided: where the switch is thrown
+                taken++;
+                if (id == null) continue;
+                var d = Content.Branch(id.TrimStart('?'));
+                for (int k = 1; d != null && k <= d.Miles && jm + k <= Content.StationEvery; k++) on[jm + k] = id;
+            }
+            for (int m = 1; m <= Content.StationEvery; m++)
+            {
+                int mile = first + m - 1;
+                bool past = mile < r.mile, now = mile == r.mile, station = m == Content.StationEvery;
+                bool junction = Array.IndexOf(Content.JunctionMiles, m) >= 0;
+                var cell = Ui.Img("M" + m, _strip, past ? new Color(0.95f, 0.68f, 0.16f, 0.85f) : now ? Color.white : new Color(0.1f, 0.06f, 0.04f, 0.55f), true);
+                cell.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x0 + (m - 1) * (cw + gap), 0), new Vector2(cw, now ? 44 : 34));
+                string id = on[m];
+                if (id != null && id.TrimStart('?') != Content.MainLine)
+                {
+                    var d = Content.Branch(id.TrimStart('?'));
+                    var ic = Ui.Img("Ic", cell.transform, id[0] == '?' ? new Color(1, 1, 1, 0.55f) : now ? Ui.Coral : Color.white); ic.sprite = Ui.Ic(d.Icon); ic.preserveAspect = true; ic.rectTransform.Fill(5);
+                }
+                else if (junction)
+                {
+                    var f = Ui.Label("J", cell.transform, "Y", 26, now ? Ui.Coral : new Color(1, 1, 1, 0.85f)); f.rectTransform.Fill(); if (!now) f.Stroke(1.5f);      // the track forks here
+                }
+                else if (station)
+                {
+                    var ic = Ui.Img("Ic", cell.transform, now ? Ui.Coral : new Color(1f, 0.7f, 0.3f)); ic.sprite = Ui.Ic("crown"); ic.preserveAspect = true; ic.rectTransform.Fill(6);
+                }
+            }
+        }
+
+        // ---- the firebox mini-game ----
+
+        Image _tubeFill, _needle, _good, _perfect, _fireGlow, _steamRim; Image[] _pips; Text _fireLabel, _fireCall, _psi; RectTransform _needleTrack, _stokeBtn;
+        float _callLife, _shake;
+
+        void BuildFirebox()
+        {
+            var s = S;
+            if (s.Run == null) return;
+            var box = Ui.ArtImg("Firebox", _face, "panel", Color.white, 40); box.raycastTarget = true;
+            box.rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(20, 300), new Vector2(310, 340));
+            var b = box.rectTransform;
+            _steamRim = Ui.ArtImg("Rim", b, "panel", new Color(1f, 0.8f, 0.3f, 0.9f), 40); _steamRim.rectTransform.Fill(-10); _steamRim.transform.SetAsFirstSibling();
+            _steamRim.gameObject.AddComponent<Throb>(); _steamRim.gameObject.SetActive(false);
+            var rib = Ui.Ribbon("R", b, Ui.Coral); rib.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -4), new Vector2(250, 70));
+            var t = Ui.Label("T", rib.transform, "FIREBOX", 30, Color.white); t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(24, 14); t.rectTransform.offsetMax = new Vector2(-24, 0); t.Stroke(2f);
+
+            // The pressure gauge: a glass tube, blue when banked, gold when hot, red at the valve.
+            var tube = Ui.Img("Tube", b, Coal, true); tube.rectTransform.Place(Vector2.zero, Vector2.zero, new Vector2(22, 30), new Vector2(44, 236));
+            _tubeFill = Ui.Img("Fill", tube.transform, Ui.Blue, true); _tubeFill.rectTransform.Fill(5);
+            _tubeFill.type = Image.Type.Filled; _tubeFill.fillMethod = Image.FillMethod.Vertical; _tubeFill.sprite = Ui.Round;
+            foreach (var at in new[] { Content.BoilerHot, 0.9 })
+            {
+                var mark = Ui.Img("Mark", tube.transform, at > 0.8 ? Ui.Red : new Color(1f, 0.85f, 0.4f), false);
+                mark.rectTransform.Place(new Vector2(0.5f, (float)at), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(52, 3));
+            }
+            _psi = Ui.Label("P", b, "", 20, Ui.Ink); _psi.rectTransform.Place(Vector2.zero, Vector2.zero, new Vector2(8, 268), new Vector2(76, 26)); _psi.resizeTextForBestFit = true; _psi.resizeTextMinSize = 12; _psi.resizeTextMaxSize = 20;
+
+            // What the fire is doing for the guns.
+            _fireLabel = Ui.Label("Eff", b, "", 24, Ui.Ink); _fireLabel.rectTransform.Place(Vector2.zero, Vector2.zero, new Vector2(82, 248), new Vector2(212, 30));
+            _fireLabel.resizeTextForBestFit = true; _fireLabel.resizeTextMinSize = 14; _fireLabel.resizeTextMaxSize = 24;
+
+            // The needle sweeping its track, with the mark to hit.
+            var track = Ui.Img("Track", b, Coal, true); _needleTrack = track.rectTransform;
+            _needleTrack.Place(Vector2.zero, Vector2.zero, new Vector2(84, 196), new Vector2(206, 44));
+            _good = Ui.Img("Good", track.transform, new Color(0.36f, 0.68f, 0.28f, 0.75f), true);
+            _perfect = Ui.Img("Perfect", track.transform, new Color(1f, 0.78f, 0.2f), true);
+            _perfect.gameObject.AddComponent<Throb>();
+            _needle = Ui.Img("Needle", track.transform, Color.white);
+            _needle.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(7, 52));
+            var nOutline = _needle.gameObject.AddComponent<Outline>(); nOutline.effectColor = Ui.Ink; nOutline.effectDistance = new Vector2(1.5f, 1.5f);
+
+            // Five pips for the perfect streak: all lit, a full head of steam.
+            _pips = new Image[Content.SteamStreak];
+            for (int i = 0; i < _pips.Length; i++)
+            {
+                _pips[i] = Ui.Img("Pip" + i, b, Coal, true); _pips[i].sprite = Ui.Round;
+                _pips[i].rectTransform.Place(Vector2.zero, new Vector2(0.5f, 0.5f), new Vector2(104 + i * 41, 170), new Vector2(28, 28));
+            }
+
+            // STOKE: the fire door. It takes the press the moment the finger lands (timing matters here).
+            var door = Ui.ArtImg("Stoke", b, "card", Color.white, 26); door.raycastTarget = true; _stokeBtn = door.rectTransform;
+            _stokeBtn.Place(Vector2.zero, Vector2.zero, new Vector2(84, 26), new Vector2(206, 122));
+            _fireGlow = Ui.Img("Glow", door.transform, Ember, true); _fireGlow.rectTransform.Fill(7);
+            var sl = Ui.Label("L", door.transform, "STOKE", 44, Color.white); sl.rectTransform.Fill(); sl.Stroke(3f);
+            door.gameObject.AddComponent<PressDown>().Down = StokeFire;
+
+            // How the last shovel went, over the gauge.
+            _fireCall = Ui.Label("Call", b, "", 34, Color.white); _fireCall.rectTransform.Place(Vector2.zero, new Vector2(0.5f, 0.5f), new Vector2(188, 300), new Vector2(260, 46)); _fireCall.Stroke(2.5f);
+            _fireCall.gameObject.SetActive(false);
+            UpdateFirebox();
+        }
+
+        void StokeFire()
+        {
+            var q = S.Stoke();
+            if (q == Shovel.None) return;
+            _shake = q == Shovel.Clinker ? 1 : 0.4f;
+        }
+
+        void OnStoked(Shovel q, bool valve, bool steam)
+        {
+            string call; Color col;
+            switch (q)
+            {
+                case Shovel.Perfect: call = "PERFECT!"; col = new Color(1f, 0.85f, 0.3f); Sfx.Play("shovel", 0.8f, 1.1f); Sfx.Play("roar", 0.5f, 1.1f + 0.08f * S.Run.streak); Haptics.Medium(); break;
+                case Shovel.Good: call = "GOOD"; col = new Color(0.6f, 0.95f, 0.5f); Sfx.Play("shovel", 0.7f); Sfx.Play("roar", 0.3f); Haptics.Light(); break;
+                default: call = "CLINKER"; col = new Color(0.75f, 0.7f, 0.66f); Sfx.Play("shovel", 0.6f, 0.75f); Sfx.Play("error", 0.25f); break;
+            }
+            if (valve) { call = "VALVE LIFTED!"; col = Steam; Sfx.Play("hiss", 0.8f); Haptics.Medium(); if (TrainView.Instance != null) TrainView.Instance.VentFx(); }
+            if (steam)
+            {
+                call = "FULL STEAM!"; col = new Color(1f, 0.6f, 0.25f);
+                Sfx.Play("whistle", 0.5f, 1.25f); Haptics.Success();
+                if (CameraRig.Instance != null) CameraRig.Instance.Shake(0.25f);
+                Telemetry.Log("Boiler.steam", ("Run.mile", S.Run.mile.ToString()));
+            }
+            if (TrainView.Instance != null) TrainView.Instance.StokeFx(q);
+            if (_fireCall == null) return;
+            _fireCall.text = call; _fireCall.color = col; _callLife = 0.9f;
+            _fireCall.gameObject.SetActive(true);
+        }
+
+        void UpdateFirebox()
+        {
+            var s = S; var r = s.Run;
+            if (_tubeFill == null || r == null) return;
+            float p = Mathf.Clamp01((float)r.pressure);
+            _tubeFill.fillAmount = p;
+            _tubeFill.color = p >= 0.9f ? Color.Lerp(Ui.Gold, Ui.Red, Mathf.PingPong(Time.unscaledTime * 4, 1)) : p >= Content.BoilerHot ? Ui.Gold : Ui.Blue;
+            _psi.text = Mathf.RoundToInt(p * 200) + " psi";
+            int gain = Mathf.RoundToInt((float)((s.BoilerRate - 1) * 100));
+            _fireLabel.text = s.FullSteam ? "<color=#C8321E>FULL STEAM  " + Mathf.CeilToInt((float)r.steamLeft) + "s</color>" : gain > 0 ? "<color=#2E7D32>+" + gain + "% fire</color>" : "banked fire";
+            // The mark and the needle.
+            float w = _needleTrack.rect.width;
+            float sw = (float)r.sweet;
+            _good.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(4 + sw * (w - 8), 0), new Vector2((float)Content.GoodHalf * 2 * w, 34));
+            _perfect.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(4 + sw * (w - 8), 0), new Vector2((float)Content.PerfectHalf * 2 * w, 38));
+            float needle = (float)s.Needle;
+            _needle.rectTransform.anchoredPosition = new Vector2(4 + needle * (w - 8), 0);
+            bool onMark = Math.Abs(needle - sw) <= Content.PerfectHalf;
+            _needle.color = onMark ? new Color(1f, 0.95f, 0.6f) : Color.white;
+            for (int i = 0; i < _pips.Length; i++) _pips[i].color = s.FullSteam ? Ember : i < r.streak ? new Color(1f, 0.78f, 0.2f) : Coal;
+            // The fire behind the door brightens with the pressure and flickers.
+            float flick = 0.85f + 0.15f * Mathf.PerlinNoise(Time.unscaledTime * 6, 0.3f);
+            var hot = s.FullSteam ? Color.Lerp(Ember, new Color(1f, 0.72f, 0.22f), Mathf.PingPong(Time.unscaledTime * 3, 1)) : Ember;      // a full head of steam: the fire roars
+            _fireGlow.color = Color.Lerp(new Color(0.45f, 0.16f, 0.08f), hot, s.FullSteam ? 1 : 0.35f + 0.65f * p) * new Color(flick, flick, flick, 1);
+            bool ready = r.shovelIn <= 0 && s.Running;
+            _stokeBtn.localScale = Vector3.one * (ready ? 1 : 0.95f);
+            _shake = Mathf.MoveTowards(_shake, 0, Time.unscaledDeltaTime * 3);
+            _stokeBtn.anchoredPosition = new Vector2(84 + Mathf.Sin(Time.unscaledTime * 70) * 5 * _shake, 26);
+            if (_steamRim.gameObject.activeSelf != s.FullSteam) _steamRim.gameObject.SetActive(s.FullSteam);
+            if (_callLife > 0)
+            {
+                _callLife -= Time.unscaledDeltaTime;
+                var rt = _fireCall.rectTransform; rt.anchoredPosition = new Vector2(188, 300 + (0.9f - _callLife) * 40);
+                var c = _fireCall.color; c.a = Mathf.Clamp01(_callLife / 0.35f); _fireCall.color = c;
+                if (_callLife <= 0) _fireCall.gameObject.SetActive(false);
+            }
+        }
+    }
+
+    /// <summary>Calls back the moment a finger lands, not when it lifts: for things where timing matters.</summary>
+    public sealed class PressDown : MonoBehaviour, IPointerDownHandler
+    {
+        public Action Down;
+        public void OnPointerDown(PointerEventData e) { Down?.Invoke(); }
+    }
+}

@@ -42,10 +42,19 @@ namespace Ironclad.Core
         public string Hint;             // what to do about it, under the mile
     }
 
-    /// <summary>A choice the line offers between stations: take it or roll on (rolling on is always safe).</summary>
-    public sealed class ChoiceDef
+    /// <summary>
+    /// A branch of the line. Twice on every leg the track splits at a junction: the player throws the switch while
+    /// the train rolls up to it, and the branch taken changes how the next miles are fought.
+    /// </summary>
+    public sealed class BranchDef
     {
-        public string Id, Title, Body, Take, Leave;
+        public string Id, Name, Body, Icon;
+        public string Tag;                  // the branch in a few words, on its switch
+        public int Miles = 2;               // how long the branch is
+        public double Steel = 1, Scrip = 1; // pay on it
+        public double Threat = 1;           // raiders on each of its miles
+        public double Hit = 1;              // how hard the raiders there strike
+        public double Length = 1;           // how long each of its miles takes to roll
     }
 
     /// <summary>A line to cross. Each is harder than the last and pays more steel.</summary>
@@ -54,6 +63,7 @@ namespace Ironclad.Core
         public string Id, Name, Blurb;
         public double Hp, Damage, Steel;
         public int Opens;               // the mile to reach on the line before
+        public string[] Branches;       // what its junctions can offer besides the main line
     }
 
     /// <summary>Something the workshop improves for good.</summary>
@@ -156,31 +166,55 @@ namespace Ironclad.Core
             new EnemyDef { Id = "warwagon", Name = "War Wagon", Hp = 320, Speed = 2, Damage = 22, Interval = 2, Range = 8, Bounty = 16, Threat = 12, Mile = 22 },
             new EnemyDef { Id = "boss", Name = "The Baron's Carriage", Hp = 230, Speed = 1.6, Damage = 20, Interval = 2, Range = 7, Bounty = 50, Threat = 0, Mile = 10, Boss = true, Hint = "tap it to point every gun at it" },
             new EnemyDef { Id = "convoy", Name = "The Baron's Convoy", Hp = 200, Speed = 1.5, Damage = 18, Interval = 2, Range = 7, Bounty = 55, Threat = 0, Mile = 20, Boss = true, Escorts = 3, Shield = 0.75, Hint = "its escort shields it: bring the war wagons down first" },
-            new EnemyDef { Id = "longgun", Name = "The Long Gun", Hp = 190, Speed = 1.4, Damage = 30, Interval = 6.5, Range = 11, Bounty = 55, Threat = 0, Mile = 30, Boss = true, Windup = 2.4, Hint = "sound the WHISTLE when it marks a wagon to spoil the shot" },
+            new EnemyDef { Id = "longgun", Name = "The Long Gun", Hp = 190, Speed = 1.4, Damage = 30, Interval = 6.5, Range = 9.5, Bounty = 55, Threat = 0, Mile = 30, Boss = true, Windup = 2.4, Hint = "sound the WHISTLE when it marks a wagon to spoil the shot" },
             new EnemyDef { Id = "mender", Name = "The Mending Wagon", Hp = 210, Speed = 1.5, Damage = 10, Interval = 2, Range = 9, Bounty = 55, Threat = 0, Mile = 40, Boss = true, Heal = 0.05, Hint = "it mends the raiders round it: bring it down first" },
         };
 
         /// <summary>The bosses in the order the stations bring them, over and over (the first station is always the carriage).</summary>
         public static readonly string[] Bosses = { "boss", "convoy", "longgun", "mender" };
 
-        public static readonly List<ChoiceDef> Choices = new List<ChoiceDef>
+        // ---- the junctions: the player lays the line ----
+        /// <summary>Miles into each leg at which the train rolls up to a junction (the branch starts with the next mile).</summary>
+        public static readonly int[] JunctionMiles = { 2, 6 };
+        public const string MainLine = "main";
+
+        public static readonly List<BranchDef> Branches = new List<BranchDef>
         {
-            new ChoiceDef { Id = "fitter", Title = "A STRANDED FITTER", Body = "A fitter waves from a broken handcar. Stopping costs a few seconds out here; she'd work on two of your guns.", Take = "PICK HER UP", Leave = "ROLL ON" },
-            new ChoiceDef { Id = "freight", Title = "FREIGHT AT THE SIDING", Body = "Freight cars stuck at a siding, raiders closing in. Defend them: half as many raiders again, and +60% steel this mile and the next.", Take = "DEFEND IT", Leave = "ROLL ON" },
-            new ChoiceDef { Id = "gulch", Title = "THE GULCH ROUTE", Body = "A short cut through a gulch: double steel and scrip for two miles, but the raiders there hit 30% harder.", Take = "TAKE THE GULCH", Leave = "STAY ON THE LINE" },
+            new BranchDef { Id = MainLine, Tag = "SAFE", Name = "THE MAIN LINE", Body = "Straight on. Nothing out of the ordinary.", Icon = "compass" },
+            new BranchDef { Id = "cutting", Tag = "TRACK ONLY · NO MORTAR", Name = "THE DEEP CUTTING", Body = "Rock walls either side: raiders can only come along the track. The mortar can't lob out of it.", Icon = "lock" },
+            new BranchDef { Id = "trestle", Tag = "ONE BANK · +50% STEEL", Name = "THE HIGH TRESTLE", Body = "Raiders can only reach you from the far bank. A wagon knocked out up there stays out until the trestle is crossed. +50% steel.", Icon = "target", Steel = 1.5 },
+            new BranchDef { Id = "grade", Tag = "SLOW CLIMB · x2 STEEL", Name = "THE GRADE", Body = "A long climb: miles take a third longer, 40% more raiders catch up and the boiler drains twice as fast. Keep the steam up to climb faster. Double steel.", Icon = "medal", Steel = 2, Threat = 1.4, Length = 1.35 },
+            new BranchDef { Id = "water", Tag = "MENDS ALL · AMBUSH", Name = "WATER STOP", Body = "The tank fills the boiler, the hull gets a quarter back and the plating is made good. Raiders lie in wait there: an ambush.", Icon = "gift", Miles = 1, Threat = 1.3 },
+            new BranchDef { Id = "telegraph", Tag = "+60% SCRIP · MORE CHOICE", Name = "TELEGRAPH OFFICE", Body = "Bounties on the wire: +60% scrip for two miles, and the next junction offers one branch more.", Icon = "sound", Scrip = 1.6 },
+            new BranchDef { Id = "freight", Tag = "MORE RAIDERS · +60% STEEL", Name = "FREIGHT SIDING", Body = "Stranded freight, raiders closing in. Half as many raiders again, and +60% steel.", Icon = "box", Steel = 1.6, Threat = 1.5 },
+            new BranchDef { Id = "gulch", Tag = "x2 PAY · HIT HARDER", Name = "THE GULCH", Body = "A short cut: double steel and scrip, but the raiders there hit 30% harder.", Icon = "coins", Steel = 2, Scrip = 2, Hit = 1.3 },
+            new BranchDef { Id = "camp", Tag = "+2 FIELD LEVELS", Name = "FITTERS' CAMP", Body = "Stopping costs six seconds, and the fitters work on two of your guns: a field level each.", Icon = "wrench", Miles = 1 },
         };
-        public const double ChoiceSeconds = 14;     // left alone, the train rolls on
+        public static BranchDef Branch(string id) { return Branches.Find(b => b.Id == id); }
+
+        // ---- the firebox: the player stokes the boiler ----
+        public const double BoilerStart = 0.5, BoilerFloor = 0.4;  // banked, the fire never goes lower than this
+        public const double BoilerDrain = 0.025;                    // pressure lost a second (real seconds)
+        public const double BoilerHot = 0.55;                       // above this the guns fire faster, up to +BoilerRate at full
+        public const double BoilerRate = 0.22;
+        public const double ShovelPerfect = 0.16, ShovelGood = 0.09, ShovelClinker = 0.06;
+        public const double PerfectHalf = 0.06, GoodHalf = 0.17;    // how close to the mark the needle must be
+        public const double NeedlePeriod = 1.4;                     // seconds for the needle to sweep there and back
+        public const double ShovelGap = 0.3;                        // a fireman needs this long between shovels
+        public const double ValveAt = 1.0, ValveTo = 0.7;           // past full the safety valve lifts and dumps steam
+        public const int SteamStreak = 5;                           // perfect shovels in a row for a full head of steam
+        public const double SteamSeconds = 8, SteamRate = 1.3;      // full steam: every gun this much faster, for this long
 
         /// <summary>Workshop levels at which a wagon looks heavier: plating, then brass, then the works.</summary>
         public static readonly int[] TierLevels = { 10, 25, 50 };
 
         public static readonly List<RouteDef> Routes = new List<RouteDef>
         {
-            new RouteDef { Id = "prairie", Name = "The Prairie Line", Blurb = "Open grass and a long way between towns.", Hp = 1, Damage = 1, Steel = 1 },
-            new RouteDef { Id = "badlands", Name = "Badlands Cut", Blurb = "Red rock, dry gulches, and more of them.", Hp = 12, Damage = 5, Steel = 6, Opens = 90 },
-            new RouteDef { Id = "pass", Name = "The High Pass", Blurb = "Snow on the sleepers and raiders in the pines.", Hp = 160, Damage = 28, Steel = 40, Opens = 120 },
-            new RouteDef { Id = "salt", Name = "Salt Flats Run", Blurb = "Nowhere to hide, for anybody.", Hp = 2400, Damage = 170, Steel = 280, Opens = 150 },
-            new RouteDef { Id = "canyon", Name = "Black Canyon", Blurb = "The Baron's own country.", Hp = 40000, Damage = 1100, Steel = 2000, Opens = 180 },
+            new RouteDef { Id = "prairie", Name = "The Prairie Line", Blurb = "Open grass and a long way between towns.", Hp = 1, Damage = 1, Steel = 1, Branches = new[] { "freight", "water", "telegraph", "camp", "grade" } },
+            new RouteDef { Id = "badlands", Name = "Badlands Cut", Blurb = "Red rock, dry gulches, and more of them.", Hp = 12, Damage = 5, Steel = 6, Opens = 90, Branches = new[] { "freight", "gulch", "trestle", "cutting", "water", "telegraph", "camp" } },
+            new RouteDef { Id = "pass", Name = "The High Pass", Blurb = "Snow on the sleepers and raiders in the pines.", Hp = 160, Damage = 28, Steel = 40, Opens = 120, Branches = new[] { "grade", "cutting", "trestle", "water", "camp", "telegraph", "freight" } },
+            new RouteDef { Id = "salt", Name = "Salt Flats Run", Blurb = "Nowhere to hide, for anybody.", Hp = 2400, Damage = 170, Steel = 280, Opens = 150, Branches = new[] { "freight", "water", "telegraph", "gulch", "grade", "camp" } },
+            new RouteDef { Id = "canyon", Name = "Black Canyon", Blurb = "The Baron's own country.", Hp = 40000, Damage = 1100, Steel = 2000, Opens = 180, Branches = new[] { "cutting", "trestle", "grade", "water", "telegraph", "freight", "gulch", "camp" } },
         };
 
         public static readonly List<UpgradeDef> Upgrades = new List<UpgradeDef>
@@ -258,7 +292,6 @@ namespace Ironclad.Core
         public static EnemyDef Enemy(string id) { return Enemies.Find(e => e.Id == id); }
         public static UpgradeDef Upgrade(string id) { return Upgrades.Find(u => u.Id == id); }
         public static CardDef Card(string id) { return Cards.Find(c => c.Id == id); }
-        public static ChoiceDef Choice(string id) { return Choices.Find(c => c.Id == id); }
         public static string Blurb(CardDef c, Rarity r)
         {
             double v = c.Amount * Mult(c, (int)r) * 100;

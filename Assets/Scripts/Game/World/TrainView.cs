@@ -8,7 +8,7 @@ namespace Ironclad.Game
     /// Draws the run: the train standing at the origin while the country scrolls past it, a weapon on every wagon that
     /// turns to its target, the raiders, and every shot, shell and burst the simulation reports.
     /// </summary>
-    public sealed class TrainView : MonoBehaviour
+    public sealed partial class TrainView : MonoBehaviour
     {
         public static TrainView Instance { get; private set; }
         /// <summary>The running speed, for things that animate with the fight.</summary>
@@ -118,6 +118,7 @@ namespace Ironclad.Game
             for (int i = _country.childCount - 1; i >= 0; i--) Destroy(_country.GetChild(i).gameObject);
             if (_ground != null) Destroy(_ground.gameObject);
             _props.Clear();
+            ClearBranch();
             foreach (var l in _landmarks) if (l.T != null) Destroy(l.T.gameObject);
             _landmarks.Clear();
             var t = Themes[theme];
@@ -260,7 +261,7 @@ namespace Ironclad.Game
                 if (station && c.Z > 3.5f && c.Z < 22 && Mathf.Abs(x - _stationX) < 26) continue;      // not through the platform or the saloon
                 bool under = false;
                 foreach (var l in _landmarks) if (Mathf.Abs(x - l.X) < l.Half && (l.River || c.Z > 6.5f)) { under = true; break; }
-                if (under) continue;      // nor through a landmark's buildings, or growing in its river
+                if (under || Cleared(x, c.Z)) continue;      // nor through a landmark's buildings, or growing in its river or a gorge
                 _coverBatch[n++] = world * Matrix4x4.TRS(new Vector3(x, 0, c.Z), c.Turn, Vector3.one * c.Size) * _coverPivot;
                 if (n == _coverBatch.Length)
                 {
@@ -300,12 +301,15 @@ namespace Ironclad.Game
                 var v = p.localPosition; v.x -= metres;
                 if (v.x < -Span) v.x += Span * 2; else if (v.x > Span) v.x -= Span * 2;
                 p.localPosition = v;
+                bool show = !Cleared(v.x, v.z);
+                if (p.gameObject.activeSelf != show) p.gameObject.SetActive(show);
             }
             _groundAt = Mathf.Repeat(_groundAt + metres, Span * 2);
             _travel = Mathf.Repeat(_travel + metres, Span * 2);
             _cloudAt = Mathf.Repeat(_cloudAt + metres, 100000f); Shader.SetGlobalFloat("_CloudScroll", _cloudAt);
             if (_ground != null) _ground.localPosition = new Vector3(-_groundAt + Span, 0, 0);
             _railAt = Mathf.Repeat(_railAt + metres, _railLen);
+            ScrollBranch(metres);
             for (int i = 0; i < _railBits.Count; i++) _railBits[i].localPosition = new Vector3(-Span + i * _railLen - _railAt, 0.2f, 0);
             if (_bestPost != null && !_bestPinned)
             {
@@ -341,7 +345,7 @@ namespace Ironclad.Game
             bool want = r != null && r.startBest > 0 && r.mile == r.startBest && r.phase == (int)Phase.Rolling;
             if (want)
             {
-                float x = 3.2f + Mathf.Max(0, (float)(Content.MileSeconds - r.mileTime)) * Cruise;
+                float x = 3.2f + Mathf.Max(0, (float)(S.MileLength - r.mileTime)) * Cruise * Grade;
                 if (_bestPost == null)
                 {
                     if (x > Span - 10) { _bestPinned = false; return; }
@@ -802,16 +806,17 @@ namespace Ironclad.Game
 
             // The country: at speed while rolling; into a station it runs the last metres and stops.
             float centre = _cars.Count > 0 ? (float)Sim.CarX(_cars.Count - 1) * 0.5f : 0;
-            float want = rolling ? Cruise * Pace : 0;
+            float want = rolling ? Cruise * Pace * Grade : 0;      // slower on the climb
             if (!rolling && !over && _station != null && _stationX > centre + 0.05f) want = Mathf.Clamp((_stationX - centre) * 1.6f, 1.5f, Cruise * 1.5f);
             _speed = Mathf.MoveTowards(_speed, want, dt * (rolling ? 9 : 26));
             float move = _speed * dt;
             if (!rolling && !over && _station != null && _stationX - move < centre) { move = Mathf.Max(0, _stationX - centre); _speed = 0; }
             Scroll(move);
+            UpdateBranch(rolling);
 
             // The day: forty miles from one morning to the next, so every fourth station is reached at night. Standing
             // at the depot it is always morning.
-            Look.Day = r != null ? Mathf.Repeat(0.12f + (r.mile - 1 + Mathf.Clamp01((float)(r.mileTime / Content.MileSeconds))) / 40f, 1f) : 0.12f;
+            Look.Day = r != null ? Mathf.Repeat(0.12f + (r.mile - 1 + Mathf.Clamp01((float)(r.mileTime / s.MileLength))) / 40f, 1f) : 0.12f;
             var headlamp = _cars.Count > 0 ? _cars[0].Lamp : null;
             if (headlamp != null) { headlamp.intensity = Look.Night * 18f; headlamp.enabled = Look.Night > 0.05f; }
             // Trouble: the hull under 30% (the picture's edges pulse red, the danger music comes in).
@@ -907,8 +912,8 @@ namespace Ironclad.Game
                 if (v.Hurt > 0) v.Root.localPosition += new Vector3(0, 0, Mathf.Sin(Time.time * 70) * 0.07f * v.Hurt);
             }
             // Smoke from the stack, streaming back with the speed.
-            if (_cars.Count > 0 && Random.value < dt * (rolling ? 55 : 6))
-                Fx.Smoke(_cars[0].Root.position + new Vector3(1.9f, 3.9f, 0), SmokeColour, Random.Range(0.9f, 1.5f), new Vector3(-_speed * Random.Range(0.7f, 0.9f), Random.Range(3.5f, 6f), Random.Range(-0.6f, 0.6f)));
+            if (_cars.Count > 0 && Random.value < dt * (rolling ? 55 * SmokeRate : 6))
+                Fx.Smoke(_cars[0].Root.position + new Vector3(1.9f, 3.9f, 0), SmokeColour, Random.Range(0.9f, 1.5f) * (rolling ? Mathf.Sqrt(SmokeRate) : 1), new Vector3(-_speed * Random.Range(0.7f, 0.9f), Random.Range(3.5f, 6f), Random.Range(-0.6f, 0.6f)));
 
             // Raiders.
             _gone.Clear();

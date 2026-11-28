@@ -1,8 +1,10 @@
 # Ironclad: working notes for coding agents
 
-An idle tower defence for iPhone and iPad (landscape), Unity **6000.0.85f1**, URP. Rushing Technologies. The tower is
+A tower defence for iPhone and iPad (landscape), Unity **6000.0.85f1**, URP. Rushing Technologies. The tower is
 an armoured train: it rolls across the frontier, each wagon is a weapon, raiders come in waves, and a run ends when the
-engine's hull is gone. Steel earned on runs buys upgrades that are kept. Design: `docs/DESIGN.md`.
+engine's hull is gone. The player picks the route at junctions and can work the firebox (a timing mini-game). Steel
+earned on runs buys upgrades that are kept. Design: `docs/DESIGN.md`. Don't describe it as an idle game anywhere (store
+listing included): the junctions and the firebox are what set it apart.
 Original names and places only, nothing recreated from an existing game. Free models only (CC0 first; CC BY credited
 in `CREDITS.md` and in the game). Ads are rewarded only, never shown unasked.
 
@@ -56,9 +58,13 @@ The project was started from Reel Empire (`~/reelempire`): the platform code (`G
 - Depth: four bosses take turns by station (`Sim.BossKind`, `Content.Bosses`): the Baron's Carriage; the Convoy (three
   `escort` war wagons, takes 75% less while they live); the Long Gun (marks a wagon, `Warning` event and a red filling
   ring, fires on it and its neighbours after `Windup`; the whistle spoils it, `Spoiled`); the Mending Wagon (heals
-  raiders within 12 m). Each has a `Hint` shown while it rides. Halfway through each leg the line offers a choice
-  (`Content.Choices`, `Sim.Choose`, declined when its 14 s run out): fitter, freight (more raiders, more steel), gulch
-  (double pay, harder hits); `boostKind`/`boostMiles`. Tactic cards (`CardDef.Behaviour`, once a run, `Needs` a wagon,
+  raiders within 12 m). Each has a `Hint` shown while it rides. Junctions on miles 2 and 6 of each leg (`Core/Sim.Line.cs`,
+  `Content.Branches`, `RouteDef.Branches`, `Sim.Throw`, `TakeBranch`; `run.junction`/`switchTo`/`leg`, the branch
+  ridden is `boostKind`/`boostMiles`, `Sim.OnBranch`, `MileLength`): main line, cutting, trestle, grade, water stop,
+  telegraph, freight, gulch, fitters' camp. The firebox (`Core/Sim.Boiler.cs`: `Stoke`, `Needle`, `BoilerRate` on every
+  gun's cooldown, `Stoked` event; `run.pressure`/`sweet`/`streak`/`steamLeft`). HUD in `UI/Hud.Line.cs` (junction
+  panel, route strip, firebox), scenery in `World/TrainView.Line.cs` (built ahead from the junction; `Cleared` keeps
+  grass and props out of the gorge and the rock). Tests: `LineTests`, `BoilerTests`. Tactic cards (`CardDef.Behaviour`, once a run, `Needs` a wagon,
   gentler rarity scale `TacticMult`): Split Shells, Arc Through Smoke, Steam Recharge, Iron Decoy (`RefreshPlating`),
   Ricochet, Glass Cannon. Cards show a glyph (`CardDef.Icon`, or painted art at `Resources/UI/Cards/<id>.png` if added),
   a rarity glow and the wagons they help (`Hud.CardFace`). Wagons look heavier at levels 10/25/50 (`CarTier`,

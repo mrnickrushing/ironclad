@@ -87,9 +87,21 @@ namespace Ironclad.Core
         public int firstOut = -1; public string firstOutType = ""; public int firstOutMile;
         public bool legOut;                 // a wagon was knocked out since the last station
         public string bossKind = "";        // the boss of the station leg being rolled
-        // A choice the line offers between stations (see Content.Choices).
-        public string choice = ""; public double choiceIn;
+        public string choice = ""; public double choiceIn;      // old saves only: the line's offers became junctions
+        // The branch of the line being rolled (Content.Branches) and the miles of it left.
         public string boostKind = ""; public int boostMiles;
+        // A junction ahead: the branches it offers (the main line first) and where the switch is thrown.
+        public List<string> junction = new List<string>(); public int switchTo;
+        public bool wired;                  // the telegraph: the next junction offers one branch more
+        public List<string> leg = new List<string>();       // the branches taken since the last station
+        // The firebox (Sim.Boiler).
+        public double pressure = Content.BoilerStart;
+        public double sweet = 0.62;         // where the needle should be when the coal goes in
+        public double needleAt;             // the needle's clock, real seconds
+        public double shovelIn;             // until the fireman can swing again
+        public int streak;                  // perfect shovels in a row
+        public double steamLeft;            // seconds of a full head of steam
+        public int shovels, perfects;
         public bool trial;                  // the week's trial: its own train, no steel, no workshop      // what a choice taken does to the next miles
         public double surge;                // seconds of Steam Recharge's faster fire left
     }
@@ -137,6 +149,7 @@ namespace Ironclad.Core
         public List<string> taskIds = new List<string>();     // the day's three tasks
         // Counts some of the day's tasks are made of.
         public long crits, fieldBuys, stationsClean, stationsLight, choicesTaken;
+        public long perfects, steams, junctions;         // perfect shovels, full heads of steam, switches thrown off the main line
         public List<Tally> carKills = new List<Tally>();       // raiders turned back by each kind of wagon
         public int cohort = -1;             // 0..99, fixed per save: which way a test of the shop's timing goes
         public double lastRunSteel;         // what the last run paid (for the Rolling Mill's preview)
@@ -217,6 +230,14 @@ namespace Ironclad.Core
                 if (run.bossKind == null) run.bossKind = "";
                 if (run.choice == null) run.choice = "";
                 if (run.boostKind == null) run.boostKind = "";
+                run.choice = "";        // an offer from before the junctions: let it go by
+                if (run.junction == null) run.junction = new List<string>();
+                if (run.leg == null) run.leg = new List<string>();
+                if (Content.Branch(run.boostKind) == null) { run.boostKind = ""; run.boostMiles = 0; }
+                run.junction.RemoveAll(b => Content.Branch(b) == null);
+                run.switchTo = Math.Max(0, Math.Min(run.switchTo, Math.Max(0, run.junction.Count - 1)));
+                if (run.pressure <= 0) run.pressure = Content.BoilerStart;
+                if (run.sweet <= 0) run.sweet = 0.62;
                 run.cars.RemoveAll(c => c == null || Content.Car(c.type) == null);
                 if (run.cars.Count == 0 || run.cars[0].type != "engine") run = null;
             }

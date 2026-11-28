@@ -46,7 +46,8 @@ namespace Ironclad.Core
             new MasteryDef { Id = "bosses", Name = "Baron Breaker", Blurb = "Bring down 25 bosses", Goal = 25, Have = s => s.State.bosses, Title = "Baron Breaker", Skin = "baron" },
             new MasteryDef { Id = "crits", Name = "Dead Eye", Blurb = "Land 2,000 crits", Goal = 2000, Have = s => s.State.crits, Title = "Dead Eye" },
             new MasteryDef { Id = "far", Name = "Far Rider", Blurb = "Reach mile 100 on any line", Goal = 100, Have = s => s.BestMile, Title = "Far Rider" },
-            new MasteryDef { Id = "choices", Name = "Gulch Runner", Blurb = "Take 30 of the line's offers", Goal = 30, Have = s => s.State.choicesTaken, Title = "Gulch Runner" },
+            new MasteryDef { Id = "choices", Name = "Gulch Runner", Blurb = "Take 30 branches off the main line at junctions", Goal = 30, Have = s => s.State.choicesTaken, Title = "Gulch Runner" },
+            new MasteryDef { Id = "fireman", Name = "Master Fireman", Blurb = "Throw 500 perfect shovels of coal into the firebox", Goal = 500, Have = s => s.State.perfects, Title = "Master Fireman" },
         };
 
         public static MasteryDef Mastery(string id) { return Masteries.Find(m => m.Id == id); }
