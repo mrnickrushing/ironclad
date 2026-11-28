@@ -186,13 +186,14 @@ namespace Ironclad.Game
         // ---- shared pieces ----
 
         /// <summary>A pill with a picture and a number: steel, scrip, gems.</summary>
-        Text Pill(Transform parent, Vector2 anchor, Vector2 pos, float width, Sprite icon, Color iconTint, Action tap = null)
+        Text Pill(Transform parent, Vector2 anchor, Vector2 pos, float width, Sprite icon, Color iconTint, Action tap = null, float height = 78)
         {
-            var img = Ui.ArtImg("Pill", parent, "pill", Color.white, 62, 2f);
-            img.rectTransform.Place(anchor, new Vector2(anchor.x, anchor.y), pos, new Vector2(width, 78));
-            if (icon != null) { var ic = Ui.Img("I", img.transform, iconTint); ic.sprite = icon; ic.preserveAspect = true; ic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 4), new Vector2(60, 60)); }
-            var t = Ui.Label("T", img.transform, "", 38, Ui.Ink, TextAnchor.MiddleRight); t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(76, 10); t.rectTransform.offsetMax = new Vector2(-24, -2);
-            t.resizeTextForBestFit = true; t.resizeTextMinSize = 22; t.resizeTextMaxSize = 38;
+            float k = height / 78f;
+            var img = Ui.ArtImg("Pill", parent, "pill", Color.white, Mathf.RoundToInt(62 * k), 2f);
+            img.rectTransform.Place(anchor, new Vector2(anchor.x, anchor.y), pos, new Vector2(width, height));
+            if (icon != null) { var ic = Ui.Img("I", img.transform, iconTint); ic.sprite = icon; ic.preserveAspect = true; ic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12 * k, 4 * k), new Vector2(60 * k, 60 * k)); }
+            var t = Ui.Label("T", img.transform, "", Mathf.RoundToInt(38 * k), Ui.Ink, TextAnchor.MiddleRight); t.rectTransform.Fill(); t.rectTransform.offsetMin = new Vector2(76 * k, 10 * k); t.rectTransform.offsetMax = new Vector2(-24 * k, -2 * k);
+            t.resizeTextForBestFit = true; t.resizeTextMinSize = Mathf.RoundToInt(22 * k); t.resizeTextMaxSize = Mathf.RoundToInt(38 * k);
             if (tap != null) { img.raycastTarget = true; img.gameObject.AddComponent<Button>().onClick.AddListener(() => tap()); }
             return t;
         }

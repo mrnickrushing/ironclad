@@ -87,43 +87,47 @@ namespace Ironclad.Game
         {
             var r = S.Run;
             // Hull, top left.
-            _hullBar = Bar(_face, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -22), new Vector2(520, 64), Ui.Green, out _hullFill);
-            _hullText = Ui.Label("T", _hullBar.parent, "", 32, Color.white); _hullText.rectTransform.Fill(); _hullText.Stroke(2f);
-            var hl = Ui.Label("L", _face, "HULL", 26, Color.white, TextAnchor.MiddleLeft); hl.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(34, -86), new Vector2(200, 34)); hl.Stroke(2f);
+            // One slim row along the top, the middle of the screen left to the fight: hull, pause and speed at the left,
+            // the mile and the leg's route in the centre, scrip and steel at the right.
+            _hullBar = Bar(_face, new Vector2(0, 1), new Vector2(0, 1), new Vector2(20, -16), new Vector2(430, 58), Ui.Green, out _hullFill);
+            _hullText = Ui.Label("T", _hullBar.parent, "", 28, Color.white); _hullText.rectTransform.Fill(); _hullText.Stroke(2f);
 
             // The mile, top centre.
-            var ribbon = Ui.Ribbon("Mile", _face, Ui.Coral); ribbon.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(460, 104));
-            _mileText = Ui.Label("T", ribbon.transform, "", 50, Color.white); _mileText.rectTransform.Fill(); _mileText.rectTransform.offsetMin = new Vector2(40, 22); _mileText.rectTransform.offsetMax = new Vector2(-40, 0); _mileText.Stroke(2.5f);
-            Bar(_face, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(380, 26), Ui.Gold, out _mileFill);
-            _lineText = Ui.Label("Line", _face, "", 26, Color.white); _lineText.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(700, 34)); _lineText.Stroke(2f);
+            var ribbon = Ui.Ribbon("Mile", _face, Ui.Coral); ribbon.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -2), new Vector2(330, 78));
+            _mileText = Ui.Label("T", ribbon.transform, "", 38, Color.white); _mileText.rectTransform.Fill(); _mileText.rectTransform.offsetMin = new Vector2(34, 17); _mileText.rectTransform.offsetMax = new Vector2(-34, 0); _mileText.Stroke(2.5f);
+            Bar(_face, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -80), new Vector2(300, 14), Ui.Gold, out _mileFill);
+            // Only when there is something to say: the boss's mile, a branch being ridden, the weekly trial.
+            _lineText = Ui.Label("Line", _face, "", 22, Color.white); _lineText.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -152), new Vector2(760, 30)); _lineText.Stroke(2f);
 
             // Scrip, steel and gems, top right.
-            _scripText = Pill(_face, new Vector2(1, 1), new Vector2(-24, -20), 300, Ui.Art("coin"), Color.white);
-            _steelText = Pill(_face, new Vector2(1, 1), new Vector2(-340, -20), 280, Ui.Art("steel"), Color.white);
-            _gemText = Pill(_face, new Vector2(1, 1), new Vector2(-24, -108), 220, Ui.Art("gem"), Color.white);
+            _scripText = Pill(_face, new Vector2(1, 1), new Vector2(-20, -14), 230, Ui.Art("coin"), Color.white, null, 62);
+            _steelText = Pill(_face, new Vector2(1, 1), new Vector2(-262, -14), 220, Ui.Art("steel"), Color.white, null, 62);
+            _gemText = Pill(_face, new Vector2(1, 1), new Vector2(-20, -84), 180, Ui.Art("gem"), Color.white, null, 62);
+            _gemText.transform.parent.gameObject.SetActive(false);      // gems aren't spent while rolling: kept off the run's screen
 
             // Running speed and giving up, under them.
-            var sp = Ui.Button("Speed", _face, "", Ui.Blue, CycleSpeed, 34); ((RectTransform)sp.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-260, -106), new Vector2(150, 82));
+            var quit = Ui.Button("Quit", _face, "II", Ui.Off, AskRetire, 28); ((RectTransform)quit.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(462, -14), new Vector2(78, 62));
+            var sp = Ui.Button("Speed", _face, "", Ui.Blue, CycleSpeed, 28); ((RectTransform)sp.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(548, -14), new Vector2(112, 62));
             _speedText = sp.GetComponentInChildren<Text>();
-            var quit = Ui.Button("Quit", _face, "II", Ui.Off, AskRetire, 34); ((RectTransform)quit.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-424, -106), new Vector2(96, 82));
 
             // A chip for every car, in the order they stand on screen: the engine on the right.
-            int n = r.cars.Count; float w = Mathf.Min(196, 1700f / n), x0 = -(n - 1) * w / 2;
+            // They keep to the lane between the firebox (bottom left) and the whistle (bottom right).
+            int n = r.cars.Count; float w = Mathf.Min(184, ChipLane / n), x0 = ChipMid - (n - 1) * w / 2;
             var gifts = S.TrainGifts();
             for (int i = 0; i < n; i++)
             {
                 int car = i; var c = r.cars[i];
                 var chip = new Chip { Car = i };
                 chip.Back = Ui.ArtImg("Chip", _face, "card", Color.white, 26);
-                chip.Back.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(x0 + (n - 1 - i) * w - 110, 14), new Vector2(w - 8, 176));
-                var pic = CarPicture(chip.Back.transform, c.type); pic.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 58), new Vector2(Mathf.Min(w - 24, 124), Mathf.Min(w - 24, 124)));
-                var name = Ui.Label("N", chip.Back.transform, Short(c.type), 22, Ui.Ink); name.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -50), new Vector2(w * 0.62f, 26)); name.alignment = TextAnchor.MiddleLeft;
+                chip.Back.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(x0 + (n - 1 - i) * w, 12), new Vector2(w - 8, 146));
+                var pic = CarPicture(chip.Back.transform, c.type); pic.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 46), new Vector2(Mathf.Min(w - 24, 100), Mathf.Min(w - 24, 100)));
+                var name = Ui.Label("N", chip.Back.transform, Short(c.type), 22, Ui.Ink); name.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -40), new Vector2(w * 0.62f, 26)); name.alignment = TextAnchor.MiddleLeft;
                 name.resizeTextForBestFit = true; name.resizeTextMinSize = 14; name.resizeTextMaxSize = 22;
-                chip.Level = Ui.Label("L", chip.Back.transform, "", 22, Ui.Dim, TextAnchor.MiddleRight); chip.Level.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-12, -50), new Vector2(w * 0.32f, 26));
-                Image plate; Bar(chip.Back.transform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -80), new Vector2(w - 30, 14), Ui.Blue, out plate); chip.Plate = plate;
+                chip.Level = Ui.Label("L", chip.Back.transform, "", 22, Ui.Dim, TextAnchor.MiddleRight); chip.Level.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-12, -40), new Vector2(w * 0.32f, 26));
+                Image plate; Bar(chip.Back.transform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -66), new Vector2(w - 30, 12), Ui.Blue, out plate); chip.Plate = plate;
                 if (i == 0) plate.transform.parent.gameObject.SetActive(false);
                 chip.Buy = Ui.Button("Buy", chip.Back.transform, "", Ui.Green, () => BuyField(car), 28);
-                ((RectTransform)chip.Buy.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(w - 24, 64));
+                ((RectTransform)chip.Buy.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(w - 24, 56));
                 chip.Cost = chip.Buy.GetComponentInChildren<Text>(); chip.BuyImg = chip.Buy.GetComponent<Image>();
                 {
                     // The price is in scrip: its coin sits at the left of the button.
@@ -139,7 +143,7 @@ namespace Ironclad.Game
                     string gt = GiftText(gifts[i - 1]);
                     if (gt.Length > 0)
                     {
-                        var tag = Ui.ArtImg("Gift", chip.Back.transform, "plate", new Color(1, 1, 1, 0.92f), 20); tag.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(w - 8, 46));      // above the wagon's picture, not over it
+                        var tag = Ui.ArtImg("Gift", chip.Back.transform, "plate", new Color(1, 1, 1, 0.92f), 20); tag.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(w - 8, 42));      // above the wagon's picture, not over it
                         var tl = Ui.Label("T", tag.transform, gt, 22, Ui.Ink); tl.rectTransform.Fill(); tl.rectTransform.offsetMin = new Vector2(10, 9); tl.rectTransform.offsetMax = new Vector2(-10, -5);      // clear of the bubble's lip
                         tl.resizeTextForBestFit = true; tl.resizeTextMinSize = 12; tl.resizeTextMaxSize = 22; tl.verticalOverflow = VerticalWrapMode.Truncate;
                     }
@@ -149,7 +153,7 @@ namespace Ironclad.Game
 
             // The whistle, bottom right.
             _whistle = Ui.Button("Whistle", _face, "WHISTLE", Ui.Gold, SoundWhistle, 30);
-            ((RectTransform)_whistle.transform).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-22, 20), new Vector2(210, 156));
+            ((RectTransform)_whistle.transform).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 14), new Vector2(184, 128));
             _whistleFill = Ui.Img("Cool", _whistle.transform, new Color(0.1f, 0.06f, 0.04f, 0.6f), true); _whistleFill.rectTransform.Fill(6);
             _whistleFill.type = Image.Type.Filled; _whistleFill.fillMethod = Image.FillMethod.Vertical; _whistleFill.sprite = Ui.Round;
 
@@ -161,11 +165,14 @@ namespace Ironclad.Game
 
             // One line of help while the game is new.
             var hint = Ui.ArtImg("Hint", _face, "plate", Ui.Ink, 36); _hint = hint.rectTransform;
-            _hint.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-110, 334), new Vector2(980, 66));      // above the wagons' gift tags
-            _hintText = Ui.Label("T", _hint, "", 30, Color.white, TextAnchor.MiddleCenter, false); _hintText.rectTransform.Fill(8); _hintText.rectTransform.offsetMin = new Vector2(8, 12);
-            _hintText.resizeTextForBestFit = true; _hintText.resizeTextMinSize = 18; _hintText.resizeTextMaxSize = 30;      // one line inside the plate, never spilling out
+            _hint.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -154), new Vector2(880, 54));      // under the route, over the ground ahead: never across the train
+            _hintText = Ui.Label("T", _hint, "", 26, Color.white, TextAnchor.MiddleCenter, false); _hintText.rectTransform.Fill(8); _hintText.rectTransform.offsetMin = new Vector2(10, 10); _hintText.rectTransform.offsetMax = new Vector2(-10, -4);
+            _hintText.resizeTextForBestFit = true; _hintText.resizeTextMinSize = 16; _hintText.resizeTextMaxSize = 26;      // one line inside the plate, never spilling out
             UpdateRun();
         }
+
+        // The canvas is never narrower than 1920: the firebox takes 16 + 262 at the left, the whistle 184 + 20 at the right.
+        const float ChipLane = 1920 - 16 - 262 - 20 - 184 - 40, ChipMid = (16 + 262 - 184 - 20) / 2f;
 
         void BuyField(int car)
         {
@@ -204,17 +211,17 @@ namespace Ironclad.Game
                 if (pick != null) return Content.Enemy(pick.kind).Name + ": " + Content.Enemy(pick.kind).Hint;
             }
             // The junctions and the firebox, until the player has used them.
-            if (s.Junction != null && s.State.junctions == 0 && s.State.runs < 8) return "A junction ahead: tap a branch to throw the switch before the train gets there";
+            if (s.Junction != null && s.State.junctions == 0 && s.State.runs < 8) return "Junction ahead: tap a branch to switch to it";
             if (s.Arena != null && s.State.arenas == 0 && s.State.runs < 20) return s.Arena.Name + ": " + s.Arena.Tag.ToLowerInvariant();
-            if (s.State.perfects < 3 && s.State.runs < 8 && (r.mile > 1 || r.mileTime >= 8 || s.State.runs > 0) && s.Junction == null) return "Tap STOKE as the needle crosses the gold mark: a hot fire makes every gun faster";
-            if (PlayerPrefs.GetInt(LegendSeen, 0) == 0 && s.State.runs >= 1 && s.State.runs < 15 && r.leg.Exists(id => id != Content.MainLine) && s.Junction == null) return "Tap the route under the mile to see what each sign means";
-            if (s.State.runs >= 3) { if (s.State.runs < 12) for (int i = 1; i < r.cars.Count; i++) if (r.cars[i].Out) return r.scrip >= s.FieldCost(i) ? "A wagon is out of action: tap FIX to put its plating back" : "A wagon with no plating stops firing until it is fixed or you reach a station"; return null; }
+            if (s.State.perfects < 3 && s.State.runs < 8 && (r.mile > 1 || r.mileTime >= 8 || s.State.runs > 0) && s.Junction == null) return "Tap STOKE when the needle hits gold: your guns fire faster";
+            if (PlayerPrefs.GetInt(LegendSeen, 0) == 0 && s.State.runs >= 1 && s.State.runs < 15 && r.leg.Exists(id => id != Content.MainLine) && s.Junction == null) return "Tap the route to see what each sign means";
+            if (s.State.runs >= 3) { if (s.State.runs < 12) for (int i = 1; i < r.cars.Count; i++) if (r.cars[i].Out) return r.scrip >= s.FieldCost(i) ? "A wagon is out: tap FIX to patch it" : "A wagon with no plating stops firing until fixed"; return null; }
             bool canBuy = false; for (int i = 0; i < r.cars.Count; i++) if (r.scrip >= s.FieldCost(i)) canBuy = true;
-            for (int i = 1; i < r.cars.Count; i++) if (r.cars[i].Out) return r.scrip >= s.FieldCost(i) ? "A wagon is out of action: tap FIX to put its plating back" : "A wagon with no plating stops firing until it is fixed or you reach a station";
-            if (canBuy) return "You have scrip: tap a green button below to make that wagon stronger";
+            for (int i = 1; i < r.cars.Count; i++) if (r.cars[i].Out) return r.scrip >= s.FieldCost(i) ? "A wagon is out: tap FIX to patch it" : "A wagon with no plating stops firing until fixed";
+            if (canBuy) return "Got scrip: tap a green button to power up a wagon";
             if (s.State.whistles == 0 && s.WhistleReady && r.enemies.Count >= 6) return "Too many? Sound the WHISTLE to throw them back";
-            if (s.State.runs == 0 && r.mile <= 2) return "Your guns fire by themselves. Raiders pay scrip when they fall";
-            if (s.State.runs == 0 && r.mark == 0 && r.enemies.Count >= 4 && r.mile >= 4) return "Tap a raider to point every gun at it";
+            if (s.State.runs == 0 && r.mile <= 2) return "Your guns fire by themselves. Raiders drop scrip";
+            if (s.State.runs == 0 && r.mark == 0 && r.enemies.Count >= 4 && r.mile >= 4) return "Tap a raider to focus every gun on it";
             return null;
         }
 
@@ -226,7 +233,7 @@ namespace Ironclad.Game
             _hullFill.rectTransform.anchorMax = new Vector2(Mathf.Max(0.02f, hull), 1);
             _hullFlash = Mathf.MoveTowards(_hullFlash, 0, Time.unscaledDeltaTime * 3);
             _hullFill.color = Color.Lerp(hull > 0.5f ? Ui.Green : hull > 0.25f ? Ui.Gold : Ui.Coral, Color.white, _hullFlash);
-            _hullText.text = Format.Money(Math.Ceiling(r.hull)) + " / " + Format.Money(r.hullMax);
+            _hullText.text = "HULL  " + Format.Money(Math.Ceiling(r.hull)) + " / " + Format.Money(r.hullMax);
             _mileText.text = "MILE " + r.mile;
             // On the Baron's mile the bar under the ribbon is his carriage's health; otherwise how far through the mile.
             EnemyState boss = null; foreach (var e in r.enemies) if (e.hp > 0 && Content.Enemy(e.kind).Boss) { boss = e; break; }
@@ -234,13 +241,17 @@ namespace Ironclad.Game
             _mileFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp(bar, 0.02f, 1), 1);
             _mileFill.color = boss != null ? Ui.Coral : Ui.Gold;
             bool rollingFace = _shown == Face.Run;
-            if (_lineText.gameObject.activeSelf != rollingFace) { _lineText.gameObject.SetActive(rollingFace); _mileFill.transform.parent.gameObject.SetActive(rollingFace); }
+            var onBranch = s.OnBranch;
+            bool say = rollingFace && (r.trial || s.BossMile || (onBranch != null && onBranch.Id != Content.MainLine));
+            if (_lineText.gameObject.activeSelf != say) _lineText.gameObject.SetActive(say);
+            if (_mileFill.transform.parent.gameObject.activeSelf != rollingFace) _mileFill.transform.parent.gameObject.SetActive(rollingFace);
+            _hint.anchoredPosition = new Vector2(0, say ? -188 : -154);
             if (r.trial) _lineText.text = "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialNow.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "") + (s.BossMile ? "  ·  <color=#FFB347>" + Content.Enemy(Sim.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "");
             else
             {
                 var br = s.OnBranch;
-                _lineText.text = (br != null && br.Id != Content.MainLine ? "<color=#FFD36A>" + br.Name + "</color>  ·  " : s.Route.Name + "  ·  ")
-                    + (s.BossMile ? "<color=#FFB347>" + Content.Enemy(Sim.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "station at mile " + ((r.mile - 1) / Content.StationEvery + 1) * Content.StationEvery);
+                _lineText.text = (br != null && br.Id != Content.MainLine ? "<color=#FFD36A>" + br.Name + "</color>" + (s.BossMile ? "  ·  " : "") : "")
+                    + (s.BossMile ? "<color=#FFB347>" + Content.Enemy(Sim.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "");
             }
             UpdateJunction();
             // A new player's first junction: the fight slows right down until the switch is thrown (or the train is there).
