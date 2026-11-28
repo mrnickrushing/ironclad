@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Ironclad.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -114,6 +115,7 @@ namespace Ironclad.Game
             if (_strip == null || r == null) return;
             bool show = _shown == Face.Run && !r.trial;
             if (_strip.gameObject.activeSelf != show) _strip.gameObject.SetActive(show);
+            if (_legend != null && ((_legendLife -= Time.unscaledDeltaTime) <= 0 || !show)) { Destroy(_legend.gameObject); _legend = null; }
             if (!show) return;
             int first = (r.mile - 1) / Content.StationEvery * Content.StationEvery + 1;
             int here = r.mile - first + 1;
@@ -145,6 +147,7 @@ namespace Ironclad.Game
 
             // The plate under it all, and the rail.
             var plate = Ui.Img("Plate", _strip, new Color(0.08f, 0.05f, 0.03f, 0.42f), true); plate.rectTransform.Fill();
+            plate.raycastTarget = true; plate.gameObject.AddComponent<Button>().onClick.AddListener(ToggleLegend);      // tap: the key to the signs
             float railW = StripX(Content.StationEvery) - StripX(1);
             var rail = Ui.Img("Rail", _strip, new Color(cream.r, cream.g, cream.b, 0.35f), true);
             rail.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(StripX(1), 0), new Vector2(railW, 6));
@@ -197,12 +200,7 @@ namespace Ironclad.Game
                 {
                     // A junction: the track drawn forking.
                     if (now) Ring(x, 42, Ui.Gold);
-                    Disc(x, 34, cream);
-                    Disc(x, 29, now ? Ui.Coral : past ? new Color(0.62f, 0.44f, 0.12f) : dark);
-                    var col = now || past ? Color.white : cream;
-                    Bar(x, -5, 3.5f, 11, 0, col);
-                    Bar(x - 3.4f, 4, 3.5f, 11, 34, col);
-                    Bar(x + 3.4f, 4, 3.5f, 11, -34, col);
+                    Fork(x, 0, 34, now ? Ui.Coral : past ? new Color(0.62f, 0.44f, 0.12f) : dark, now || past ? Color.white : cream);
                     continue;
                 }
                 // An ordinary mile: a dot.
@@ -211,9 +209,9 @@ namespace Ironclad.Game
             }
         }
 
-        Image Disc(float x, float size, Color c, float y = 0)
+        Image Disc(float x, float size, Color c, float y = 0, Transform parent = null)
         {
-            var d = Ui.Img("Dot", _strip, c, true);
+            var d = Ui.Img("Dot", parent ?? _strip, c, true);
             d.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(size, size));
             return d;
         }
@@ -221,17 +219,82 @@ namespace Ironclad.Game
         /// <summary>A soft gold ring that pulses round where the train is.</summary>
         void Ring(float x, float size, Color c) { Disc(x, size, new Color(c.r, c.g, c.b, 0.7f)).gameObject.AddComponent<Throb>(); }
 
-        void Glyph(float x, float y, float size, string icon, Color c)
+        void Glyph(float x, float y, float size, string icon, Color c, Transform parent = null)
         {
-            var g = Ui.Img("Ic", _strip, c); g.sprite = Ui.Ic(icon); g.preserveAspect = true;
+            var g = Ui.Img("Ic", parent ?? _strip, c); g.sprite = Ui.Ic(icon); g.preserveAspect = true;
             g.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(size, size));
         }
 
-        void Bar(float x, float y, float w, float h, float angle, Color c)
+        void Bar(float x, float y, float w, float h, float angle, Color c, Transform parent = null)
         {
-            var b = Ui.Img("Bar", _strip, c, true);
+            var b = Ui.Img("Bar", parent ?? _strip, c, true);
             b.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(w, h));
             b.rectTransform.localRotation = Quaternion.Euler(0, 0, angle);
+        }
+
+        /// <summary>A junction's sign: the track drawn forking, at (x, y) in a disc of the given size.</summary>
+        void Fork(float x, float y, float size, Color disc, Color line, Transform parent = null)
+        {
+            Disc(x, size, new Color(1f, 0.95f, 0.84f), y, parent);
+            Disc(x, size * 0.85f, disc, y, parent);
+            float k = size / 34f;
+            Bar(x, y - 5 * k, 3.5f * k, 11 * k, 0, line, parent);
+            Bar(x - 3.4f * k, y + 4 * k, 3.5f * k, 11 * k, 34, line, parent);
+            Bar(x + 3.4f * k, y + 4 * k, 3.5f * k, 11 * k, -34, line, parent);
+        }
+
+        // ---- the key to the route: tap the strip ----
+
+        RectTransform _legend; float _legendLife;
+        const string LegendSeen = "re_route_key";
+
+        /// <summary>Tapping the route opens a key to the signs on this leg: the junction, each branch taken or thrown
+        /// to (its name and what it does), the boss's ground, the station. It closes by itself after a few seconds.</summary>
+        void ToggleLegend()
+        {
+            if (_legend != null) { Destroy(_legend.gameObject); _legend = null; return; }
+            var s = S; var r = s.Run;
+            if (r == null) return;
+            if (PlayerPrefs.GetInt(LegendSeen, 0) == 0) { PlayerPrefs.SetInt(LegendSeen, 1); PlayerPrefs.Save(); }
+            Sfx.Play("open", 0.5f); Haptics.Light();
+            var ids = new List<string>();
+            foreach (var id in r.leg) if (id != Content.MainLine && !ids.Contains(id)) ids.Add(id);
+            if (s.Junction != null && s.SwitchedTo != Content.MainLine && !ids.Contains(s.SwitchedTo)) ids.Add(s.SwitchedTo);
+            int rows = ids.Count + 3;
+            const float W = 620, RowH = 56;
+            var box = Ui.ArtImg("RouteKey", _face, "panel", Color.white, 40); box.raycastTarget = true;
+            _legend = box.rectTransform;
+            _legend.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -244), new Vector2(W, 54 + rows * RowH));
+            box.gameObject.AddComponent<Button>().onClick.AddListener(ToggleLegend);
+            box.gameObject.AddComponent<PopIn>();
+            _legendLife = 7;
+            var dark = new Color(0.12f, 0.07f, 0.05f); var cream = new Color(1f, 0.95f, 0.84f);
+            int row = 0;
+            Transform Row(string name, string tag)
+            {
+                var rt = Ui.Rect("Row", _legend);
+                rt.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -22 - row * RowH), new Vector2(W - 48, RowH));
+                var nm = Ui.Label("N", rt, name, 24, Ui.Ink, TextAnchor.LowerLeft); nm.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(62, 0), new Vector2(W - 120, 28));
+                nm.resizeTextForBestFit = true; nm.resizeTextMinSize = 14; nm.resizeTextMaxSize = 24;
+                var tg = Ui.Label("G", rt, tag, 18, Ui.Dim, TextAnchor.UpperLeft, false); tg.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 1), new Vector2(62, -1), new Vector2(W - 120, 22));
+                tg.resizeTextForBestFit = true; tg.resizeTextMinSize = 11; tg.resizeTextMaxSize = 18;
+                row++;
+                return rt;
+            }
+            float cx = -(W - 40) / 2 + 26;
+            var t = Row("YOUR TRAIN", "The pulsing ring is the mile being rolled");
+            Disc(cx, 30, new Color(Ui.Gold.r, Ui.Gold.g, Ui.Gold.b, 0.7f), 0, t); Disc(cx, 22, cream, 0, t); Disc(cx, 16, Ui.Coral, 0, t);
+            t = Row("JUNCTION", "Tap THROW on a branch before the train gets there");
+            Fork(cx, 0, 36, dark, cream, t);
+            foreach (var id in ids)
+            {
+                var d = Content.Branch(id);
+                if (d == null) continue;
+                t = Row(d.Name, d.Tag);
+                Disc(cx, 40, cream, 0, t); Disc(cx, 35, d.Arena ? new Color(0.55f, 0.16f, 0.1f) : Ui.Blue, 0, t); Glyph(cx, 0, 21, d.Icon, Color.white, t);
+            }
+            t = Row("STATION", "The boss rides here; the badge is its ground");
+            Disc(cx, 44, cream, 0, t); Disc(cx, 38, new Color(0.55f, 0.16f, 0.1f), 0, t); Glyph(cx, 0, 24, "crown", new Color(1f, 0.8f, 0.35f), t);
         }
 
         // ---- the firebox mini-game ----
