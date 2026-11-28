@@ -69,6 +69,12 @@ crown on red. Signs: cutting a mountain, trestle an arch, grade climbing arrows,
 tower, freight crates, gulch coins, fitters' camp a tent; box canyon crosshairs, river ford waves, dry lake a sun
 (`Tools/art/icons.py`). Tapping the strip opens a key to the signs on this leg (`Hud.ToggleLegend`); a hint asks once.
 
+The run's screen keeps the middle to the fight: one slim row along the top (hull, pause and speed at the left; the
+mile, the leg's route strip and a line of help under it in the centre; scrip and steel at the right; gems stay off it),
+the firebox small in the bottom left (it says what it does: "STOKE = FASTER GUNS", then "GUNS +n% FASTER"), the wagons
+in the lane between it and the whistle, and the junction as a short list over the whistle (name and tag a branch, no
+paragraph). Checked at 2000x921 (iPhone) and 1600x1200 (iPad).
+
 The HUD shows the junction (one row a branch, THROW / THROWN, a ring for the time left) over the whistle, and the leg's
 route under the mile: a cell a mile, forks at the junctions, the branches taken. The country changes with the branch
 (`TrainView.Line.cs`): rock walls in the cutting (and the light goes down), the gorge and river under the trestle, red
