@@ -1,0 +1,332 @@
+using System;
+using System.Collections.Generic;
+using Ironclad.Core;
+using UnityEngine;
+
+namespace Ironclad.Game
+{
+    public enum SaleResult { Paid, Cancelled, Failed }
+
+    /// <summary>Whatever actually talks to the App Store: RevenueCat on a device, a pretend counter in the Editor.</summary>
+    public interface ISaleCounter
+    {
+        /// <summary>Can sell right now (on a device: the App Store has answered with the products).</summary>
+        bool Ready { get; }
+        /// <summary>The App Store's price text in the player's currency, or null until known.</summary>
+        string Fare(string productId);
+        /// <summary>Calls back with the result and, when paid, the transaction id (otherwise a message for the player).</summary>
+        void Sell(string productId, Action<SaleResult, string> done);
+        /// <summary>Brings back the account's one-time purchases: how many came back, or -1 when the App Store couldn't be reached.</summary>
+        void Reissue(Action<int> done);
+        /// <summary>The account's transactions for settling pending purchases (null when they can't be read now).</summary>
+        void Transactions(Action<List<PaidSlip>> done);
+        /// <summary>Attaches purchases to the signed-in Apple id, or detaches them (null).</summary>
+        void Attach(string userId);
+    }
+
+    /// <summary>
+    /// Ironclad's ticket office: every real-money purchase passes through here. On a device the App Store sells by way
+    /// of RevenueCat (the package defines IRONCLAD_REVENUECAT; TestFlight uses the sandbox). The Editor uses a pretend
+    /// counter so the shop can be tried; a release build without a working store sells nothing and gives nothing.
+    /// What a purchase gives is paid by <see cref="Railroad.Grant"/>, once per transaction; the purchase is entered as
+    /// pending before the sheet opens, so one cut short by a crash or a lost connection is paid at the next look.
+    /// </summary>
+    public static class TicketOffice
+    {
+        static ISaleCounter _counter;
+        static bool _selling;
+
+        static ISaleCounter Counter
+        {
+            get
+            {
+                if (_counter == null)
+                {
+#if IRONCLAD_REVENUECAT
+                    _counter = !Application.isEditor && RevenueCatCounter.HasKey ? RevenueCatCounter.Open() : (ISaleCounter)new PretendCounter();
+#else
+                    _counter = new PretendCounter();
+#endif
+                }
+                return _counter;
+            }
+        }
+
+        /// <summary>Opens the office once the save is loaded: prices start loading and anything owed is settled.</summary>
+        public static void Wake()
+        {
+            SyncAccount();
+            AppleKey.Turned -= SyncAccount;
+            AppleKey.Turned += SyncAccount;
+        }
+
+        static void SyncAccount() { Counter.Attach(AppleKey.Linked ? AppleKey.AppleUser : null); }
+
+        /// <summary>Purchases here are pretend (the Editor).</summary>
+        public static bool Testing { get { return Counter is PretendCounter; } }
+        public static bool Staffed { get { return Counter.Ready; } }
+
+        /// <summary>The price in the player's own currency; "..." until the App Store has said (the US price only
+        /// on the pretend counter, where nothing is charged).</summary>
+        public static string Fare(WareDef product)
+        {
+            string shown = Counter.Fare(product.Id);
+            if (!string.IsNullOrEmpty(shown)) return shown;
+            return Testing ? product.ListPrice : "...";
+        }
+
+        public static void Book(WareDef product, Action<bool, string> done)
+        {
+            var sim = IroncladGame.Rules;
+            if (!Staffed) { done(false, "The shop can't reach the App Store right now. Check your connection and try again."); return; }
+            if (_selling) { done(false, "A purchase is already under way"); return; }
+            if (product.OneOff && sim.Holds(product.Id)) { done(false, "You already own this"); return; }
+
+            _selling = true;
+            sim.OpenSale(product.Id);
+            IroncladGame.Instance.Save();
+            Counter.Sell(product.Id, (result, detail) =>
+            {
+                _selling = false;
+                var now = IroncladGame.Rules;
+                bool granted = false;
+                string message = detail;
+                if (result == SaleResult.Paid)
+                {
+                    granted = now.Fulfil(product.Id, detail);
+                    if (granted)
+                    {
+                        PlayStats.Jot("Purchase.completed", ("Purchase.product", product.Id));
+                        message = Testing ? product.Name + " added (test purchase)" : product.Name + " added. Thank you!";
+                    }
+                    else
+                    {
+                        now.CloseSale(product.Id);
+                        message = "Already delivered";
+                    }
+                }
+                else if (result == SaleResult.Cancelled) now.CloseSale(product.Id);
+                else Settle();   // the App Store may have charged anyway (dropped connection, Ask to Buy): keep it pending
+                IroncladGame.Instance.Save();
+                done(granted, message);
+            });
+        }
+
+        public static void Reissue(Action<string> done)
+        {
+            Counter.Reissue(count =>
+            {
+                if (count > 0) IroncladGame.Instance.Save();
+                if (count < 0) done("Couldn't reach the App Store. Try again in a moment.");
+                else if (count == 0) done("Nothing to restore: one-time purchases you own are already here");
+                else done(count == 1 ? "1 purchase restored" : count + " purchases restored");
+            });
+        }
+
+        /// <summary>Asks for the account's transactions if any purchase is still pending.</summary>
+        public static void Settle()
+        {
+            var sim = IroncladGame.Rules;
+            if (sim != null && sim.SalesOpen) Counter.Transactions(HandOver);
+        }
+
+        /// <summary>Pays out pending purchases found among these transactions, and says so.</summary>
+        public static void HandOver(List<PaidSlip> transactions)
+        {
+            var sim = IroncladGame.Rules;
+            if (sim == null || transactions == null || !sim.SalesOpen) return;
+            var arrived = sim.SquareBooks(transactions);
+            IroncladGame.Instance.Save();
+            if (arrived.Count > 0 && Cab.Instance != null) Cab.Instance.Wire("Your purchase arrived: " + string.Join(", ", arrived));
+        }
+    }
+
+    /// <summary>The Editor's (and development builds') counter: pretend purchases. Never gives anything in a release build.</summary>
+    public sealed class PretendCounter : ISaleCounter
+    {
+        static bool Open { get { return Application.isEditor || Debug.isDebugBuild; } }
+        public bool Ready { get { return Open; } }
+        public string Fare(string productId) { return null; }
+
+        public void Sell(string productId, Action<SaleResult, string> done)
+        {
+            if (Open) done(SaleResult.Paid, "pretend-" + Guid.NewGuid().ToString("N"));
+            else done(SaleResult.Cancelled, "The shop isn't open yet");
+        }
+
+        public void Reissue(Action<int> done) { done(0); }
+        public void Transactions(Action<List<PaidSlip>> done) { done(new List<PaidSlip>()); }
+        public void Attach(string userId) { }
+    }
+
+#if IRONCLAD_REVENUECAT
+    /// <summary>
+    /// The App Store through RevenueCat. Products are bought and restored by id (<see cref="Railroad.Products"/>), so no
+    /// entitlements or offerings are set up in RevenueCat.
+    /// </summary>
+    public sealed class RevenueCatCounter : ISaleCounter
+    {
+        /// <summary>RevenueCat project Ironclad, the App Store public SDK key (made to ship inside the app).</summary>
+        const string PublicKey = "appl_vLWYgGajJSLKQiUhqIiyAEaFfTA";
+        public static bool HasKey { get { return PublicKey.StartsWith("appl_", StringComparison.Ordinal); } }
+
+        static readonly DateTime UnixStart = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        const float AskPricesAgainAfter = 15f;
+
+        Purchases _sdk;
+        bool _live;                       // Purchases sets itself up in its own Start(); nothing works before
+        bool _userWaiting; string _waitingUser;
+        bool _haveProducts;
+        float _askedPricesAt = float.NegativeInfinity;
+        readonly Dictionary<string, string> _prices = new Dictionary<string, string>();
+
+        public static RevenueCatCounter Open()
+        {
+            var counter = new RevenueCatCounter();
+            var host = new GameObject("App Store");
+            UnityEngine.Object.DontDestroyOnLoad(host);
+            host.SetActive(false);   // so Purchases reads these settings before its Awake
+            counter._sdk = host.AddComponent<Purchases>();
+            counter._sdk.revenueCatAPIKeyApple = PublicKey;
+            counter._sdk.useRuntimeSetup = false;
+            counter._sdk.productIdentifiers = ProductIds();
+            counter._sdk.listener = host.AddComponent<Redelivery>();
+            host.AddComponent<Starter>().Counter = counter;
+            host.SetActive(true);
+            return counter;
+        }
+
+        static string[] ProductIds()
+        {
+            var ids = new string[Railroad.Wares.Count];
+            for (int i = 0; i < ids.Length; i++) ids[i] = Railroad.Wares[i].Id;
+            return ids;
+        }
+
+        /// <summary>One frame after Purchases has configured itself: hand over the waiting account and load prices.</summary>
+        sealed class Starter : MonoBehaviour
+        {
+            public RevenueCatCounter Counter;
+
+            System.Collections.IEnumerator Start()
+            {
+                yield return null;
+                Counter._live = true;
+                if (Counter._userWaiting) Counter.Attach(Counter._waitingUser);
+                else TicketOffice.Settle();
+                Counter.AskPrices();
+            }
+        }
+
+        /// <summary>The App Store hands back transactions it couldn't finish (a crash mid-purchase) at launch.</summary>
+        sealed class Redelivery : Purchases.UpdatedCustomerInfoListener
+        {
+            public override void CustomerInfoReceived(Purchases.CustomerInfo info)
+            {
+                var sim = IroncladGame.Rules;
+                if (sim != null && sim.SalesOpen) TicketOffice.HandOver(Transactions(info));
+            }
+        }
+
+        static List<PaidSlip> Transactions(Purchases.CustomerInfo info)
+        {
+            if (info?.NonSubscriptionTransactions == null) return null;
+            var list = new List<PaidSlip>();
+            foreach (var t in info.NonSubscriptionTransactions)
+                if (t != null) list.Add(new PaidSlip(t.ProductIdentifier, t.TransactionIdentifier, (t.PurchaseDate.ToUniversalTime() - UnixStart).TotalSeconds));
+            return list;
+        }
+
+        /// <summary>While the products haven't arrived (the first ask may have been offline), asks again now and then.</summary>
+        public bool Ready
+        {
+            get
+            {
+                if (!_haveProducts && _live && Time.realtimeSinceStartup - _askedPricesAt > AskPricesAgainAfter) AskPrices();
+                return _haveProducts;
+            }
+        }
+
+        void AskPrices()
+        {
+            _askedPricesAt = Time.realtimeSinceStartup;
+            _sdk.GetProducts(ProductIds(), (products, error) =>
+            {
+                if (error != null) { Debug.LogWarning("[Ironclad] App Store products: " + error.Message); return; }
+                foreach (var p in products) _prices[p.Identifier] = p.PriceString;
+                _haveProducts = products.Count > 0;
+            }, "inapp");
+        }
+
+        public string Fare(string productId) { return _prices.TryGetValue(productId, out string shown) ? shown : null; }
+
+        public void Sell(string productId, Action<SaleResult, string> done)
+        {
+            if (!_live) { done(SaleResult.Cancelled, "The shop is still loading. Try again in a moment."); return; }
+            _sdk.PurchaseProduct(productId, result =>
+            {
+                if (result.UserCancelled) { done(SaleResult.Cancelled, "Purchase cancelled"); return; }
+                if (result.Error != null) { done(SaleResult.Failed, result.Error.Message); return; }
+                string id = result.StoreTransaction?.TransactionIdentifier;
+                if (string.IsNullOrEmpty(id)) id = NewestFor(productId, Transactions(result.CustomerInfo));
+                done(SaleResult.Paid, string.IsNullOrEmpty(id) ? "rc-" + Guid.NewGuid().ToString("N") : id);
+            }, "inapp");
+        }
+
+        /// <summary>The account's latest transaction for a product, when the purchase result didn't name one.</summary>
+        static string NewestFor(string productId, List<PaidSlip> all)
+        {
+            if (all == null) return null;
+            string id = null; double at = double.NegativeInfinity;
+            foreach (var r in all)
+                if (r.Ware == productId && r.At > at) { at = r.At; id = r.Serial; }
+            return id;
+        }
+
+        public void Transactions(Action<List<PaidSlip>> done)
+        {
+            if (!_live) { done(null); return; }
+            _sdk.GetCustomerInfo((info, error) =>
+            {
+                if (error != null) { Debug.LogWarning("[Ironclad] App Store customer: " + error.Message); done(null); return; }
+                done(Transactions(info));
+            });
+        }
+
+        public void Attach(string userId)
+        {
+            if (!_live) { _waitingUser = userId; _userWaiting = true; return; }
+            _userWaiting = false;
+            if (string.IsNullOrEmpty(userId)) { LeaveAccount(); return; }
+            _sdk.LogIn(userId, (info, created, error) =>
+            {
+                if (error != null) { Debug.LogWarning("[Ironclad] App Store sign-in: " + error.Message); return; }
+                var sim = IroncladGame.Rules;
+                if (sim != null && sim.ReissueHeld(info.AllPurchasedProductIdentifiers) > 0) IroncladGame.Instance.Save();
+                TicketOffice.HandOver(Transactions(info));
+            });
+        }
+
+        /// <summary>RevenueCat refuses to log out an anonymous user, so only a named one is logged out.</summary>
+        void LeaveAccount()
+        {
+            _sdk.GetCustomerInfo((info, error) =>
+            {
+                string who = info?.OriginalAppUserId;
+                if (error != null || who == null || who.StartsWith("$RCAnonymousID", StringComparison.Ordinal)) return;
+                _sdk.LogOut((_, e) => { if (e != null) Debug.LogWarning("[Ironclad] App Store sign-out: " + e.Message); });
+            });
+        }
+
+        public void Reissue(Action<int> done)
+        {
+            if (!_live) { done(-1); return; }
+            _sdk.RestorePurchases((info, error) =>
+            {
+                if (error != null) { Debug.LogWarning("[Ironclad] App Store restore: " + error.Message); done(-1); return; }
+                done(IroncladGame.Rules.ReissueHeld(info.AllPurchasedProductIdentifiers));
+            });
+        }
+    }
+#endif
+}

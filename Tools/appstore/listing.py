@@ -1,269 +1,184 @@
 #!/usr/bin/env python3
-"""Fills in Ironclad's App Store listing from docs/appstore/listing.json (run by the Codemagic workflow
-`ironclad-listing` in the train app, which holds the App Store Connect key).
+"""Ironclad's App Store page, written from docs/appstore/listing.json (Codemagic workflows `ironclad-setup` and
+`ironclad-screenshots`, train app). STORE_ONLY=screenshots (or any step names, comma separated) limits the run.
 
-  python3 Tools/appstore/listing.py      # needs APP_STORE_CONNECT_PRIVATE_KEY / _KEY_IDENTIFIER / _ISSUER_ID and PyJWT
+    python3 Tools/appstore/listing.py
 
-LISTING_BASE is where docs/appstore/... is read from: this checkout by default, or a URL such as
-https://raw.githubusercontent.com/mrnickrushing/ironclad/<branch>/ (the workflow downloads only this script and iap.py).
-
-It sets, on the app info and the version being prepared for submission:
-  - categories, the content rights declaration, the age rating answers;
-  - en-US subtitle and privacy policy URL; description, keywords, promotional text, support and marketing URLs;
-  - copyright; a free price and availability in every territory but China mainland, if the app has none yet;
-  - the screenshot sets (APP_IPHONE_67, APP_IPAD_PRO_3GEN_129), replaced only when the pictures differ.
-Every section runs even if another fails; the exit code says whether all of them worked. Safe to run again.
-Left for the website: App Privacy answers, the build, the in-app purchases to submit with it, review contact, Submit.
+Steps, each reported on its own so one failure doesn't stop the rest: categories, rights (third-party content),
+app text (subtitle, privacy policy), age rating, copyright, page text (description, keywords, promotion, links), price
+(free, if none is set), territories (all but China mainland, if none are set) and screenshots (the sets in
+listing.json, swapped only when the pictures differ). App Privacy, the build, review contact and Submit stay on the
+website.
 """
-import hashlib
-import json
 import os
 import sys
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from iap import BUNDLE_ID, call, pages  # noqa: E402  (same key, same API helpers)
+from connect import Connect, Steps, doc, md5  # noqa: E402
+import json  # noqa: E402
 
-BASE = os.environ.get("LISTING_BASE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-# Version states that can still be edited.
-EDITABLE = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
-# Age rating answers that aren't listed in listing.json: frequency questions are NONE, yes/no questions are no.
-FREQUENCY = {"NONE", "INFREQUENT_OR_MILD", "FREQUENT_OR_INTENSE"}
-LEAVE = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl"}
-
-
-def read(rel):
-    if BASE.startswith("http"):
-        with urllib.request.urlopen(BASE.rstrip("/") + "/" + rel) as r:
-            return r.read()
-    with open(os.path.join(BASE, rel), "rb") as f:
-        return f.read()
+OPEN = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
+# Rating questions Ironclad answers "no"/"none" without listing them; and ones this script never sets.
+YES_NO = {"gambling", "unrestrictedWebAccess", "lootBox", "seventeenPlus", "advertising", "ageAssurance",
+          "healthOrWellnessTopics", "messagingAndChat", "parentalControls", "userGeneratedContent", "socialMedia"}
+LEVELS = {"NONE", "INFREQUENT_OR_MILD", "FREQUENT_OR_INTENSE"}
+NOT_OURS = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl"}
 
 
-L = json.loads(read("docs/appstore/listing.json"))
-failed = []
+def state_of(item):
+    a = item["attributes"]
+    return a.get("state") or a.get("appStoreState") or a.get("appVersionState")
 
 
-ONLY = [o.strip() for o in os.environ.get("LISTING_ONLY", "").split(",") if o.strip()]
+class Page:
+    def __init__(self, api, spec):
+        self.api, self.spec = api, spec
+        self.app = api.app()
+        infos = api.all("/v1/apps/%s/appInfos" % self.app)
+        self.info = next((i for i in infos if state_of(i) in OPEN), infos[0])
+        versions = api.all("/v1/apps/%s/appStoreVersions?filter[platform]=IOS&limit=20" % self.app)
+        self.version = next((v for v in versions if state_of(v) in OPEN), None)
+        if self.version is None:
+            raise SystemExit("No iOS version is open for editing: " + ", ".join(
+                "%s %s" % (v["attributes"]["versionString"], state_of(v)) for v in versions))
+        print("editing version", self.version["attributes"]["versionString"], state_of(self.version))
+        self._page_text = None
+
+    def categories(self):
+        keys = ("primaryCategory", "primarySubcategoryOne", "primarySubcategoryTwo", "secondaryCategory")
+        chosen = {k: {"type": "appCategories", "id": self.spec[k]} for k in keys if self.spec.get(k)}
+        self.api.patch("/v1/appInfos", "appInfos", self.info["id"], relations=chosen)
+        print("  " + " / ".join(c["id"] for c in chosen.values()))
+
+    def rights(self):
+        self.api.patch("/v1/apps", "apps", self.app, {"contentRightsDeclaration": self.spec["contentRightsDeclaration"]})
+
+    def app_text(self):
+        words = {"subtitle": self.spec["subtitle"], "privacyPolicyUrl": self.spec["privacyPolicyUrl"]}
+        texts = self.api.all("/v1/appInfos/%s/appInfoLocalizations" % self.info["id"])
+        mine = next((t for t in texts if t["attributes"]["locale"] == self.spec["locale"]), None)
+        if mine:
+            self.api.patch("/v1/appInfoLocalizations", "appInfoLocalizations", mine["id"], words)
+        else:
+            self.api.post("/v1/appInfoLocalizations", "appInfoLocalizations", dict(words, locale=self.spec["locale"], name=self.spec["name"]),
+                          {"appInfo": {"type": "appInfos", "id": self.info["id"]}})
+        print("  subtitle: " + self.spec["subtitle"])
+
+    def age_rating(self):
+        form = self.api.get("/v1/appInfos/%s/ageRatingDeclaration" % self.info["id"])["data"]
+        given = self.spec["ageRating"]
+        answers, open_questions = {}, []
+        for q, now in form["attributes"].items():
+            if q in given:
+                answers[q] = given[q]
+            elif q in NOT_OURS:
+                pass
+            elif q in YES_NO or isinstance(now, bool):
+                answers[q] = False
+            elif now in LEVELS or q in ("contests", "gamblingSimulated") or q.endswith(
+                    ("Themes", "Violence", "References", "Humor", "Nudity", "Information", "Simulated", "Contests",
+                     "Weapons", "Realistic", "Fantasy", "Sadistic")):
+                answers[q] = "NONE"
+            elif now is None:
+                open_questions.append(q)
+        self.api.patch("/v1/ageRatingDeclarations", "ageRatingDeclarations", form["id"], answers)
+        for q in sorted(k for k, v in answers.items() if v not in ("NONE", False)):
+            print("  %s = %s" % (q, answers[q]))
+        unasked = [q for q in given if q not in form["attributes"]]
+        if unasked:
+            print("  this API no longer asks (check the website): " + ", ".join(unasked))
+        if open_questions:
+            print("  left for the website: " + ", ".join(open_questions))
+
+    def copyright(self):
+        self.api.patch("/v1/appStoreVersions", "appStoreVersions", self.version["id"], {"copyright": self.spec["copyright"]})
+        print("  " + self.spec["copyright"])
+
+    def page_text_id(self, write):
+        if self._page_text:
+            return self._page_text
+        texts = self.api.all("/v1/appStoreVersions/%s/appStoreVersionLocalizations" % self.version["id"])
+        mine = next((t for t in texts if t["attributes"]["locale"] == self.spec["locale"]), None)
+        if write:
+            body = self.spec["description"]
+            words = {"description": body if isinstance(body, str) else "\n".join(body), "keywords": self.spec["keywords"],
+                     "promotionalText": self.spec["promotionalText"], "supportUrl": self.spec["supportUrl"],
+                     "marketingUrl": self.spec["marketingUrl"]}
+            if len(words["description"]) > 4000 or len(words["keywords"]) > 100 or len(words["promotionalText"]) > 170:
+                raise SystemExit("listing.json text is over Apple's limits")
+            if mine:
+                self.api.patch("/v1/appStoreVersionLocalizations", "appStoreVersionLocalizations", mine["id"], words)
+            else:
+                mine = self.api.post("/v1/appStoreVersionLocalizations", "appStoreVersionLocalizations",
+                                     dict(words, locale=self.spec["locale"]),
+                                     {"appStoreVersion": {"type": "appStoreVersions", "id": self.version["id"]}})
+            print("  description %d characters, keywords %d" % (len(words["description"]), len(words["keywords"])))
+        if mine is None:
+            raise SystemExit("the version has no %s text yet" % self.spec["locale"])
+        self._page_text = mine["id"]
+        return self._page_text
+
+    def page_text(self):
+        self.page_text_id(write=True)
+
+    def price(self):
+        have = self.api.get("/v1/apps/%s/appPriceSchedule?include=manualPrices" % self.app, missing_ok=True)
+        if have and have.get("included"):
+            print("  already priced")
+            return
+        points = self.api.all("/v1/apps/%s/appPricePoints?filter[territory]=USA&limit=200" % self.app)
+        free = next(p["id"] for p in points if float(p["attributes"]["customerPrice"]) == 0)
+        self.api.post("/v1/appPriceSchedules", "appPriceSchedules", None, {
+            "app": {"type": "apps", "id": self.app}, "baseTerritory": {"type": "territories", "id": "USA"},
+            "manualPrices": [{"type": "appPrices", "id": "${free}"}]},
+            included=[{"type": "appPrices", "id": "${free}", "attributes": {"startDate": None},
+                       "relationships": {"appPricePoint": {"data": {"type": "appPricePoints", "id": free}}}}])
+        print("  free")
+
+    def territories(self):
+        have = self.api.get("/v1/apps/%s/appAvailabilityV2" % self.app, missing_ok=True)
+        if have and have.get("data"):
+            print("  already set")
+            return
+        # China mainland needs a game licence (ISBN) for a game with purchases, so it is named as unavailable.
+        codes = [t["id"] for t in self.api.all("/v1/territories?limit=200")]
+        self.api.post("/v2/appAvailabilities", "appAvailabilities", {"availableInNewTerritories": True}, {
+            "app": {"type": "apps", "id": self.app},
+            "territoryAvailabilities": [{"type": "territoryAvailabilities", "id": "${%s}" % c} for c in codes]},
+            included=[{"type": "territoryAvailabilities", "id": "${%s}" % c,
+                       "attributes": {"available": c != "CHN", "releaseDate": None, "preOrderEnabled": False},
+                       "relationships": {"territory": {"data": {"type": "territories", "id": c}}}} for c in codes])
+        print("  %d territories" % (len(codes) - 1))
+
+    def screenshots(self):
+        text = self.page_text_id(write=False)
+        sets = {s["attributes"]["screenshotDisplayType"]: s for s in self.api.all("/v1/appStoreVersionLocalizations/%s/appScreenshotSets" % text)}
+        for display, names in self.spec["screenshots"].items():
+            frame = sets.get(display) or self.api.post("/v1/appScreenshotSets", "appScreenshotSets", {"screenshotDisplayType": display},
+                                                       {"appStoreVersionLocalization": {"type": "appStoreVersionLocalizations", "id": text}})
+            pictures = [doc("docs/appstore/screens/" + n) for n in names]
+            there = self.api.all("/v1/appScreenshotSets/%s/appScreenshots" % frame["id"])
+            if [s["attributes"].get("sourceFileChecksum") for s in there] == [md5(p) for p in pictures]:
+                print("  %s: the same %d pictures are there" % (display, len(names)))
+                continue
+            for old in there:
+                self.api.delete("/v1/appScreenshots/" + old["id"])
+            for name, png in zip(names, pictures):
+                self.api.send_file("/v1/appScreenshots", "appScreenshots", {"fileName": name, "fileSize": len(png)},
+                                   {"appScreenshotSet": {"type": "appScreenshotSets", "id": frame["id"]}}, png, "/v1/appScreenshots")
+            print("  %s: sent %d" % (display, len(names)))
 
 
-def section(name):
-    """Runs one part of the listing; a failure is reported and the rest still runs. With LISTING_ONLY (names, comma
-    separated, e.g. "screenshots") only the sections whose names start with one of them run."""
-    def wrap(fn):
-        if ONLY and not any(name.startswith(o) for o in ONLY):
-            print("== skipped:", name)
-            return fn
-        print("==", name)
-        try:
-            fn()
-        except SystemExit as e:  # call() stops with the API's answer
-            print("FAILED", name, "\n", e)
-            failed.append(name)
-        except Exception as e:  # anything else (a missing key, an upload error): report it, keep going
-            print("FAILED", name, "\n", repr(e))
-            failed.append(name)
-        return fn
-    return wrap
+def main():
+    page = Page(Connect(), json.loads(doc("docs/appstore/listing.json")))
+    steps = Steps()
+    for name, fn in [("categories", page.categories), ("rights", page.rights), ("app text", page.app_text),
+                     ("age rating", page.age_rating), ("copyright", page.copyright), ("page text", page.page_text),
+                     ("price", page.price), ("territories", page.territories), ("screenshots", page.screenshots)]:
+        steps.run(name, fn)
+    print("LISTING", "done" if not steps.failed else "FAILED: " + ", ".join(steps.failed))
+    return 1 if steps.failed else 0
 
 
-def editable(items, key="state"):
-    for it in items:
-        a = it["attributes"]
-        if (a.get(key) or a.get("appStoreState") or a.get("appVersionState")) in EDITABLE:
-            return it
-    return None
-
-
-apps = [a for a in call("GET", "/v1/apps?filter[bundleId]=%s" % BUNDLE_ID)["data"] if a["attributes"]["bundleId"] == BUNDLE_ID]
-if not apps:
-    raise SystemExit("No App Store Connect app with bundle id " + BUNDLE_ID)
-APP = apps[0]["id"]
-print("APPLE_ID", APP, apps[0]["attributes"]["name"])
-infos = pages("/v1/apps/%s/appInfos" % APP)
-INFO = editable(infos) or infos[0]
-print("appInfo", INFO["id"], INFO["attributes"].get("state") or INFO["attributes"].get("appStoreState"))
-versions = pages("/v1/apps/%s/appStoreVersions?filter[platform]=IOS&limit=20" % APP)
-VERSION = editable(versions, "appVersionState")
-if VERSION is None:
-    raise SystemExit("No iOS version is being prepared for submission: %s" % [
-        (v["attributes"]["versionString"], v["attributes"].get("appVersionState")) for v in versions])
-print("version", VERSION["attributes"]["versionString"], VERSION["id"], VERSION["attributes"].get("appVersionState"))
-
-
-@section("categories")
-def _():
-    rel = {}
-    for k in ("primaryCategory", "primarySubcategoryOne", "primarySubcategoryTwo", "secondaryCategory"):
-        if L.get(k):
-            rel[k] = {"data": {"type": "appCategories", "id": L[k]}}
-    call("PATCH", "/v1/appInfos/" + INFO["id"], {"data": {"type": "appInfos", "id": INFO["id"], "relationships": rel}})
-    print("  " + ", ".join(L[k] for k in ("primaryCategory", "primarySubcategoryOne", "primarySubcategoryTwo", "secondaryCategory") if L.get(k)))
-
-
-@section("content rights")
-def _():
-    call("PATCH", "/v1/apps/" + APP, {"data": {"type": "apps", "id": APP,
-                                                "attributes": {"contentRightsDeclaration": L["contentRightsDeclaration"]}}})
-    print("  " + L["contentRightsDeclaration"])
-
-
-@section("app info en-US (subtitle, privacy policy)")
-def _():
-    attrs = {"subtitle": L["subtitle"], "privacyPolicyUrl": L["privacyPolicyUrl"]}
-    locs = pages("/v1/appInfos/%s/appInfoLocalizations" % INFO["id"])
-    loc = next((x for x in locs if x["attributes"]["locale"] == L["locale"]), None)
-    if loc:
-        call("PATCH", "/v1/appInfoLocalizations/" + loc["id"], {"data": {"type": "appInfoLocalizations", "id": loc["id"], "attributes": attrs}})
-    else:
-        attrs.update(locale=L["locale"], name=L["name"])
-        call("POST", "/v1/appInfoLocalizations", {"data": {"type": "appInfoLocalizations", "attributes": attrs,
-                                                            "relationships": {"appInfo": {"data": {"type": "appInfos", "id": INFO["id"]}}}}})
-    print("  subtitle %r" % L["subtitle"])
-
-
-@section("age rating")
-def _():
-    decl = call("GET", "/v1/appInfos/%s/ageRatingDeclaration" % INFO["id"])["data"]
-    print("  questions: " + ", ".join(sorted(decl["attributes"])))
-    want, unknown = {}, []
-    for k, v in decl["attributes"].items():
-        if k in L["ageRating"]:
-            want[k] = L["ageRating"][k]
-        elif k in LEAVE:
-            continue
-        elif isinstance(v, bool) or k in ("gambling", "unrestrictedWebAccess", "lootBox", "seventeenPlus", "advertising",
-                                          "ageAssurance", "healthOrWellnessTopics", "messagingAndChat",
-                                          "parentalControls", "userGeneratedContent", "socialMedia"):
-            want[k] = False
-        elif v in FREQUENCY or k in ("contests", "gamblingSimulated") or k.endswith(("Themes", "Violence", "References", "Humor", "Nudity", "Information",
-                                           "Simulated", "Contests", "Weapons", "Realistic", "Fantasy", "Sadistic")):
-            want[k] = "NONE"
-        elif v is None:
-            unknown.append(k)
-    missing = [k for k in L["ageRating"] if k not in decl["attributes"]]
-    if missing:
-        print("  not asked by this API version (check on the website): " + ", ".join(missing))
-    call("PATCH", "/v1/ageRatingDeclarations/" + decl["id"], {"data": {"type": "ageRatingDeclarations", "id": decl["id"], "attributes": want}})
-    for k in sorted(want):
-        if want[k] not in ("NONE", False):
-            print("  %s: %s" % (k, want[k]))
-    if unknown:
-        print("  not answered here (answer on the website): " + ", ".join(unknown))
-
-
-@section("version (copyright)")
-def _():
-    call("PATCH", "/v1/appStoreVersions/" + VERSION["id"], {"data": {"type": "appStoreVersions", "id": VERSION["id"],
-                                                                      "attributes": {"copyright": L["copyright"]}}})
-    print("  " + L["copyright"])
-
-
-VLOC = []
-
-
-@section("version en-US (description, keywords, promo text, URLs)")
-def _():
-    attrs = {"description": L["description"] if isinstance(L["description"], str) else "\n".join(L["description"]), "keywords": L["keywords"], "promotionalText": L["promotionalText"],
-             "supportUrl": L["supportUrl"], "marketingUrl": L["marketingUrl"]}
-    assert len(attrs["description"]) <= 4000 and len(attrs["keywords"]) <= 100 and len(attrs["promotionalText"]) <= 170
-    locs = pages("/v1/appStoreVersions/%s/appStoreVersionLocalizations" % VERSION["id"])
-    loc = next((x for x in locs if x["attributes"]["locale"] == L["locale"]), None)
-    if loc:
-        call("PATCH", "/v1/appStoreVersionLocalizations/" + loc["id"],
-             {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": attrs}})
-    else:
-        attrs["locale"] = L["locale"]
-        loc = call("POST", "/v1/appStoreVersionLocalizations", {"data": {
-            "type": "appStoreVersionLocalizations", "attributes": attrs,
-            "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": VERSION["id"]}}}}})["data"]
-    VLOC.append(loc["id"])
-    print("  description %d chars, keywords %d" % (len(attrs["description"]), len(attrs["keywords"])))
-
-
-@section("price (free)")
-def _():
-    sched = call("GET", "/v1/apps/%s/appPriceSchedule?include=manualPrices" % APP, ok404=True)
-    if sched and sched.get("included"):
-        print("  already has a price schedule")
-        return
-    points = pages("/v1/apps/%s/appPricePoints?filter[territory]=USA&limit=200" % APP)
-    free = next(p for p in points if float(p["attributes"]["customerPrice"]) == 0)
-    call("POST", "/v1/appPriceSchedules", {
-        "data": {"type": "appPriceSchedules", "relationships": {
-            "app": {"data": {"type": "apps", "id": APP}},
-            "baseTerritory": {"data": {"type": "territories", "id": "USA"}},
-            "manualPrices": {"data": [{"type": "appPrices", "id": "${free}"}]}}},
-        "included": [{"type": "appPrices", "id": "${free}", "attributes": {"startDate": None},
-                      "relationships": {"appPricePoint": {"data": {"type": "appPricePoints", "id": free["id"]}}}}]})
-    print("  free (USA base)")
-
-
-@section("availability")
-def _():
-    have = call("GET", "/v1/apps/%s/appAvailabilityV2" % APP, ok404=True)
-    if have and have.get("data"):
-        print("  already set")
-        return
-    # Not China mainland: games with in-app purchases need a game approval (ISBN) number there.
-    # Apple wants every territory named, so China is listed as not available.
-    ts = [t["id"] for t in pages("/v1/territories?limit=200")]
-    call("POST", "/v2/appAvailabilities", {
-        "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {
-            "app": {"data": {"type": "apps", "id": APP}},
-            "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % t} for t in ts]}}},
-        "included": [{"type": "territoryAvailabilities", "id": "${%s}" % t,
-                      "attributes": {"available": t != "CHN", "releaseDate": None, "preOrderEnabled": False},
-                      "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in ts]})
-    print("  %d territories" % (len(ts) - 1))
-
-
-def upload(set_id, name, data):
-    shot = call("POST", "/v1/appScreenshots", {"data": {
-        "type": "appScreenshots", "attributes": {"fileName": name, "fileSize": len(data)},
-        "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": set_id}}}}})["data"]
-    for op in shot["attributes"]["uploadOperations"]:
-        req = urllib.request.Request(op["url"], data=data[op["offset"]:op["offset"] + op["length"]], method=op["method"],
-                                     headers={h["name"]: h["value"] for h in op.get("requestHeaders", [])})
-        with urllib.request.urlopen(req) as r:
-            r.read()
-    try:
-        call("PATCH", "/v1/appScreenshots/" + shot["id"], {"data": {
-            "type": "appScreenshots", "id": shot["id"],
-            "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
-    except SystemExit as e:
-        # A commit that got a 500 can still have gone through; the retry then hears "already Completed/Approved".
-        if "409" not in str(e) or "already" not in str(e):
-            raise
-        print("  %s: committed on the first try" % name)
-
-
-@section("screenshots")
-def _():
-    if not VLOC:     # the description section was skipped (LISTING_ONLY): find the localization without changing it
-        loc = next((x for x in pages("/v1/appStoreVersions/%s/appStoreVersionLocalizations" % VERSION["id"]) if x["attributes"]["locale"] == L["locale"]), None)
-        if loc: VLOC.append(loc["id"])
-    if not VLOC:
-        raise SystemExit("no version localization")
-    sets = pages("/v1/appStoreVersionLocalizations/%s/appScreenshotSets" % VLOC[0])
-    for kind, files in L["screenshots"].items():
-        s = next((x for x in sets if x["attributes"]["screenshotDisplayType"] == kind), None)
-        if s is None:
-            s = call("POST", "/v1/appScreenshotSets", {"data": {
-                "type": "appScreenshotSets", "attributes": {"screenshotDisplayType": kind},
-                "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": VLOC[0]}}}}})["data"]
-        data = [read("docs/appstore/screens/" + f) for f in files]
-        want = [hashlib.md5(d).hexdigest() for d in data]
-        have = pages("/v1/appScreenshotSets/%s/appScreenshots" % s["id"])
-        if [h["attributes"].get("sourceFileChecksum") for h in have] == want:
-            print("  %s: %d already there" % (kind, len(files)))
-            continue
-        for h in have:
-            call("DELETE", "/v1/appScreenshots/" + h["id"])
-        for f, d in zip(files, data):
-            upload(s["id"], f, d)
-        print("  %s: uploaded %d" % (kind, len(files)))
-
-
-print("LISTING", "done" if not failed else "FAILED: " + ", ".join(failed))
-sys.exit(1 if failed else 0)
+if __name__ == "__main__":
+    sys.exit(main())

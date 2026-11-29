@@ -1,16 +1,18 @@
-# Ironclad play statistics
+# ironclad-stats
 
-The game (`Assets/Scripts/Game/App/Telemetry.cs`) POSTs batches of anonymous events to this Worker, which checks them
-and stores them in the D1 database `ironclad-stats`. Nothing can be read over HTTP; query with wrangler.
+Ironclad's own statistics worker. The game (`Assets/Scripts/Game/App/PlayStats.cs`) sends batches of anonymous
+events to `POST /ingest`; `worker.js` checks them and files them in the D1 table `signals` (`schema.sql`). There is no
+way to read them over HTTP: ask D1 with wrangler.
 
-The table is shared in shape with Last Tide's, so the columns read: `step` = the line being run, `step_index` = the mile
-of the run in progress, `level` = the best mile on any line, `location` = the line, `day` = lines open, `minutes` =
-minutes played.
+Columns lifted out of each event's `data` for quick questions: `line` (the line being played), `mile` (mile of the run
+in progress), `best_mile`, `lines_open`, `minutes` (played in all), `version`, `platform`, `model`. Everything sent is
+in `data` as JSON. (TestFlight builds up to 8 wrote to the older `events` table, which is kept as it was.)
 
 ```bash
 cd Tools/stats-worker
+npx wrangler d1 execute ironclad-stats --remote --file schema.sql     # once: the table
 npx wrangler deploy
-npx wrangler d1 execute ironclad-stats --remote --command "SELECT level / 10 * 10 AS best_mile, COUNT(DISTINCT user) FROM events WHERE test = 0 AND type = 'Run.ended' GROUP BY 1 ORDER BY 1"
+npx wrangler d1 execute ironclad-stats --remote --command "SELECT best_mile / 10 * 10 AS miles, COUNT(DISTINCT device) FROM signals WHERE test = 0 AND name = 'Run.ended' GROUP BY 1 ORDER BY 1"
 ```
 
 ## Questions the 1.0.1 events answer
@@ -22,33 +24,33 @@ Every event carries `Player.cohort` (0-99, fixed per save), `Player.starter` (wh
 Q() { npx wrangler d1 execute ironclad-stats --remote --command "$1"; }
 
 # The Fireman's Pack test: offers shown and bought, by variant.
-Q "SELECT json_extract(payload,'$.\"Player.starter\"') AS variant,
-          COUNT(DISTINCT CASE WHEN type='Offer.viewed' AND json_extract(payload,'$.\"Offer.product\"')='ironclad.starter' THEN user END) AS shown,
-          COUNT(DISTINCT CASE WHEN type='Purchase.completed' AND json_extract(payload,'$.\"Purchase.product\"')='ironclad.starter' THEN user END) AS bought
-   FROM events WHERE test = 0 GROUP BY 1"
+Q "SELECT json_extract(data,'$.\"Player.starter\"') AS variant,
+          COUNT(DISTINCT CASE WHEN name='Offer.viewed' AND json_extract(data,'$.\"Offer.product\"')='ironclad.starter' THEN device END) AS shown,
+          COUNT(DISTINCT CASE WHEN name='Purchase.completed' AND json_extract(data,'$.\"Purchase.product\"')='ironclad.starter' THEN device END) AS bought
+   FROM signals WHERE test = 0 GROUP BY 1"
 
 # Conductor's Pass economics: ads watched a day by players without it, against how many buy it.
-Q "SELECT date(received) AS day, COUNT(*) AS ads, COUNT(DISTINCT user) AS watchers FROM events
-   WHERE test = 0 AND type = 'Ad.watched' GROUP BY 1 ORDER BY 1 DESC LIMIT 30"
-Q "SELECT COUNT(DISTINCT user) FROM events WHERE test = 0 AND type = 'Purchase.completed'
-   AND json_extract(payload,'$.\"Purchase.product\"') = 'ironclad.pass'"
+Q "SELECT date(arrived) AS day, COUNT(*) AS ads, COUNT(DISTINCT device) AS watchers FROM signals
+   WHERE test = 0 AND name = 'Ad.watched' GROUP BY 1 ORDER BY 1 DESC LIMIT 30"
+Q "SELECT COUNT(DISTINCT device) FROM signals WHERE test = 0 AND name = 'Purchase.completed'
+   AND json_extract(data,'$.\"Purchase.product\"') = 'ironclad.pass'"
 # Pass price x buyers against (ads a day x ad revenue per ad x days played) for the same players before they bought:
 # keep the $4.99 price and the benefit unless the ads given up are worth clearly more than what the pass brings.
 
 # Which cards are taken (and at what rarity) - build variety.
-Q "SELECT json_extract(payload,'$.\"Card.id\"') AS card, COUNT(*) FROM events WHERE test = 0 AND type = 'Card.taken' GROUP BY 1 ORDER BY 2 DESC"
+Q "SELECT json_extract(data,'$.\"Card.id\"') AS card, COUNT(*) FROM signals WHERE test = 0 AND name = 'Card.taken' GROUP BY 1 ORDER BY 2 DESC"
 
 # Shop offers seen against bought, by product.
-Q "SELECT json_extract(payload,'$.\"Offer.product\"') AS product, COUNT(*) FROM events WHERE test = 0 AND type = 'Offer.viewed' GROUP BY 1"
+Q "SELECT json_extract(data,'$.\"Offer.product\"') AS product, COUNT(*) FROM signals WHERE test = 0 AND name = 'Offer.viewed' GROUP BY 1"
 
 # The tutorial: how many reach each step.
-Q "SELECT value AS step, COUNT(DISTINCT user) FROM events WHERE test = 0 AND type = 'Tutorial.step' GROUP BY 1 ORDER BY 1"
+Q "SELECT n AS step, COUNT(DISTINCT device) FROM signals WHERE test = 0 AND name = 'Tutorial.step' GROUP BY 1 ORDER BY 1"
 
 # Return rates: players seen again 1 and 7 days after their first day.
-Q "WITH f AS (SELECT user, MIN(date(received)) AS d0 FROM events WHERE test = 0 GROUP BY user)
+Q "WITH f AS (SELECT device, MIN(date(arrived)) AS d0 FROM signals WHERE test = 0 GROUP BY device)
    SELECT COUNT(*) AS players,
-          SUM(EXISTS(SELECT 1 FROM events e WHERE e.user = f.user AND date(e.received) = date(f.d0, '+1 day'))) AS day1,
-          SUM(EXISTS(SELECT 1 FROM events e WHERE e.user = f.user AND date(e.received) = date(f.d0, '+7 day'))) AS day7
+          SUM(EXISTS(SELECT 1 FROM signals e WHERE e.device = f.device AND date(e.arrived) = date(f.d0, '+1 day'))) AS day1,
+          SUM(EXISTS(SELECT 1 FROM signals e WHERE e.device = f.device AND date(e.arrived) = date(f.d0, '+7 day'))) AS day7
    FROM f"
 ```
 

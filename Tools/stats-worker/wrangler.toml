@@ -1,12 +1,13 @@
+# Ironclad's statistics worker (see README.md). Deploy: npx wrangler deploy
 name = "ironclad-stats"
 main = "worker.js"
-compatibility_date = "2026-11-01"
+compatibility_date = "2026-11-29"
 workers_dev = true
-
-[triggers]
-crons = ["23 4 * * *"]   # daily: drop events older than a year
 
 [[d1_databases]]
 binding = "DB"
 database_name = "ironclad-stats"
 database_id = "d0d2bc9a-232d-4808-a001-264c79141669"
+
+[triggers]
+crons = ["41 3 * * *"]    # nightly tidy: signals older than 400 days go

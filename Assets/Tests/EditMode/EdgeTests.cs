@@ -8,14 +8,14 @@ namespace Ironclad.Tests
     /// <summary>The corners: long trains, late lines, big numbers, limits by the day, and saves that come back odd.</summary>
     public class EdgeTests
     {
-        static Sim Strong(int power = 80)
+        static Railroad Strong(int power = 80)
         {
-            var s = TestGame.New();
-            foreach (var id in new[] { "power", "hull", "plate" }) s.State.upgrades.Add(new Level { id = id, level = power });
+            var s = Bench.New();
+            foreach (var id in new[] { "power", "hull", "plate" }) s.State.upgrades.Add(new Rung { id = id, level = power });
             return s;
         }
 
-        static void Play(Sim s, double seconds)
+        static void Play(Railroad s, double seconds)
         {
             for (double t = 0; t < seconds && !s.RunEnded; t += 0.5) { s.Tick(0.5); if (s.AtStation) s.PassStation(); }
         }
@@ -23,31 +23,38 @@ namespace Ironclad.Tests
         [Test]
         public void AFullTrainOfEveryWagonFightsWithoutTrouble()
         {
-            var s = Strong(120);
-            s.State.upgrades.Add(new Level { id = "slots", level = 6 });
-            s.State.train.Clear();
-            foreach (var d in Content.Cars.Where(c => c.Id != "engine").Take(8)) { s.State.cars.RemoveAll(c => c.id == d.Id); s.State.cars.Add(new Level { id = d.Id, level = 3 }); s.State.train.Add(d.Id); }
-            Assert.AreEqual(8, s.Slots);
-            s.StartRun();
-            Assert.AreEqual(9, s.Run.cars.Count);
-            Play(s, 900);
-            Assert.GreaterOrEqual(s.Run.mile, 25);
-            Assert.IsFalse(double.IsNaN(s.Run.hull) || double.IsNaN(s.Run.scrip) || double.IsNaN(s.Run.steel));
-            foreach (var c in s.Run.cars) Assert.IsFalse(double.IsNaN(c.plating));
-            foreach (var e in s.Run.enemies) Assert.IsFalse(double.IsNaN(e.x) || double.IsNaN(e.z) || double.IsNaN(e.hp));
+            // Six different lucks: a strong full train gets past mile 25 on nearly all of them, and nothing goes NaN.
+            int far = 0;
+            for (uint seed = 1; seed <= 6; seed++)
+            {
+                var s = Strong(120);
+                s.State.seed = seed * 2654435761u;
+                s.State.upgrades.Add(new Rung { id = "slots", level = 6 });
+                s.State.train.Clear();
+                foreach (var d in Roster.Cars.Where(c => c.Id != "engine").Take(8)) { s.State.cars.RemoveAll(c => c.id == d.Id); s.State.cars.Add(new Rung { id = d.Id, level = 3 }); s.State.train.Add(d.Id); }
+                Assert.AreEqual(8, s.Slots);
+                s.StartRun();
+                Assert.AreEqual(9, s.Run.cars.Count);
+                Play(s, 900);
+                if (s.Run.mile >= 25) far++;
+                Assert.IsFalse(double.IsNaN(s.Run.hull) || double.IsNaN(s.Run.scrip) || double.IsNaN(s.Run.steel));
+                foreach (var c in s.Run.cars) Assert.IsFalse(double.IsNaN(c.plating));
+                foreach (var e in s.Run.enemies) Assert.IsFalse(double.IsNaN(e.x) || double.IsNaN(e.z) || double.IsNaN(e.hp));
+            }
+            Assert.GreaterOrEqual(far, 5, "a full train of every wagon should reach mile 25 on nearly every seed");
         }
 
         [Test]
         public void EveryLineCanBeRun()
         {
-            for (int route = 0; route < Content.Routes.Count; route++)
+            for (int route = 0; route < Roster.Routes.Count; route++)
             {
-                var s = Strong(60 + (int)(Content.Routes[route].Hp * 3));      // about as strong as a train that has earned the line
+                var s = Strong(60 + (int)(Roster.Routes[route].Hp * 3));      // about as strong as a train that has earned the line
                 for (int i = 0; i < route; i++) s.State.best[i] = 200;
-                Assert.IsTrue(s.ChooseRoute(route), Content.Routes[route].Id);
+                Assert.IsTrue(s.ChooseRoute(route), Roster.Routes[route].Id);
                 s.StartRun();
                 Play(s, 120);
-                Assert.Greater(s.State.kills, 0, Content.Routes[route].Id);
+                Assert.Greater(s.State.kills, 0, Roster.Routes[route].Id);
                 if (!s.RunEnded) s.Retire();
                 Assert.IsTrue(s.CloseRun());
                 Assert.IsFalse(double.IsNaN(s.State.steel) || double.IsInfinity(s.State.steel));
@@ -63,15 +70,15 @@ namespace Ironclad.Tests
             Assert.GreaterOrEqual(s.Run.mile, 50, "phase " + s.Run.phase + " hull " + s.Run.hull + "/" + s.Run.hullMax + " mt " + s.Run.mileTime + " boss " + s.Run.bossKind + " left " + s.Run.bossLeft + " en " + string.Join(";", s.Run.enemies.Select(e => e.kind + ":" + (int)e.hp + "/" + (int)e.hpMax + "@" + (int)e.x + "," + (int)e.z + " w" + e.windup.ToString("0.0") + " s" + e.stun.ToString("0.0"))));
             Assert.IsFalse(double.IsInfinity(s.Run.scrip) || double.IsNaN(s.Run.scrip));
             Assert.IsFalse(double.IsInfinity(s.RunSteel) || double.IsNaN(s.RunSteel));
-            Assert.LessOrEqual(s.Run.enemies.Count, Content.MaxRaiders + 1, "raiders don't pile up without end");
-            StringAssert.DoesNotContain("NaN", Format.Money(s.RunSteel));
+            Assert.LessOrEqual(s.Run.enemies.Count, Roster.MaxRaiders + 1, "raiders don't pile up without end");
+            StringAssert.DoesNotContain("NaN", Readout.Count(s.RunSteel));
         }
 
         [Test]
         public void UncouplingAndCouplingAtAStationKeepsTheRunInStep()
         {
             var s = Strong(100);
-            s.State.cars.Add(new Level { id = "cannon", level = 1 });
+            s.State.cars.Add(new Rung { id = "cannon", level = 1 });
             s.State.train.Add("cannon");
             s.StartRun();
             for (int i = 0; i < 2000 && !s.AtStation; i++) s.Tick(0.5);
@@ -92,7 +99,7 @@ namespace Ironclad.Tests
         [Test]
         public void AGunWagonStandingOffIsShotBeforeARiderStillComing()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             s.StartRun();
             s.Run.queue.Clear();
             var far = new EnemyState { id = 900, kind = "gunwagon", x = -6, z = 8.5, hp = 400, hpMax = 400, damage = 1, cooldown = 9 };
@@ -107,7 +114,7 @@ namespace Ironclad.Tests
         [Test]
         public void AFieldLevelPutsAKnockedOutWagonBackInTheFight()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             s.StartRun();
             var g = s.Run.cars[1];
             g.plating = 0; g.down = true;
@@ -136,11 +143,11 @@ namespace Ironclad.Tests
             var s = Strong(120);
             s.StartRun();
             Play(s, 22 * 11);
-            Assert.AreEqual(Sim.StationGems, s.State.gems);
+            Assert.AreEqual(Railroad.StationGems, s.State.gems);
             s.Retire(); s.CloseRun();
             s.StartRun();
             Play(s, 22 * 11);
-            Assert.AreEqual(Sim.StationGems, s.State.gems, "not again for the same station");
+            Assert.AreEqual(Railroad.StationGems, s.State.gems, "not again for the same station");
         }
 
         [Test]
@@ -167,7 +174,7 @@ namespace Ironclad.Tests
             for (int i = 0; i < 2000 && !s.AtStation && !s.RunEnded; i++) s.Tick(0.5);
             Assert.AreEqual(4, s.Run.offer.Count, "an extra hand");
             Assert.IsTrue(s.AtStation);
-            Assert.IsFalse(s.Run.cars.Exists(c => Content.Car(c.type).Splash > 0), "no shell wagon on this train");
+            Assert.IsFalse(s.Run.cars.Exists(c => Roster.Car(c.type).Splash > 0), "no shell wagon on this train");
             for (int i = 0; i < 40; i++) { s.State.gems = 100; Assert.IsTrue(s.RerollCards()); Assert.IsFalse(s.Run.offer.Exists(p => p.card == "splash"), "no Grapeshot without shells"); }
             if (s.State.train.Count >= s.Slots) Assert.IsTrue(s.Uncouple(s.State.train.Count - 1));
             Assert.IsTrue(s.Couple(s.State.train[0]));
@@ -202,69 +209,69 @@ namespace Ironclad.Tests
         public void TheStarterPackIsOfferedOnceAndNeverOnTheFirstDay()
         {
             double now = 1_700_000_000;
-            var s = new Sim(GameState.New()); s.RealNow = () => now;
-            s.State.cohort = 10;    // the "later_day" way of the timing test (the other waits for the first boss)
+            var s = new Railroad(Waybill.New()); s.WallClock = () => now;
+            s.State.testGroup = 10;    // the "later_day" way of the timing test (the other waits for the first boss)
             s.Tick(0.1); s.State.runs = 20;
-            Assert.IsFalse(s.StarterOfferDue, "not on the first day");
+            Assert.IsFalse(s.StarterDue, "not on the first day");
             now += 86400;
-            Assert.IsTrue(s.StarterOfferDue);
+            Assert.IsTrue(s.StarterDue);
             s.StarterOffered();
-            Assert.IsFalse(s.StarterOfferDue, "once");
-            var t = new Sim(GameState.New()); t.RealNow = () => now; t.State.cohort = 10; t.Tick(0.1); t.State.runs = 20; now += 86400;
-            t.Grant("ironclad.starter", "x");
-            Assert.IsFalse(t.StarterOfferDue, "not to someone who has it");
+            Assert.IsFalse(s.StarterDue, "once");
+            var t = new Railroad(Waybill.New()); t.WallClock = () => now; t.State.testGroup = 10; t.Tick(0.1); t.State.runs = 20; now += 86400;
+            t.Fulfil("ironclad.starter", "x");
+            Assert.IsFalse(t.StarterDue, "not to someone who has it");
         }
 
         [Test]
         public void AdsStopAtTheDaysLimitAndComeBackTheNextDay()
         {
             double now = 1_700_000_000;
-            var s = new Sim(GameState.New()); s.RealNow = () => now;
+            var s = new Railroad(Waybill.New()); s.WallClock = () => now;
             s.State.best[0] = 30; s.State.depotAt = now - 3600;
             int given = 0;
-            for (int i = 0; i < 20; i++) { s.State.depotAt = now - 3600; if (s.GrantAd(AdReward.DoubleDepot)) given++; }
-            Assert.AreEqual(Sim.AdsPerDay, given);
-            Assert.AreEqual(0, s.AdsLeft);
+            for (int i = 0; i < 20; i++) { s.State.depotAt = now - 3600; if (s.PayPrize(PrizeKind.DoubleDepot)) given++; }
+            Assert.AreEqual(Railroad.PrizesPerDay, given);
+            Assert.AreEqual(0, s.PrizesLeft);
             now += 86400; s.State.depotAt = now - 3600;
-            Assert.AreEqual(Sim.AdsPerDay, s.AdsLeft);
-            Assert.IsTrue(s.GrantAd(AdReward.DoubleDepot));
+            Assert.AreEqual(Railroad.PrizesPerDay, s.PrizesLeft);
+            Assert.IsTrue(s.PayPrize(PrizeKind.DoubleDepot));
         }
 
         [Test]
         public void TheConductorsPassIsKnownToTheRules()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             Assert.IsFalse(s.SkipsAds);
-            s.Grant("ironclad.pass", "t");
+            s.Fulfil("ironclad.pass", "t");
             Assert.IsTrue(s.SkipsAds);
-            s.Grant("ironclad.depot", "t2");
-            Assert.AreEqual((Content.DepotHours + 4) * 3600, s.DepotCap);
+            s.Fulfil("ironclad.depot", "t2");
+            Assert.AreEqual((Roster.DepotHours + 4) * 3600, s.DepotCap);
         }
 
         [Test]
         public void ADamagedSaveIsMadePlayable()
         {
-            var st = new GameState { train = null, cars = null, upgrades = null, best = null, owned = null, route = 99, speed = 99, seed = 0 };
-            st.Repair();
-            var s = new Sim(st);
+            var st = new Waybill { train = null, cars = null, upgrades = null, best = null, holdings = null, route = 99, speed = 99, seed = 0 };
+            st.Tidy();
+            var s = new Railroad(st);
             Assert.AreEqual(new[] { "gatling" }, st.train.ToArray());
             Assert.AreEqual(0, st.route, "a line that isn't open is never left chosen");
             Assert.IsTrue(s.StartRun());
 
             // A run whose train no longer matches what is built (a wagon kind taken out of the game).
-            var st2 = GameState.New();
+            var st2 = Waybill.New();
             st2.run = new RunState(); st2.run.cars.Add(new CarState { type = "engine" }); st2.run.cars.Add(new CarState { type = "nosuchwagon" });
             st2.train.Add("nosuchwagon");
-            st2.Repair();
+            st2.Tidy();
             Assert.IsFalse(st2.train.Contains("nosuchwagon"));
-            Assert.IsTrue(st2.run == null || st2.run.cars.All(c => Content.Car(c.type) != null));
+            Assert.IsTrue(st2.run == null || st2.run.cars.All(c => Roster.Car(c.type) != null));
         }
 
         [Test]
         public void SpeedOnlyChangesHowFastTheSameRunPlays()
         {
-            var a = TestGame.New(); var b = TestGame.New();
-            b.State.upgrades.Add(new Level { id = "speed", level = 3 });
+            var a = Bench.New(); var b = Bench.New();
+            b.State.upgrades.Add(new Rung { id = "speed", level = 3 });
             Assert.IsTrue(b.SetSpeed(3));
             Assert.IsFalse(a.SetSpeed(1), "not built yet");
             a.StartRun(); b.StartRun();
@@ -278,9 +285,9 @@ namespace Ironclad.Tests
         public void RemindersAreFewAndNeverAtNight()
         {
             double now = 1_700_000_000;
-            var s = new Sim(GameState.New()); s.RealNow = () => now;
+            var s = new Railroad(Waybill.New()); s.WallClock = () => now;
             s.State.best[0] = 20; s.State.depotAt = now;
-            var plan = s.ReminderPlan();
+            var plan = s.NudgePlan();
             Assert.LessOrEqual(plan.Count, 2);
             foreach (var r in plan)
             {
@@ -292,11 +299,11 @@ namespace Ironclad.Tests
         [Test]
         public void MoneyReadsWellAtEverySize()
         {
-            Assert.AreEqual("999", Format.Money(999.9));
-            Assert.AreEqual("1K", Format.Money(1000));
-            Assert.AreEqual("15.6M", Format.Money(15_600_000));
-            Assert.AreEqual("0", Format.Money(double.NaN));
-            StringAssert.IsMatch("^[0-9.]+[a-z]{2}$", Format.Money(1e30));
+            Assert.AreEqual("999", Readout.Count(999.9));
+            Assert.AreEqual("1K", Readout.Count(1000));
+            Assert.AreEqual("15.6M", Readout.Count(15_600_000));
+            Assert.AreEqual("0", Readout.Count(double.NaN));
+            StringAssert.IsMatch("^[0-9.]+[a-z]{2}$", Readout.Count(1e30));
         }
     }
 }

@@ -7,18 +7,18 @@ namespace Ironclad.Tests
     /// <summary>A new engine, liveries, the free deal at a station and what the end-of-run card says.</summary>
     public class EngineTests
     {
-        static void Roll(Sim s, double seconds) { for (double t = 0; t < seconds && s.Running; t += 0.5) s.Tick(0.5); }
+        static void Roll(Railroad s, double seconds) { for (double t = 0; t < seconds && s.Running; t += 0.5) s.Tick(0.5); }
 
         /// <summary>A train strong enough to reach the first station quickly.</summary>
-        static Sim Strong()
+        static Railroad Strong()
         {
-            var s = TestGame.New();
-            s.State.upgrades.Add(new Level { id = "power", level = 200 });
-            s.State.upgrades.Add(new Level { id = "hull", level = 200 });
+            var s = Bench.New();
+            s.State.upgrades.Add(new Rung { id = "power", level = 200 });
+            s.State.upgrades.Add(new Rung { id = "hull", level = 200 });
             return s;
         }
 
-        static void ToStation(Sim s)
+        static void ToStation(Railroad s)
         {
             s.StartRun();
             for (int i = 0; i < 4000 && !s.AtStation && !s.RunEnded; i++) s.Tick(0.5);
@@ -28,30 +28,30 @@ namespace Ironclad.Tests
         [Test]
         public void ANewEngineNeedsACharterAndPaysOneForEveryStepOfSteel()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             Assert.AreEqual(0, s.ChartersOnRenew);
             Assert.IsFalse(s.CanRenew);
             Assert.AreEqual(0, s.Renew());
-            s.State.lifetime = Content.CharterSteel - 1;
+            s.State.lifetime = Roster.CharterSteel - 1;
             Assert.AreEqual(0, s.ChartersOnRenew);
-            s.State.lifetime = Content.CharterSteel;
+            s.State.lifetime = Roster.CharterSteel;
             Assert.AreEqual(1, s.ChartersOnRenew);
-            s.State.lifetime = Content.CharterSteel * 9;
+            s.State.lifetime = Roster.CharterSteel * 9;
             Assert.AreEqual(3, s.ChartersOnRenew, "by the square root: nine times the steel, three charters");
-            Assert.AreEqual(Content.CharterSteel * 16 - s.EngineSteel, s.SteelToNextCharter);
+            Assert.AreEqual(Roster.CharterSteel * 16 - s.EngineSteel, s.SteelToNextCharter);
         }
 
         [Test]
         public void ANewEngineStartsTheWorkshopAgainAndKeepsTheRest()
         {
-            var s = TestGame.New();
-            s.State.lifetime = Content.CharterSteel * 4; s.State.steel = 12345;
-            s.State.gems = 77; s.State.seals = 3; s.State.perks.Add(new Level { id = "quarter", level = 2 });
+            var s = Bench.New();
+            s.State.lifetime = Roster.CharterSteel * 4; s.State.steel = 12345;
+            s.State.gems = 77; s.State.seals = 3; s.State.perks.Add(new Rung { id = "quarter", level = 2 });
             s.State.best[0] = 95; s.State.best[1] = 20;
-            s.State.upgrades.Add(new Level { id = "power", level = 30 }); s.State.upgrades.Add(new Level { id = "speed", level = 2 });
-            s.State.cars.Add(new Level { id = "cannon", level = 12 }); s.State.train.Add("cannon");
+            s.State.upgrades.Add(new Rung { id = "power", level = 30 }); s.State.upgrades.Add(new Rung { id = "speed", level = 2 });
+            s.State.cars.Add(new Rung { id = "cannon", level = 12 }); s.State.train.Add("cannon");
             s.State.speed = 2; s.State.express = true; s.State.route = 1;
-            s.State.owned.Add("ironclad.pass");
+            s.State.holdings.Add("ironclad.pass");
             double damageBefore = s.DamageMult;
 
             Assert.AreEqual(2, s.Renew());
@@ -65,7 +65,7 @@ namespace Ironclad.Tests
             // Kept.
             Assert.AreEqual(77, s.State.gems); Assert.AreEqual(3, s.State.seals); Assert.AreEqual(2, s.PerkLevel("quarter"));
             Assert.AreEqual(95, s.State.best[0]); Assert.IsTrue(s.RouteOpen(1)); Assert.IsTrue(s.PlansFound("cannon"));
-            Assert.IsTrue(s.Owns("ironclad.pass"));
+            Assert.IsTrue(s.Holds("ironclad.pass"));
             // Stronger for good.
             Assert.AreEqual(1.2, s.CharterMult, 1e-9);
             Assert.AreEqual(1.2, s.SteelMult, 1e-9, "no upgrades left: only the charters");
@@ -78,8 +78,8 @@ namespace Ironclad.Tests
         [Test]
         public void NoNewEngineInTheMiddleOfARun()
         {
-            var s = TestGame.New();
-            s.State.lifetime = Content.CharterSteel;
+            var s = Bench.New();
+            s.State.lifetime = Roster.CharterSteel;
             s.StartRun();
             Assert.IsFalse(s.CanRenew);
             Assert.AreEqual(0, s.Renew());
@@ -88,16 +88,16 @@ namespace Ironclad.Tests
         [Test]
         public void TheWorkshopShowsANewEngineOnceTheSecondLineIsOpen()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             Assert.IsFalse(s.RenewShown);
-            s.State.best[0] = Content.Routes[1].Opens;
+            s.State.best[0] = Roster.Routes[1].Opens;
             Assert.IsTrue(s.RenewShown);
         }
 
         [Test]
         public void ChartersMakeTheDepotPayMore()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             s.State.best[0] = 40;
             double before = s.DepotRate;
             s.State.charters = 5;
@@ -107,7 +107,7 @@ namespace Ironclad.Tests
         [Test]
         public void LiveriesAreBoughtWithGemsAndOnlyChangeThePaint()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             Assert.IsTrue(s.SkinOwned("")); Assert.AreEqual("loco_b", s.Skin.Model);
             Assert.IsFalse(s.BuySkin("belle"), "no gems");
             Assert.IsFalse(s.BuySkin("charter"), "given, not sold");
@@ -115,7 +115,7 @@ namespace Ironclad.Tests
             s.State.gems = 500;
             double damage = s.DamageMult, steel = s.SteelMult;
             Assert.IsTrue(s.BuySkin("belle"));
-            Assert.AreEqual(500 - Content.Skin("belle").Gems, s.State.gems);
+            Assert.AreEqual(500 - Roster.Skin("belle").Gems, s.State.gems);
             Assert.AreEqual("belle", s.State.skin); Assert.AreEqual("loco", s.Skin.Model);
             Assert.IsFalse(s.BuySkin("belle"), "bought once");
             Assert.AreEqual(damage, s.DamageMult); Assert.AreEqual(steel, s.SteelMult);
@@ -127,18 +127,18 @@ namespace Ironclad.Tests
         [Test]
         public void AnUnknownLiveryInASaveFallsBackToTheFirst()
         {
-            var st = GameState.New(); st.skin = "gone"; st.skins = null; st.Repair();
+            var st = Waybill.New(); st.skin = "gone"; st.skins = null; st.Tidy();
             Assert.AreEqual("", st.skin); Assert.IsNotNull(st.skins);
         }
 
         [Test]
         public void TheCardOddsAddUpAndTheLuckyTableTiltsThem()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             var o = s.CardOdds;
             Assert.AreEqual(1.0, o[0] + o[1] + o[2], 1e-9);
-            Assert.AreEqual(Content.RarityOdds[2], o[2], 1e-9);
-            s.State.perks.Add(new Level { id = "lucky", level = 5 });
+            Assert.AreEqual(Roster.RarityOdds[2], o[2], 1e-9);
+            s.State.perks.Add(new Rung { id = "lucky", level = 5 });
             var l = s.CardOdds;
             Assert.AreEqual(1.0, l[0] + l[1] + l[2], 1e-9);
             Assert.Greater(l[2], o[2]); Assert.Greater(l[1], o[1]); Assert.Less(l[0], o[0]);
@@ -156,7 +156,7 @@ namespace Ironclad.Tests
             Assert.IsFalse(s.FreeReroll);
             s.State.gems = 0;      // the station's first-visit gems would pay for one
             Assert.IsFalse(s.RerollCards(), "then it costs gems");
-            s.State.gems = Sim.RerollGems;
+            s.State.gems = Railroad.RerollGems;
             Assert.IsTrue(s.RerollCards());
             Assert.AreEqual(0, s.State.gems);
             s.TakeCard(0); s.Depart();
@@ -169,7 +169,7 @@ namespace Ironclad.Tests
         [Test]
         public void TheEndOfARunSaysHowCloseItCame()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             s.StartRun();
             Roll(s, 30);
             s.Run.hull = 0.001;
@@ -180,7 +180,7 @@ namespace Ironclad.Tests
             StringAssert.Contains("short of", miss);
             Assert.Greater(s.Run.left, 0);
 
-            var t = TestGame.New();
+            var t = Bench.New();
             t.StartRun(); Roll(t, 10); t.Retire();
             Assert.IsNull(t.NearMiss, "nothing to say about a run given up");
         }
@@ -188,7 +188,7 @@ namespace Ironclad.Tests
         [Test]
         public void TheBaronsCarriageLeftIsTheNearMissOnHisMile()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             s.StartRun();
             s.Run.mile = 10; s.Run.mileTime = 0;
             Roll(s, 6);
@@ -203,19 +203,19 @@ namespace Ironclad.Tests
         [Test]
         public void TheNextUnlockIsWhicheverIsNearer()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             var u = s.NextUnlock;
             StringAssert.Contains("Cannon Car", u.Name); Assert.AreEqual(6, u.Mile); Assert.AreEqual(0, u.Have);
             s.State.best[0] = 85;
             u = s.NextUnlock;
-            Assert.AreEqual(Content.Routes[1].Name, u.Name, "every plan is found by mile 85: the second line is next");
-            Assert.AreEqual(Content.Routes[1].Opens, u.Mile); Assert.AreEqual(85, u.Have);
+            Assert.AreEqual(Roster.Routes[1].Name, u.Name, "every plan is found by mile 85: the second line is next");
+            Assert.AreEqual(Roster.Routes[1].Opens, u.Mile); Assert.AreEqual(85, u.Have);
         }
 
         [Test]
         public void TheRunRemembersTheBestItSetOffToBeat()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             s.State.best[0] = 33;
             s.StartRun();
             Assert.AreEqual(33, s.Run.startBest);

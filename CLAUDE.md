@@ -8,98 +8,113 @@ listing included): the junctions and the firebox are what set it apart.
 Original names and places only, nothing recreated from an existing game. Free models only (CC0 first; CC BY credited
 in `CREDITS.md` and in the game). Ads are rewarded only, never shown unasked.
 
-The project was started from Reel Empire (`~/reelempire`): the platform code (`Game/Platform`, `App/Store`,
-`App/Telemetry`, `UI/Ui`, `UI/LoadingScreen`), the tools and the conventions are the same. The services are this game's own: App Store Connect app
+**Nothing is shared with the studio's other games**, and nothing may be: no code, class or method names, shaders, tools,
+UI art, icons, fonts, sounds, music, models, store text or web pages (Apple rejected five of the studio's apps at once
+under 4.3/4.2.6). Write new things for Ironclad; never copy from a sibling repo, even "just the plumbing". IL2CPP puts
+class and method names in the binary, so pick names of this game's own (railroad words: `Railroad`, `Cab`, `Consist`,
+`Waybill`, `Roster`, `TicketOffice`, `Logbook`). The services are this game's own: App Store Connect app
 "Ironclad: Rail Defence" (Apple ID 6834888824, bundle `com.rushingtech.ironclad`, team PH4AKDQ4Q7), RevenueCat project
 `c5d6cc32`, AdMob app `~7307958921` with rewarded unit `/2358884575`, statistics worker `ironclad-stats`.
 
-- `Assets/Scripts/Core` (no Unity dependency): `Content` (wagons, raiders, lines, workshop upgrades, cards, tuning),
-  `GameState` (the save, including the run in progress), `Sim` (tick in fixed 0.05 s steps at the running speed),
-  `Sim.Run` (miles, spawning, raiders striking, cars firing, shells, mending, stations and cards, whistle, mark,
-  revive, closing a run), `Sim.Workshop` (steel, upgrades, building and coupling wagons, the multipliers a run is
-  fought with, field levels), `Sim.Depot` (steel while away), `Sim.Daily` (gift, tasks), `Sim.Achievements`,
-  `Sim.Ads` (rewarded only: revive, double the run, double the depot), `Sim.Store`, `Sim.Reminders`.
-  Car 0 is the engine at x = 0; wagons trail at `Sim.CarX(i)`; z is across the track. Raiders strike the nearest car
+- `Assets/Scripts/Core` (no Unity dependency): `Roster` (wagons, raiders, lines, workshop upgrades, cards, tuning),
+  `Waybill` (the save, including the run in progress), `Railroad` (tick in fixed 0.05 s steps at the running speed),
+  `Railroad.Run` (miles, spawning, raiders striking, cars firing, shells, mending, stations and cards, whistle, mark,
+  revive, closing a run), `Railroad.Workshop` (steel, upgrades, building and coupling wagons, the multipliers a run is
+  fought with, field levels), `Railroad.Depot` (steel while away), `Railroad.Daily` (gift, tasks), `Railroad.Awards`,
+  `Railroad.Rewards` (rewarded only: revive, double the run, double the depot), `Railroad.Shop`, `Railroad.Reminders`.
+  Car 0 is the engine at x = 0; wagons trail at `Railroad.CarX(i)`; z is across the track. Raiders strike the nearest car
   that isn't `Out`; a wagon is out from plating 0 until a quarter is mended.
-- Tests (`Assets/Tests/EditMode`): `RunTests`, `GameCenterTests`, `PacingTests` (a greedy player's first hours: run
-  `Tools/core-test.sh --logger "console;verbosity=detailed" --filter "Name~FirstHours"` after any tuning change).
-  Build sessions with `TestGame.New()` (fixed clock).
-- `Assets/Scripts/Game` (everything built from code at runtime; `GameRoot` boots in any scene): `World/TrainView`
+- Tests (`Assets/Tests/EditMode`): `RunTests`, `FrontierBoardsTests`, `PacingTests` (a greedy player's first hours: run
+  `Tools/yard.py core --logger "console;verbosity=detailed" --filter "Name~FirstHours"` after any tuning change).
+  Build sessions with `Bench.New()` (fixed clock).
+- `Assets/Scripts/Game` (everything built from code at runtime; `IroncladGame` boots in any scene): `World/Consist`
   (the train stands at the origin and the country scrolls past: ground sheet, props and rails wrap every
   `Span * 2`; a station slides in when the run stops; `BuildCar` puts a weapon on each wagon, `BuildFoe` makes each
-  raider; the simulation's events drive tracers, shells, bursts), `World/Fx` (two particle systems, pooled lines,
-  shells, rings), `World/Models` (`Along`: a kit model laid along the track; `Tall`: stood at a height),
-  `App/CameraRig` (`Punch`), `App/Sfx` (interface sounds are files; the fight's sounds are synthesised in `Synth`;
-  `Tension` under the music at low hull), `App/SlowMo` (the whistle, the Baron's fall; GameRoot ticks it, unscaled),
-  `App/Look` (`Danger`: the red vignette).
-- Interface (`UI/Hud*.cs`): four faces picked by the run's phase (`Hud.Depot`, `Hud.Run` for the run, the station
-  and the end), screens over the depot (`Hud.Screens`: workshop, train, today, awards, shop, settings), `Hud.Signs`
+  raider; the simulation's events drive tracers, shells, bursts), `World/Cinders` (two particle systems, pooled lines,
+  shells, rings), `World/Lineside` (`Along`: a kit model laid along the track; `Tall`: stood at a height),
+  `App/TrackCamera` (`Punch`), `App/Steamworks` (`Calliope`: interface sounds are files; the fight's sounds are made as
+  it plays; the heartbeat under the music at low hull), `App/SlowMo` (the whistle, the Baron's fall; IroncladGame ticks
+  it, unscaled), `App/Daylight` (the light through the day, lightning, `Danger`: the red edges; `Prime` sets the first
+  frame's ambient), `App/Logbook` (the save file; `Read` also takes saves written before the fields were renamed).
+- Platform (`Game/Platform`): `AppleKey` (Sign in with Apple), `CloudLocker` (iCloud key-value save), `FrontierBoards`
+  (Game Center), `LineNotices` (local notifications), `RewardedAds` (AdMob, rewarded only), `Footplate` (haptics);
+  `App/TicketOffice` (RevenueCat), `App/PlayStats` (statistics to the `ironclad-stats` worker's `/ingest`).
+- Interface (`UI/Cab*.cs`): four faces picked by the run's phase (`Cab.Depot`, `Cab.Run` for the run, the station
+  and the end), screens over the depot (`Cab.Screens`: workshop, train, today, awards, shop, settings), `Cab.Signs`
   (words rising from the fight, the toast). Riveted boiler plate: clipped-corner plates with an iron edge, a brass rim
-  and rivets, nameboards for titles, an emerald-cut gem, painted by `Tools/art/ui_art.py`; type is Patua One and Bree Serif.
+  and rivets, nameboards for titles, an emerald-cut gem, painted by `Tools/art/plates_art.py`; type is Patua One and Bree Serif.
   Interface sounds are this game's own (`Tools/art/ui_sounds.py`, Seed Audio). Keep the look and sounds its own, not shared
   with the studio's other games.
-  Check new screens at 1800x830 (`Tools/unity-capture.sh`).
-- Art: `python3 -I Tools/art/kenney.py <kits>` and `python3 -I Tools/art/props.py` fetch into `art-src/free`
-  (ignored by git); `python3 -I Tools/art/models.py [id...]` converts to `Assets/Resources/Models/<id>.fbx`.
-  Keep `CREDITS.md` and `Hud.Screens.CreditsText` in step with what ships.
-- App Store: `docs/appstore/listing.json`, `gamecenter.json` (+ badges from `Tools/art/gc_badges.py`),
-  `Tools/appstore/iap.py` (the same products as `Sim.Products`). Web pages are the `gh-pages` branch
+  Check new screens at 1800x830 (`Tools/yard.py look`).
+- Art (each script's docstring says how to run it): `Tools/art/fetch_art.py` fetches the two Kenney kits and the
+  poly.pizza models into `art-src/free` (ignored by git), `Tools/blender/lineside_shapes.py` builds grass, pole and
+  hammer, `Tools/art/models.py [id...]` converts to `Assets/Resources/Models/<id>.fbx`. Menu glyphs `Tools/art/icons.py`
+  (Phosphor), plates and gems `Tools/art/plates_art.py`, sky `Tools/art/sky.py`, music `Tools/art/score.py`, interface
+  sounds `Tools/art/ui_sounds.py`, app icon `Tools/art/app_icon.py` and loading picture `Tools/art/loading_art.py`
+  (both night scenes from `Tools/art/night.py`, rendered by `Tools/blender/studio_shot.py`).
+  Keep `CREDITS.md` and `Cab.Screens.CreditsText` in step with what ships.
+- App Store: `docs/appstore/listing.json`, `gamecenter.json` (+ pictures from `Tools/art/gc_plates.py`),
+  `Tools/appstore/iap.py` (the same products as `Railroad.Wares`); all the store scripts share `Tools/appstore/connect.py`
+  and run in Codemagic (app "train", branch `codemagic/ironclad`, which downloads each script by name). Web pages are the `gh-pages` branch
   (https://mrnickrushing.github.io/ironclad/).
 
-- Long-term layers: daily gift and three daily tasks from six (`Sim.Daily`), awards, gems for each station first
-  reached on a line, and the Baron's seals (`Content.Perks`, `Sim.BuyPerk`: one seal a boss, seven lasting perks, the
-  workshop's second section). A new engine (`Sim.Engine`: `Renew`, charters by `ChartersOnRenew`, `CharterMult`
-  on damage, steel and the depot) and gem liveries (`Content.Skins`, `BuySkin`/`UseSkin`; paint only, never stats).
+- Long-term layers: daily gift and three daily tasks from six (`Railroad.Daily`), awards, gems for each station first
+  reached on a line, and the Baron's seals (`Roster.Perks`, `Railroad.BuyPerk`: one seal a boss, seven lasting perks, the
+  workshop's second section). A new engine (`Railroad.Engine`: `Renew`, charters by `ChartersOnRenew`, `CharterMult`
+  on damage, steel and the depot) and gem liveries (`Roster.Skins`, `BuySkin`/`UseSkin`; paint only, never stats).
   The last card's `NearMiss` and `NextUnlock`; one free deal of cards per station (`FreeReroll`, then `RerollGems`); since a deal can be bought, the station prints the card odds (`CardOdds`, tilted by the Lucky Table).
-- Clarity (`Core/Sim.Clarity.cs`): `NeighbourGifts`/`TrainGifts` (what supply and armoured wagons give each place; the
+- Clarity (`Core/Railroad.Clarity.cs`): `NeighbourGifts`/`TrainGifts` (what supply and armoured wagons give each place; the
   tags under the wagons) and `ShuntPreview` (what a move would change, shown under every place while a wagon is picked);
   ×1/×10/MAX (`UpgradeCostN`, `BuyUpgrades`, `CarCostN`, `BuyCars`); three saved formations (`SaveFormation`,
   `UseFormation`, also at a station); `Debrief` (each gun's share, first wagon out, the worst raiders, one tip; the run
   tracks `dealt`, `hurtBy`, `firstOut`); `PurchasePreview` (the shop's before/after card); `NextGoal` on the depot and
   the UNLOCKED card (`NewlyUnlocked`, `Celebrated`); the Fireman's Pack timing test (`StarterVariant` by `cohort`).
-  Daily tasks are drawn from a bigger pool by a per-day shuffle (`TasksFor`, kept in `taskIds`). With AUTO on, `Hud.UpdateOver` collects a finished run after a countdown.
-- Depth: four bosses take turns by station (`Sim.BossKind`, `Content.Bosses`): the Baron's Carriage; the Convoy (three
+  Daily tasks are drawn from a bigger pool by a per-day shuffle (`TasksFor`, kept in `taskIds`). With AUTO on, `Cab.UpdateOver` collects a finished run after a countdown.
+- Depth: four bosses take turns by station (`Railroad.BossKind`, `Roster.Bosses`): the Baron's Carriage; the Convoy (three
   `escort` war wagons, takes 75% less while they live); the Long Gun (marks a wagon, `Warning` event and a red filling
   ring, fires on it and its neighbours after `Windup`; the whistle spoils it, `Spoiled`); the Mending Wagon (heals
-  raiders within 12 m). Each has a `Hint` shown while it rides. Junctions on miles 2 and 6 of each leg (`Core/Sim.Line.cs`,
-  `Content.Branches`, `RouteDef.Branches`, `Sim.Throw`, `TakeBranch`; `run.junction`/`switchTo`/`leg`, the branch
-  ridden is `boostKind`/`boostMiles`, `Sim.OnBranch`, `MileLength`; what each branch paid over the main line is booked in
+  raiders within 12 m). Each has a `Hint` shown while it rides. Junctions on miles 2 and 6 of each leg (`Core/Railroad.Line.cs`,
+  `Roster.Branches`, `RouteDef.Branches`, `Railroad.Throw`, `TakeBranch`; `run.junction`/`switchTo`/`leg`, the branch
+  ridden is `boostKind`/`boostMiles`, `Railroad.OnBranch`, `MileLength`; what each branch paid over the main line is booked in
   `run.branchSteel`/`branchScrip`/`rode` and shown at the end as `RoutePaid` (under the steel) and `RouteStory` (WHY?)): main line, cutting, trestle, grade, water stop,
-  telegraph, freight, gulch, fitters' camp; on mile 9 of each leg the boss's ground (`Content.ArenaMile`, `BranchDef.Arena`,
-  `Sim.Arena`: box canyon, river ford, dry lake duel). First runs: `SlowMo.Hold` at the first junction, `Hud.HandTarget`
+  telegraph, freight, gulch, fitters' camp; on mile 9 of each leg the boss's ground (`Roster.ArenaMile`, `BranchDef.Arena`,
+  `Railroad.Arena`: box canyon, river ford, dry lake duel). First runs: `SlowMo.Hold` at the first junction, `Cab.HandTarget`
   points at the lever and then the fire door. Boards `ironclad.board.fireman` (`State.bestChain`) and
-  `ironclad.board.gulch` (`State.gulchMiles`); firebox sound `Sfx.TickBoiler` and haptics `Haptics.Rigid/Soft/Heavy/Warning/Tick`. The firebox (`Core/Sim.Boiler.cs`: `Stoke`, `Needle`, `BoilerRate` on every
-  gun's cooldown, `Stoked` event; `run.pressure`/`sweet`/`streak`/`steamLeft`). HUD in `UI/Hud.Line.cs` (junction
-  panel, route strip, firebox), scenery in `World/TrainView.Line.cs` (built ahead from the junction; `Cleared` keeps
+  `ironclad.board.gulch` (`State.gulchMiles`); firebox sound `Calliope.TickBoiler` and haptics `Haptics.Rigid/Soft/Heavy/Warning/Tick`. The firebox (`Core/Railroad.Boiler.cs`: `Stoke`, `Needle`, `BoilerRate` on every
+  gun's cooldown, `Stoked` event; `run.pressure`/`sweet`/`streak`/`steamLeft`). HUD in `UI/Cab.Line.cs` (junction
+  panel, route strip, firebox), scenery in `World/Consist.Line.cs` (built ahead from the junction; `Cleared` keeps
   grass and props out of the gorge and the rock). Tests: `LineTests`, `BoilerTests`. Tactic cards (`CardDef.Behaviour`, once a run, `Needs` a wagon,
   gentler rarity scale `TacticMult`): Split Shells, Arc Through Smoke, Steam Recharge, Iron Decoy (`RefreshPlating`),
   Ricochet, Glass Cannon. Cards show a glyph (`CardDef.Icon`, or painted art at `Resources/UI/Cards/<id>.png` if added),
-  a rarity glow and the wagons they help (`Hud.CardFace`). Wagons look heavier at levels 10/25/50 (`CarTier`,
-  `TrainView.Heavier`); guns kick, mortars dip, supply cars pulse, fitters spark; wagons scorch as plating runs down and
+  a rarity glow and the wagons they help (`Cab.CardFace`). Wagons look heavier at levels 10/25/50 (`CarTier`,
+  `Consist.Heavier`); guns kick, mortars dip, supply cars pulse, fitters spark; wagons scorch as plating runs down and
   say FIXED when patched; raiders stand on soft shadows with rings when striking; landmarks pass at miles 3 and 7 of
-  each leg (`TrainView.BuildLandmark`, kept within 15 m of the line or the camera can't see them).
-- Meta (`Core/Sim.Meta.cs`): themes paint the whole train (`SkinDef` engine tint, wagon tint `WR/WG/WB`, smoke
+  each leg (`Consist.BuildLandmark`, kept within 15 m of the line or the camera can't see them).
+- Meta (`Core/Railroad.Meta.cs`): themes paint the whole train (`SkinDef` engine tint, wagon tint `WR/WG/WB`, smoke
   `SR/SG/SB`, pennant and depot bunting `FR/FG/FB`; `From` names where an unsold one is earned); SEE IT tries one on at
-  the depot (`TrainView.PreviewSkin`, `Hud.BuildPreviewBar`). Mastery (`Sim.Masteries`, `ClaimMastery`) gives titles
-  (`State.titles`, worn one under the depot's sub line, `UseTitle`) and three themes. Builds that work (`Sim.Builds`,
-  `UseBuild`, couple a tested order in one tap). The weekly trial (`Sim.Trials`, `Week`, opens at mile 20,
+  the depot (`Consist.PreviewSkin`, `Cab.BuildPreviewBar`). Mastery (`Railroad.Masteries`, `ClaimMastery`) gives titles
+  (`State.titles`, worn one under the depot's sub line, `UseTitle`) and three themes. Builds that work (`Railroad.Builds`,
+  `UseBuild`, couple a tested order in one tap). The weekly trial (`Railroad.Trials`, `Week`, opens at mile 20,
   `StartTrial`): a fixed train at `TrialDef.Level`, the same seed for everyone that week, no workshop, steel, revive,
-  bests or plans; marks at miles 10/25/40 give two titles and the Proving Ground theme. The depot grows (`Sim.Depot`:
-  sidings, parked old engines, trophy flags, workers). The expedition (`Sim.Steps`, 30 free steps a 28-day season,
+  bests or plans; marks at miles 10/25/40 give two titles and the Proving Ground theme. The depot grows (`Railroad.Depot`:
+  sidings, parked old engines, trophy flags, workers). The expedition (`Railroad.Steps`, 30 free steps a 28-day season,
   `AddExp` one a mile and five a boss; steel, gems, seals, a title and the Pathfinder theme) is on TODAY. Telemetry:
   Theme.previewed/bought, Mastery.claimed, Title.worn, Build.used, Trial.started/finished, Expedition.claimed.
-- `Game/Debug/PlayBot.cs` (editor only) plays through the real HUD methods: `PlayBot.Begin(10)`, `PlayBot.Report()`.
-- `Tools/ios-export.sh` switches the Editor to the iOS platform and recompiles before building, and refuses an export
-  without the AdMob id or the entitlements. Music is `Tools/art/music.py` ("day" while rolling, "night" at rest).
+- `Game/Debug/Hostler.cs` (editor only) plays through the real HUD methods: `Hostler.Begin(10)`, `Hostler.Report()`.
+- `Tools/yard.py` is the workbench: `core`, `compile`, `tests`, `look <out.png> [warm] [C#]`, `storeshot`, `ship`.
+  `ship` switches the Editor to iOS, recompiles, builds, refuses an export without the AdMob id or the entitlements,
+  and uploads the Xcode project to the GitHub release `ios-latest`; then start `ironclad-testflight` in Codemagic.
+  Music: "day" while rolling, "night" at rest.
 
 ## Verify every change
 
 ```bash
-Tools/core-test.sh                           # Core tests without Unity
+Tools/yard.py core                           # rules tests without Unity (.NET 8)
 unity pipeline install --project-path .     # once per clone (local dev tool, never commit it)
 unity open . --until-ready
-Tools/unity-recompile.sh
-Tools/unity-capture.sh out.png 8
+Tools/yard.py compile
+Tools/yard.py tests                          # Unity edit-mode tests
+Tools/yard.py look out.png 8
 ```
 
 Keep `com.unity.pipeline` out of the committed `Packages/manifest.json`; don't commit `Packages/packages-lock.json`.

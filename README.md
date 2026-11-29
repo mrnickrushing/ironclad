@@ -21,18 +21,18 @@ Notes for coding agents: `CLAUDE.md`.
 |---|---|
 | **Player (guest)** | Plays without an account: runs, the workshop, the train, daily gift and tasks, awards, the shop, opt-in rewarded ads and Game Center. Restores one-time purchases through their Apple account. Can delete their progress (Settings, Delete account). The save is kept on the device and in the player's own iCloud. |
 | **Player signed in with Apple** | All of the above. Purchases are also tied to the Apple ID in RevenueCat, so they follow the player to a new phone. Delete account also signs them out. |
-| **Operator (the studio)** | No in-game admin. Works through `Tools/`: App Store listing, purchases and Game Center (`Tools/appstore/*.py`, using an App Store Connect API key), the iOS export (`Tools/ios-export.sh`), and reading play statistics from the Cloudflare D1 database (`Tools/stats-worker`). |
+| **Operator (the studio)** | No in-game admin. Works through `Tools/`: App Store listing, purchases and Game Center (`Tools/appstore/*.py`, using an App Store Connect API key), the iOS export (`Tools/yard.py ship`), and reading play statistics from the Cloudflare D1 database (`Tools/stats-worker`). |
 
 ## Screens
 
 The interface is built from code at runtime (`Assets/Scripts/Game/UI`). There are no URLs. The run's phase picks one
-of four **faces** (`Hud.cs`, `enum Face`); **screens** open over the depot (`Hud.Screens.cs`, `enum Page`).
+of four **faces** (`Cab.cs`, `enum Face`); **screens** open over the depot (`Cab.Screens.cs`, `enum Page`).
 
 | Screen | Where | Purpose |
 |---|---|---|
-| Loading | `UI/LoadingScreen.cs` | Key art and the Rushing Technologies logo while the world is built. |
-| Depot (home) | `Face.Depot`, `Hud.Depot.cs` | Between runs. Pick the line, the speed, AUTO and Express (start part-way down the line), then set off. Shows the depot's steel earned while away (one free double a day, then an ad), the TODAY badge and the bottom bar: WORKSHOP, TRAIN, AWARDS, SHOP, MORE. |
-| Run | `Face.Run`, `Hud.Run.cs` | The fight. Mile and hull bars; buy field levels with scrip under each car; the whistle; tap a raider to mark it; speed control. |
+| Loading | `UI/SteamUpScreen.cs` | Key art and the Rushing Technologies logo while the world is built. |
+| Depot (home) | `Face.Depot`, `Cab.Depot.cs` | Between runs. Pick the line, the speed, AUTO and Express (start part-way down the line), then set off. Shows the depot's steel earned while away (one free double a day, then an ad), the TODAY badge and the bottom bar: WORKSHOP, TRAIN, AWARDS, SHOP, MORE. |
+| Run | `Face.Run`, `Cab.Run.cs` | The fight. Mile and hull bars; buy field levels with scrip under each car; the whistle; tap a raider to mark it; speed control. |
 | Station | `Face.Station` | Every tenth mile after the boss: choose one of three cards (Common/Rare/Epic; one free new deal, then gems) and recouple the wagons. |
 | Run over | `Face.Over` | Results: miles, raiders, steel, how close the run came and the next unlock. Revive once (an ad or gems) and double the steel (an ad). With AUTO on it collects after a countdown. |
 | Workshop | `Page.Workshop` | Steel upgrades kept for good. Below them, the seven perks bought with the Baron's seals, then A NEW ENGINE (start again for charters). |
@@ -41,29 +41,29 @@ of four **faces** (`Hud.cs`, `enum Face`); **screens** open over the depot (`Hud
 | Awards | `Page.Awards` | Achievements that pay gems, and Game Center. |
 | Shop | `Page.Shop` | Gem packs and one-time purchases, steel bought with gems, restore purchases. |
 | Settings ("MORE") | `Page.Settings` | Sound, music, battery saver, vibration, reminders, anonymous statistics, Sign in with Apple, the conductor's name, Rate, privacy policy, help and support, Credits, Delete account. |
-| Cards | `Hud.Card(...)` | Welcome ("ALL ABOARD"), The Depot, Fireman's Pack offer, Conductor (the name), rate prompt (`Hud.Rate.cs`), Credits, delete confirmation. |
-| Signs | `Hud.Signs.cs` | Words that rise from the fight, and toasts. |
+| Cards | `Cab.Placard(...)` | Welcome ("ALL ABOARD"), The Depot, Fireman's Pack offer, Conductor (the name), rate prompt (`Cab.Review.cs`), Credits, delete confirmation. |
+| Signs | `Cab.Signs.cs` | Words that rise from the fight, and wires (short messages). |
 
 Web pages (gh-pages branch, https://mrnickrushing.github.io/ironclad/): home, support and privacy policy.
 
 ## Data model
 
-### The save (`Assets/Scripts/Core/GameState.cs`)
+### The save (`Assets/Scripts/Core/Waybill.cs`)
 
 The save is written as JSON by `JsonUtility` to `ironclad_save.json` in `Application.persistentDataPath`. It is copied
-to the player's iCloud key-value store under `ironclad.save` and `ironclad.meta` (`Platform/CloudSave.cs`; the rules
-for conflicts are in `Core/CloudRules.cs`).
+to the player's iCloud key-value store (`Platform/CloudLocker.cs`; the rules for conflicts are in `Core/SaveSync.cs`).
+`Logbook.Read` renames the fields of saves written before build 9 as it loads them.
 
 | Record | Main fields |
 |---|---|
-| `GameState` | `version`, `seed`, `savedAt`, `played`, `playerName`, `gems`, `steel`, `lifetime`, `route`, `speed`, `auto`, `express`, `train` (wagon ids, front to back), `cars` (built wagons and their levels), `upgrades`, `seals`, `perks`, `best` (best mile per line), `charters`/`engines`/`lifetimeAtRenew` (new engines), `skin`/`skins` (liveries), `run`, the totals (`runs`, `kills`, `miles`, `whistles`, `cardsTaken`, `bosses`), `depotAt`, `doubleDay`, `adDay`/`adCount`, `tutorialStep`, `goalIndex`, `achieved`, `seenFeatures`, `firstDay`, `giftDay`/`giftStreak`, `starterOffered`, `taskDay`/`taskClaimed`/`taskBase`, `owned`, `transactions`, `pending` |
+| `Waybill` | `version`, `seed`, `writtenAt`, `played`, `driverName`, `gems`, `steel`, `lifetime`, `route`, `speed`, `auto`, `express`, `train` (wagon ids, front to back), `cars` (built wagons and their levels), `upgrades`, `seals`, `perks`, `best` (best mile per line), `charters`/`engines`/`lifetimeAtRenew` (new engines), `skin`/`skins` (liveries), `run`, the totals (`runs`, `kills`, `miles`, `whistles`, `cardsTaken`, `bosses`), `depotAt`, `doubledOn`, `prizeDay`/`prizesToday`, `lessonStep`, `aimIndex`, `honours`, `noticed`, `startDay`, `parcelDay`/`parcelRun`, `starterShown`, `orderDay`/`ordersPaid`/`orderBase`, `holdings`, `serialsSeen`, `openTickets` |
 | `RunState` (the run in progress, saved too) | `route`, `mile`, `mileTime`, `phase` (Rolling/Station/Over), `hull`/`hullMax`, `scrip`, `steel`, `kills`, `cars`, `enemies`, `shells`, `queue`, `spawnIn`/`spawnGap`, `bossOut`, `mark`, `whistleIn`, `cards`, `offer`, `revived`, `doubled`, `seals`, `time`, `startBest`, `rerolled`, `retired`, `left`/`bossLeft` (the near miss), `junction`/`switchTo`/`leg`/`wired`/`boostKind`/`boostMiles` (the line), `pressure`/`sweet`/`needleAt`/`shovelIn`/`streak`/`steamLeft`/`shovels`/`perfects` (the firebox) |
 | `CarState` | `type`, `plating`/`platingMax`, `field`, `cooldown`, `down`, `downFor` |
 | `EnemyState` | `id`, `kind`, `x`, `z`, `hp`/`hpMax`, `damage`, `cooldown`, `stun`, `facing`, `striking` |
-| `Shell`, `Pick`, `Level` | a shell in flight; a card and its rarity; an id with a level |
-| `PendingPurchase` (`Sim.Store.cs`) | a paid product waiting to be granted |
+| `Shell`, `Pick`, `Rung` | a shell in flight; a card and its rarity; an id with a level |
+| `OpenTicket` (`Railroad.Ledger.cs`) | a purchase started on this device and not yet paid out (`item`, `opened`) |
 
-Fixed content (`Core/Content.cs`) has no table either: 10 cars (engine, Gatling, Cannon, Supply, Sharpshooter, Armoured,
+Fixed content (`Core/Roster.cs`) has no table either: 10 cars (engine, Gatling, Cannon, Supply, Sharpshooter, Armoured,
 Furnace, Mortar, Fitters', Dynamo), 7 raiders including the Baron's Carriage boss, 5 lines (Prairie, Badlands, High
 Pass, Salt Flats, Black Canyon), 13 workshop upgrades, 7 perks, and the cards.
 
@@ -72,9 +72,11 @@ id and opt-out, the Apple user id, and the cloud sync markers.
 
 ### Play statistics (`Tools/stats-worker`, Cloudflare D1 database `ironclad-stats`)
 
-One table, `events` (`schema.sql`): `id`, `received`, `sent`, `user` (SHA-256 of a random id made on the device),
-`session`, `type`, `test`, `value`, `step`, `step_index`, `level`, `location`, `day`, `minutes`, `version`, `platform`,
-`model`, `payload` (JSON). It has no IP addresses and no names, and rows older than a year are deleted daily.
+The game posts batches of up to 50 signals to `POST /ingest` as `{"events":[{name, device, sitting, at, test, n, data}]}`.
+They land in one table, `signals` (`schema.sql`): `id`, `arrived`, `made`, `device` (SHA-256 of a random id made on the
+device), `sitting`, `name`, `test`, `n`, `line`, `mile`, `best_mile`, `lines_open`, `minutes`, `version`, `platform`,
+`model`, `data` (every field sent, as JSON). It has no IP addresses and no
+names, and a nightly job deletes anything older than a year. (The older `events` table is kept for earlier builds.)
 
 Event types sent: `Session.started`, `Session.paused`, `Run.ended`, `Progress.station`, `Line.opened`, `Wagon.built`,
 `Performance.sample`. Telemetry is off in the Editor and when the player turns it off in Settings.
@@ -83,14 +85,14 @@ Event types sent: `Session.started`, `Session.paused`, `Run.ended`, `Progress.st
 
 | Purpose | Service | Where |
 |---|---|---|
-| Sign-in | Sign in with Apple (`com.lupidan.apple-signin-unity`) | `Game/Platform/AppleAccount.cs` |
-| Save sync | iCloud key-value store (native plugin, no server) | `Game/Platform/CloudSave.cs`, `Plugins/iOS/IroncladCloud.mm` |
-| Payments | App Store in-app purchases through RevenueCat (`com.revenuecat.purchases-unity`) | `Game/App/Store.cs`, products in `Core/Sim.Store.cs`, `Tools/appstore/iap.py` |
-| Ads | Google AdMob, rewarded only and non-personalised (`com.google.ads.mobile`) | `Game/Platform/Ads.cs`, `Assets/GoogleMobileAds/Resources` |
-| Leaderboards and achievements | Apple Game Center (4 leaderboards, one weekly; 17 achievements) | `Game/Platform/GameCenter.cs`, `docs/appstore/gamecenter.json` |
-| Reminders | Local notifications (`com.unity.mobile.notifications`) | `Game/Platform/Reminders.cs` |
-| Statistics | Cloudflare Worker + D1 | `Game/App/Telemetry.cs`, `Tools/stats-worker` |
-| Builds | Codemagic (signing and TestFlight upload), GitHub release `ios-latest` | `Tools/ios-export.sh` |
+| Sign-in | Sign in with Apple (`com.lupidan.apple-signin-unity`) | `Game/Platform/AppleKey.cs` |
+| Save sync | iCloud key-value store (native plugin, no server) | `Game/Platform/CloudLocker.cs`, `Plugins/iOS/IroncladCloud.mm` |
+| Payments | App Store in-app purchases through RevenueCat (`com.revenuecat.purchases-unity`) | `Game/App/TicketOffice.cs`, products in `Core/Railroad.Shop.cs`, `Tools/appstore/iap.py` |
+| Ads | Google AdMob, rewarded only and non-personalised (`com.google.ads.mobile`) | `Game/Platform/RewardedAds.cs`, `Assets/GoogleMobileAds/Resources` |
+| Leaderboards and achievements | Apple Game Center (4 leaderboards, one weekly; 17 achievements) | `Game/Platform/FrontierBoards.cs`, `docs/appstore/gamecenter.json` |
+| Reminders | Local notifications (`com.unity.mobile.notifications`) | `Game/Platform/LineNotices.cs` |
+| Statistics | Cloudflare Worker + D1 | `Game/App/PlayStats.cs`, `Tools/stats-worker` |
+| Builds | Codemagic (signing and TestFlight upload), GitHub release `ios-latest` | `Tools/yard.py ship` |
 | Email | none | |
 | AI | none in the game. Art and music are made offline by the scripts in `Tools/art` from free CC0/CC BY models (see `CREDITS.md`). | |
 
@@ -99,12 +101,12 @@ Mill), `ironclad.pass` (Conductor's Pass), `ironclad.depot` (Night Shift).
 
 ## Design system
 
-The look is parchment, oxblood and brass: painted panels and ribbons from `Tools/art/ui_art.py`
-(`Assets/Resources/UI`), and the widgets in `Game/UI/Ui.cs`.
+The look is parchment, oxblood and brass: painted panels and ribbons from `Tools/art/plates_art.py`
+(`Assets/Resources/UI`), and the widgets in `Game/UI/Plates.cs`.
 
-- **Fonts:** Patua One (`Ui.Bold`: titles, buttons, numbers) and Bree Serif (`Ui.Body`: body text), slab serifs in the spirit of railway signs and timetables, in
+- **Fonts:** Patua One (`Plates.Bold`: titles, buttons, numbers) and Bree Serif (`Plates.Body`: body text), slab serifs in the spirit of railway signs and timetables, in
   `Assets/Resources/Fonts`. Both use the SIL Open Font License.
-- **Palette (`Ui.cs`):**
+- **Palette (`Plates.cs`):**
 
   | Name | Colour | Used for |
   |---|---|---|
@@ -120,7 +122,7 @@ The look is parchment, oxblood and brass: painted panels and ribbons from `Tools
   | Dim | Ink at 78% | secondary text |
 
   Scrims are `#240A0A` at 62%.
-- **Canvas:** reference size 1920 x 940 with `Expand` matching (`Ui.Canvas`).
+- **Canvas:** reference size 1920 x 940 with `Expand` matching (`Plates.Canvas`).
   - Screens wider than 16:9 (notched iPhones) draw everything about 15% larger, so the smallest labels clear 11 points.
   - 16:9 screens and iPads are limited by width.
   - `SafeArea` keeps the interface out of the notch.
@@ -134,32 +136,33 @@ The look is parchment, oxblood and brass: painted panels and ribbons from `Tools
   - Wider than 16:9 (phones).
   - 16:9.
   - 4:3 (iPad).
-  - Check new screens at 1800x830 and 1440x1080 (`Tools/unity-capture.sh`).
+  - Check new screens at 1800x830 and 1440x1080 (`Tools/yard.py look`).
 - **3D view:**
-  - Renders at most about 2000 px across and drops to 0.6 render scale while frames run long (`App/FrameBudget.cs`).
+  - Renders at most about 2000 px across and drops to 0.6 render scale while frames run long (`App/SteamGovernor.cs`).
   - Battery saver runs at 30 fps.
 
 ## Layout
 
 ```
-Assets/Scripts/Core       rules without Unity: Content, GameState, Sim.* (run, workshop, depot, daily, ads, store)
-Assets/Scripts/Game       App/ (GameRoot, camera, save, sound, store, telemetry), Platform/, UI/, World/, Debug/PlayBot
-Assets/Tests/EditMode     Unity tests (RunTests, GameCenterTests, PacingTests, EngineTests)
+Assets/Scripts/Core       rules without Unity: Roster, Waybill, Railroad.* (run, workshop, depot, daily, rewards, shop, ledger)
+Assets/Scripts/Game       App/ (IroncladGame, TrackCamera, Daylight, Logbook, Steamworks, TicketOffice, PlayStats),
+                          Platform/, UI/ (Cab, Plates), World/ (Consist, Cinders, Lineside, Lathe, Paints), Debug/Hostler
+Assets/Tests/EditMode     Unity tests (RunTests, LineTests, BoilerTests, FrontierBoardsTests, PacingTests, EngineTests, ...)
 Assets/Resources          models, UI art, fonts, audio, shaders, materials
 Assets/Plugins/iOS        native iCloud, environment and haptics plugins
 Assets/Editor             import rules, iOS capabilities, build steps
 Packages, ProjectSettings Unity project
-Tools/                    test and build scripts, CoreTests, appstore/, art/, blender/, stats-worker/
+Tools/                    yard.py (the workbench), RulesCheck, appstore/, art/, blender/, stats-worker/
 docs/                     DESIGN.md, appstore/ (listing, Game Center, screenshots)
 ```
 
 ## Running it
 
 ```bash
-Tools/core-test.sh            # rules tests without Unity (.NET 8 SDK)
+Tools/yard.py core            # rules tests without Unity (.NET 8 SDK)
 unity open . --until-ready    # or open the folder in Unity Hub with 6000.0.85f1
-Tools/unity-recompile.sh
-Tools/unity-test.sh
+Tools/yard.py compile
+Tools/yard.py tests
 ```
 
 Environment variable names used by the tools are listed in `.env.example`; the game itself reads none.

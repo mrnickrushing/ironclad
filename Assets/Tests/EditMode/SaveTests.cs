@@ -12,13 +12,13 @@ namespace Ironclad.Tests
         [Test]
         public void ARunInProgressSurvivesTheSaveAndPlaysOnTheSame()
         {
-            var a = TestGame.New();
-            a.State.cars.Add(new Level { id = "cannon", level = 2 }); a.State.train.Add("cannon");
+            var a = Bench.New();
+            a.State.cars.Add(new Rung { id = "cannon", level = 2 }); a.State.train.Add("cannon");
             a.StartRun();
             for (int i = 0; i < 300; i++) a.Tick(0.2);
             a.FieldUpgrade(1);
-            var copy = JsonUtility.FromJson<GameState>(JsonUtility.ToJson(a.State));
-            var b = new Sim(copy); b.RealNow = a.RealNow;
+            var copy = JsonUtility.FromJson<Waybill>(JsonUtility.ToJson(a.State));
+            var b = new Railroad(copy); b.WallClock = a.WallClock;
             Assert.IsNotNull(b.Run);
             Assert.AreEqual(a.Run.mile, b.Run.mile);
             Assert.AreEqual(a.Run.enemies.Count, b.Run.enemies.Count);
@@ -31,9 +31,9 @@ namespace Ironclad.Tests
         [Test]
         public void NoRunComesBackAsNoRun()
         {
-            var a = TestGame.New();
-            var copy = JsonUtility.FromJson<GameState>(JsonUtility.ToJson(a.State));
-            var b = new Sim(copy);
+            var a = Bench.New();
+            var copy = JsonUtility.FromJson<Waybill>(JsonUtility.ToJson(a.State));
+            var b = new Railroad(copy);
             Assert.IsNull(b.Run);
             Assert.IsTrue(b.StartRun());
         }
@@ -42,13 +42,13 @@ namespace Ironclad.Tests
         [TestCase(999)]
         public void DamagedRunRouteIsRepairedBeforeSimulationUsesIt(int route)
         {
-            var state = GameState.New();
+            var state = Waybill.New();
             state.run = new RunState { route = route };
             state.run.cars.Add(new CarState { type = "engine" });
 
-            state.Repair();
-            var sim = new Sim(state);
-            Assert.That(state.run.route, Is.InRange(0, Content.Routes.Count - 1));
+            state.Tidy();
+            var sim = new Railroad(state);
+            Assert.That(state.run.route, Is.InRange(0, Roster.Routes.Count - 1));
             Assert.DoesNotThrow(() => { var ignored = sim.Route; var ignoredMile = sim.ExpressMile; });
         }
     }
