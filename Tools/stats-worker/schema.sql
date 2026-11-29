@@ -1,17 +1,23 @@
--- Ironclad play statistics: one row per event. No IP addresses, no names: `user` is a hash made on the device.
-CREATE TABLE IF NOT EXISTS events (
-  id        INTEGER PRIMARY KEY AUTOINCREMENT,
-  received  TEXT NOT NULL,              -- server time, ISO 8601 UTC
-  sent      TEXT,                       -- device time when the event was made
-  user      TEXT NOT NULL,              -- SHA-256 of a random id made on the device
-  session   TEXT,
-  type      TEXT NOT NULL,              -- e.g. Guide.stepReached
-  test      INTEGER NOT NULL DEFAULT 0, -- TestFlight / debug builds
-  value     REAL,
-  step      TEXT, step_index INTEGER, level INTEGER, location TEXT, day INTEGER, minutes INTEGER,
-  version   TEXT, platform TEXT, model TEXT,
-  payload   TEXT                        -- every key the game sent, as JSON
+-- ironclad-stats: one row per statistic the game sends (worker.js). Nothing that names a person: `device` is a
+-- SHA-256 made on the phone from a random id, and no address or request detail is stored.
+CREATE TABLE IF NOT EXISTS signals (
+  id         INTEGER PRIMARY KEY,
+  arrived    TEXT NOT NULL,      -- when the worker filed it (UTC, ISO 8601)
+  made       TEXT,               -- when the phone made it
+  device     TEXT NOT NULL,
+  sitting    TEXT,               -- one play session
+  name       TEXT NOT NULL,      -- e.g. Run.ended, Card.taken
+  test       INTEGER NOT NULL,   -- 1 from TestFlight and debug builds
+  n          REAL,               -- the event's number, if it has one
+  line       TEXT,               -- the line being played
+  mile       INTEGER,            -- mile of the run in progress
+  best_mile  INTEGER,            -- best mile on any line
+  lines_open INTEGER,
+  minutes    INTEGER,            -- minutes played in all
+  version    TEXT,
+  platform   TEXT,
+  model      TEXT,
+  data       TEXT NOT NULL       -- every field sent, as JSON
 );
-CREATE INDEX IF NOT EXISTS events_type ON events(type, received);
-CREATE INDEX IF NOT EXISTS events_user ON events(user, received);
-CREATE INDEX IF NOT EXISTS events_step ON events(step_index);
+CREATE INDEX IF NOT EXISTS signals_by_name ON signals (name, arrived);
+CREATE INDEX IF NOT EXISTS signals_by_device ON signals (device, arrived);

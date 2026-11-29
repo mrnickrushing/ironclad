@@ -8,18 +8,18 @@ namespace Ironclad.Tests
     /// wagons' tiers.</summary>
     public class DepthTests
     {
-        static Sim Quiet(params string[] wagons)
+        static Railroad Quiet(params string[] wagons)
         {
-            var s = TestGame.New();
-            s.State.upgrades.Add(new Level { id = "slots", level = 6 });
-            foreach (var id in wagons.Distinct()) if (!s.Built(id)) s.State.cars.Add(new Level { id = id, level = 1 });
+            var s = Bench.New();
+            s.State.upgrades.Add(new Rung { id = "slots", level = 6 });
+            foreach (var id in wagons.Distinct()) if (!s.Built(id)) s.State.cars.Add(new Rung { id = id, level = 1 });
             s.State.train.Clear(); s.State.train.AddRange(wagons);
             s.StartRun();
             s.Run.queue.Clear(); s.Run.spawnGap = 1e9;
             return s;
         }
 
-        static EnemyState Put(Sim s, string kind, double x, double z, double hp = 1000)
+        static EnemyState Put(Railroad s, string kind, double x, double z, double hp = 1000)
         {
             var e = new EnemyState { id = 800 + s.Run.enemies.Count, kind = kind, x = x, z = z, hp = hp, hpMax = hp, damage = 10, cooldown = 99 };
             s.Run.enemies.Add(e);
@@ -29,14 +29,14 @@ namespace Ironclad.Tests
         [Test]
         public void EachStationHasItsOwnBoss()
         {
-            Assert.AreEqual("boss", Sim.BossKind(10));
-            Assert.AreEqual("convoy", Sim.BossKind(20));
-            Assert.AreEqual("longgun", Sim.BossKind(30));
-            Assert.AreEqual("mender", Sim.BossKind(40));
-            Assert.AreEqual("boss", Sim.BossKind(50), "and round again");
-            foreach (var id in Content.Bosses)
+            Assert.AreEqual("boss", Railroad.BossKind(10));
+            Assert.AreEqual("convoy", Railroad.BossKind(20));
+            Assert.AreEqual("longgun", Railroad.BossKind(30));
+            Assert.AreEqual("mender", Railroad.BossKind(40));
+            Assert.AreEqual("boss", Railroad.BossKind(50), "and round again");
+            foreach (var id in Roster.Bosses)
             {
-                var d = Content.Enemy(id);
+                var d = Roster.Enemy(id);
                 Assert.IsTrue(d.Boss, id);
                 Assert.IsFalse(string.IsNullOrEmpty(d.Hint), id + " says how to beat it");
                 Assert.LessOrEqual(d.Range, 13, id + " comes within reach of the deck gun");
@@ -114,15 +114,15 @@ namespace Ironclad.Tests
             var s = Quiet("gatling");
             for (int k = 0; k < 40; k++)
             {
-                s.Run.phase = (int)Phase.Station;
-                typeof(Sim).GetMethod("DealCards", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, null);
+                s.Run.phase = (int)Stage.Station;
+                typeof(Railroad).GetMethod("DealCards", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, null);
                 foreach (var p in s.Run.offer)
                 {
-                    var c = Content.Card(p.card);
+                    var c = Roster.Card(p.card);
                     Assert.IsFalse(c.Needs == "dynamo" || c.Needs == "splash", c.Id + " needs a wagon this train hasn't got");
                 }
             }
-            Assert.IsTrue(Content.Cards.Any(c => c.Behaviour && c.Needs == "gatling"), "the gatling has one of its own");
+            Assert.IsTrue(Roster.Cards.Any(c => c.Behaviour && c.Needs == "gatling"), "the gatling has one of its own");
         }
 
         [Test]
@@ -155,7 +155,7 @@ namespace Ironclad.Tests
             var s = Quiet("gatling", "cannon");
             var last = s.Run.cars[s.Run.cars.Count - 1];
             double plate = last.platingMax, front = s.Run.cars[1].platingMax;
-            s.Run.phase = (int)Phase.Station; s.Run.offer.Clear();
+            s.Run.phase = (int)Stage.Station; s.Run.offer.Clear();
             s.Run.offer.Add(new Pick { card = "decoy", rarity = 0 });
             Assert.IsTrue(s.TakeCard(0));
             Assert.AreEqual(plate * 2, last.platingMax, 1e-6);
@@ -165,7 +165,7 @@ namespace Ironclad.Tests
         [Test]
         public void WagonsLookHeavierAsTheyLevel()
         {
-            var s = TestGame.New();
+            var s = Bench.New();
             Assert.AreEqual(0, s.CarTier("gatling"));
             s.State.cars.First(c => c.id == "gatling").level = 25;
             Assert.AreEqual(2, s.CarTier("gatling"));

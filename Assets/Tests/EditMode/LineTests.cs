@@ -8,11 +8,11 @@ namespace Ironclad.Tests
     /// <summary>The junctions: twice a leg the player throws the switch, and the branch taken changes the next miles.</summary>
     public class LineTests
     {
-        static Sim Quiet(params string[] wagons)
+        static Railroad Quiet(params string[] wagons)
         {
-            var s = TestGame.New();
-            s.State.upgrades.Add(new Level { id = "slots", level = 6 });
-            foreach (var id in wagons.Distinct()) if (!s.Built(id)) s.State.cars.Add(new Level { id = id, level = 1 });
+            var s = Bench.New();
+            s.State.upgrades.Add(new Rung { id = "slots", level = 6 });
+            foreach (var id in wagons.Distinct()) if (!s.Built(id)) s.State.cars.Add(new Rung { id = id, level = 1 });
             s.State.train.Clear(); s.State.train.AddRange(wagons);
             s.StartRun();
             s.Run.queue.Clear(); s.Run.spawnGap = 1e9;
@@ -20,7 +20,7 @@ namespace Ironclad.Tests
         }
 
         /// <summary>Ends the mile being rolled at once, with nobody left on the field.</summary>
-        static void NextMile(Sim s)
+        static void NextMile(Railroad s)
         {
             s.Run.queue.Clear(); s.Run.enemies.Clear();
             s.Run.mileTime = 1e6;
@@ -29,12 +29,12 @@ namespace Ironclad.Tests
         }
 
         /// <summary>Rolls up to the first junction and takes this branch there.</summary>
-        static Sim Take(string branch, params string[] wagons)
+        static Railroad Take(string branch, params string[] wagons)
         {
             var s = Quiet(wagons.Length == 0 ? new[] { "gatling" } : wagons);
             NextMile(s);
             Assert.AreEqual(2, s.Run.mile);
-            s.Run.junction = new List<string> { Content.MainLine, branch };
+            s.Run.junction = new List<string> { Roster.MainLine, branch };
             Assert.IsTrue(s.Throw(1));
             NextMile(s);
             Assert.AreEqual(3, s.Run.mile);
@@ -42,7 +42,7 @@ namespace Ironclad.Tests
             return s;
         }
 
-        static void Arrive(Sim s, string kind, int count)
+        static void Arrive(Railroad s, string kind, int count)
         {
             for (int i = 0; i < count; i++) s.Run.queue.Add(kind);
             s.Run.spawnIn = 0; s.Run.spawnGap = 0.05;
@@ -57,16 +57,16 @@ namespace Ironclad.Tests
             NextMile(s);
             var j = s.Junction;
             Assert.IsNotNull(j, "a junction ahead on mile 2");
-            Assert.AreEqual(Content.MainLine, j[0], "the switch starts on the main line");
+            Assert.AreEqual(Roster.MainLine, j[0], "the switch starts on the main line");
             Assert.AreEqual(3, j.Count);
             Assert.AreEqual(j.Count, j.Distinct().Count());
             foreach (var b in j.Skip(1)) CollectionAssert.Contains(s.Route.Branches, b, "the line's own branches");
             Assert.AreEqual(s.MileLength, s.JunctionIn, 0.2);
-            bool changed = false; s.Changed += () => changed = true;
+            bool changed = false; s.Stirred += () => changed = true;
             NextMile(s);
             Assert.IsNull(s.Junction);
             Assert.IsTrue(changed, "the interface hears that the junction is passed");
-            Assert.AreEqual(Content.MainLine, s.OnBranch.Id);
+            Assert.AreEqual(Roster.MainLine, s.OnBranch.Id);
             Assert.AreEqual(0, s.State.junctions, "the main line is no branch taken");
             NextMile(s); NextMile(s); NextMile(s);
             Assert.AreEqual(6, s.Run.mile);
@@ -77,20 +77,20 @@ namespace Ironclad.Tests
         [Test]
         public void EachLineOffersItsOwnBranches()
         {
-            for (int route = 0; route < Content.Routes.Count; route++)
+            for (int route = 0; route < Roster.Routes.Count; route++)
                 for (int seed = 1; seed < 30; seed++)
                 {
-                    var s = TestGame.New();
+                    var s = Bench.New();
                     s.State.seed = (uint)(seed * 7919);
                     s.State.route = route; s.State.best[System.Math.Max(0, route - 1)] = 999;
                     for (int k = 1; k <= route; k++) s.State.best[k - 1] = 999;
                     s.StartRun();
                     Assert.AreEqual(route, s.Run.route);
                     NextMile(s);
-                    foreach (var b in s.Junction.Skip(1)) CollectionAssert.Contains(Content.Routes[route].Branches, b);
+                    foreach (var b in s.Junction.Skip(1)) CollectionAssert.Contains(Roster.Routes[route].Branches, b);
                 }
-            CollectionAssert.DoesNotContain(Content.Routes.Find(r => r.Id == "salt").Branches, "cutting", "nowhere to hide on the salt flats");
-            foreach (var r in Content.Routes) foreach (var b in r.Branches) Assert.IsNotNull(Content.Branch(b), b);
+            CollectionAssert.DoesNotContain(Roster.Routes.Find(r => r.Id == "salt").Branches, "cutting", "nowhere to hide on the salt flats");
+            foreach (var r in Roster.Routes) foreach (var b in r.Branches) Assert.IsNotNull(Roster.Branch(b), b);
         }
 
         [Test]
@@ -128,23 +128,23 @@ namespace Ironclad.Tests
         [Test]
         public void TheGradeIsLongerBusierAndPaysDouble()
         {
-            var flat = Take(Content.MainLine);
+            var flat = Take(Roster.MainLine);
             var s = Take("grade");
-            Assert.AreEqual(Content.MileSeconds * 1.35, s.MileLength, 1e-9);
+            Assert.AreEqual(Roster.MileSeconds * 1.35, s.MileLength, 1e-9);
             s.Run.pressure = 1;
-            Assert.Less(s.MileLength, Content.MileSeconds * 1.35, "steam up, the climb is quicker");
+            Assert.Less(s.MileLength, Roster.MileSeconds * 1.35, "steam up, the climb is quicker");
             double steel = s.Run.steel;
             NextMile(s);
-            Assert.AreEqual(Sim.MileSteel(s.Route, 3) * s.SteelMult * 2, s.Run.steel - steel, 1e-6);
+            Assert.AreEqual(Railroad.MileSteel(s.Route, 3) * s.SteelMult * 2, s.Run.steel - steel, 1e-6);
             // A mile of the climb brings more raiders than the same mile on the flat.
             var a = Quiet("gatling"); var b = Quiet("gatling");
             a.Run.mile = b.Run.mile = 9;
             b.Run.boostKind = "grade"; b.Run.boostMiles = 2;
-            var fill = typeof(Sim).GetMethod("FillQueue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var fill = typeof(Railroad).GetMethod("FillQueue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             fill.Invoke(a, null); fill.Invoke(b, null);
-            int threat(Sim x) => x.Run.queue.Sum(k => Content.Enemy(k).Threat);
+            int threat(Railroad x) => x.Run.queue.Sum(k => Roster.Enemy(k).Threat);
             Assert.Greater(threat(b), threat(a) * 1.25);
-            Assert.AreEqual(Content.MileSeconds, flat.MileLength);
+            Assert.AreEqual(Roster.MileSeconds, flat.MileLength);
         }
 
         [Test]
@@ -153,7 +153,7 @@ namespace Ironclad.Tests
             var s = Take("grade");
             NextMile(s); NextMile(s);
             Assert.IsNull(s.OnBranch, "the grade is two miles");
-            double extra = (Sim.MileSteel(s.Route, 3) + Sim.MileSteel(s.Route, 4)) * s.SteelMult;
+            double extra = (Railroad.MileSteel(s.Route, 3) + Railroad.MileSteel(s.Route, 4)) * s.SteelMult;
             Assert.AreEqual(extra, s.Run.branchSteel.Single(t => t.id == "grade").v, 1e-6, "the half of the grade's double pay the main line wouldn't have given");
             StringAssert.StartsWith("from the branches: Grade +", s.RoutePaid);
             StringAssert.StartsWith("Grade: +", s.RouteStory);
@@ -162,7 +162,7 @@ namespace Ironclad.Tests
             StringAssert.Contains("Water Stop: mended the train", w.RouteStory);
             Assert.IsNull(w.RoutePaid, "a branch that pays nothing extra leaves the steel line alone");
 
-            var main = Take(Content.MainLine);
+            var main = Take(Roster.MainLine);
             Assert.IsNull(main.RouteStory);
             Assert.AreEqual("Main line all the way. The Grade pays double steel", main.RoutePaid);
             Assert.IsNull(Quiet("gatling").RoutePaid, "no junction passed yet: nothing to say");
@@ -174,12 +174,12 @@ namespace Ironclad.Tests
             var s = Quiet("gatling");
             NextMile(s);
             s.Run.hull = s.Run.hullMax * 0.4; s.Run.cars[1].plating = 1; s.Run.cars[1].down = true; s.Run.pressure = 0.4;
-            s.Run.junction = new List<string> { Content.MainLine, "water" }; s.Throw(1);
+            s.Run.junction = new List<string> { Roster.MainLine, "water" }; s.Throw(1);
             NextMile(s);
             Assert.AreEqual(s.Run.hullMax * 0.65, s.Run.hull, 1);
             Assert.IsFalse(s.Run.cars[1].Out);
             Assert.GreaterOrEqual(s.Run.pressure, 0.85);
-            Assert.AreEqual(1, Content.Branch("water").Miles);
+            Assert.AreEqual(1, Roster.Branch("water").Miles);
         }
 
         [Test]
@@ -188,12 +188,12 @@ namespace Ironclad.Tests
             var s = Take("gulch");
             Arrive(s, "outrider", 3);
             var e = s.Run.enemies[0];
-            var plain = Take(Content.MainLine);
+            var plain = Take(Roster.MainLine);
             Arrive(plain, "outrider", 3);
             Assert.AreEqual(plain.Run.enemies[0].damage * 1.3, e.damage, 1e-9);
             double steel = s.Run.steel;
             NextMile(s);
-            Assert.AreEqual(Sim.MileSteel(s.Route, 3) * s.SteelMult * 2, s.Run.steel - steel, 1e-6);
+            Assert.AreEqual(Railroad.MileSteel(s.Route, 3) * s.SteelMult * 2, s.Run.steel - steel, 1e-6);
             Assert.AreEqual(1, s.State.junctions);
         }
 
@@ -213,13 +213,13 @@ namespace Ironclad.Tests
         }
 
         /// <summary>Rolls to the mile before the station and takes this ground for the boss there.</summary>
-        static Sim Ground(string arena, params string[] wagons)
+        static Railroad Ground(string arena, params string[] wagons)
         {
             var s = Quiet(wagons.Length == 0 ? new[] { "gatling" } : wagons);
-            while (s.Run.mile < Content.ArenaMile) NextMile(s);
+            while (s.Run.mile < Roster.ArenaMile) NextMile(s);
             Assert.IsNotNull(s.Junction, "the line splits for the boss's ground");
             int at = s.Junction.IndexOf(arena);
-            if (at < 0) { s.Run.junction = new List<string> { Content.MainLine, arena }; at = 1; }
+            if (at < 0) { s.Run.junction = new List<string> { Roster.MainLine, arena }; at = 1; }
             Assert.IsTrue(s.Throw(at));
             NextMile(s);
             Assert.IsTrue(s.BossMile);
@@ -227,23 +227,23 @@ namespace Ironclad.Tests
             return s;
         }
 
-        static EnemyState RideOutBoss(Sim s)
+        static EnemyState RideOutBoss(Railroad s)
         {
-            for (int i = 0; i < 30 && !s.Run.enemies.Exists(e => Content.Enemy(e.kind).Boss); i++) s.Tick(0.1);
-            return s.Run.enemies.Find(e => Content.Enemy(e.kind).Boss);
+            for (int i = 0; i < 30 && !s.Run.enemies.Exists(e => Roster.Enemy(e.kind).Boss); i++) s.Tick(0.1);
+            return s.Run.enemies.Find(e => Roster.Enemy(e.kind).Boss);
         }
 
         [Test]
         public void TheMileBeforeEachStationOffersTheBosssGround()
         {
             var s = Quiet("gatling");
-            while (s.Run.mile < Content.ArenaMile) NextMile(s);
+            while (s.Run.mile < Roster.ArenaMile) NextMile(s);
             var j = s.Junction;
             Assert.IsNotNull(j);
-            Assert.AreEqual(Content.MainLine, j[0]);
+            Assert.AreEqual(Roster.MainLine, j[0]);
             Assert.AreEqual(3, j.Count);
-            foreach (var b in j.Skip(1)) Assert.IsTrue(Content.Branch(b).Arena, b + " is a boss's ground");
-            foreach (var r in Content.Routes) foreach (var b in r.Branches) Assert.IsFalse(Content.Branch(b).Arena, "the line's own junctions never offer a boss's ground");
+            foreach (var b in j.Skip(1)) Assert.IsTrue(Roster.Branch(b).Arena, b + " is a boss's ground");
+            foreach (var r in Roster.Routes) foreach (var b in r.Branches) Assert.IsFalse(Roster.Branch(b).Arena, "the line's own junctions never offer a boss's ground");
             NextMile(s);
             Assert.IsTrue(s.BossMile);
             Assert.IsNull(s.Arena, "left alone: the open main line");
@@ -259,7 +259,7 @@ namespace Ironclad.Tests
             double hp = b.hp;
             s.Run.enemies.ForEach(e => e.stun = 99);
             // The same blow on open ground and in the canyon.
-            typeof(Sim).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, new object[] { b, 10.0, false });
+            typeof(Railroad).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, new object[] { b, 10.0, false });
             Assert.AreEqual(14, hp - b.hp, 1e-6, "+40% in the canyon");
         }
 
@@ -273,7 +273,7 @@ namespace Ironclad.Tests
             Arrive(s, "outrider", 30);
             var near = s.Run.enemies.Where(e => e.z < 0).ToList();
             Assert.Greater(near.Count, 0);
-            foreach (var e in near) Assert.Less(-e.z, Content.SpawnRing * 0.5, "close in, out of the river");
+            foreach (var e in near) Assert.Less(-e.z, Roster.SpawnRing * 0.5, "close in, out of the river");
             Assert.AreEqual(2, s.OnBranch.Steel);
         }
 
@@ -281,7 +281,7 @@ namespace Ironclad.Tests
         public void TheDryLakeIsADuelForAnExtraSeal()
         {
             var plain = Quiet("gatling");
-            while (plain.Run.mile < Content.StationEvery) NextMile(plain);
+            while (plain.Run.mile < Roster.StationEvery) NextMile(plain);
             var b0 = RideOutBoss(plain);
             var s = Ground("drylake", "gatling");
             Assert.AreEqual(0, s.Run.queue.Count, "no riders");
@@ -289,7 +289,7 @@ namespace Ironclad.Tests
             Assert.AreEqual(1, s.Run.enemies.Count, "and no escort: it comes alone");
             Assert.AreEqual(b0.hpMax * 1.6, b.hpMax, b0.hpMax * 1e-6, "but 60% tougher");
             long seals = s.State.seals;
-            typeof(Sim).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, new object[] { b, b.hp * 2, false });
+            typeof(Railroad).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, new object[] { b, b.hp * 2, false });
             Assert.AreEqual(seals + 2, s.State.seals, "its own seal and one more");
             Assert.AreEqual(1, s.State.arenas);
         }
@@ -312,18 +312,18 @@ namespace Ironclad.Tests
                 for (var d = new System.IO.DirectoryInfo(start); d != null && dir == null; d = d.Parent)
                     if (System.IO.Directory.Exists(System.IO.Path.Combine(d.FullName, "Assets", "Resources", "UI", "Ic"))) dir = System.IO.Path.Combine(d.FullName, "Assets", "Resources", "UI", "Ic");
             Assert.IsNotNull(dir, "Assets/Resources/UI/Ic not found");
-            foreach (var b in Content.Branches) Assert.IsTrue(System.IO.File.Exists(System.IO.Path.Combine(dir, b.Icon + ".png")), b.Id + ": " + b.Icon);
-            Assert.AreEqual(Content.Branches.Count, Content.Branches.Select(b => b.Icon).Distinct().Count(), "no two branches share a sign");
+            foreach (var b in Roster.Branches) Assert.IsTrue(System.IO.File.Exists(System.IO.Path.Combine(dir, b.Icon + ".png")), b.Id + ": " + b.Icon);
+            Assert.AreEqual(Roster.Branches.Count, Roster.Branches.Select(b => b.Icon).Distinct().Count(), "no two branches share a sign");
         }
 
         [Test]
         public void AnOldSavesOfferOnTheLineIsLetGo()
         {
-            var g = GameState.New();
-            var s = new Sim(g); s.RealNow = () => 1_700_000_000;
+            var g = Waybill.New();
+            var s = new Railroad(g); s.WallClock = () => 1_700_000_000;
             s.StartRun();
             g.run.choice = "fitter"; g.run.junction = null; g.run.leg = null; g.run.boostKind = "nonsense"; g.run.boostMiles = 2;
-            g.Repair();
+            g.Tidy();
             Assert.AreEqual("", g.run.choice);
             Assert.IsNotNull(g.run.junction);
             Assert.AreEqual("", g.run.boostKind);

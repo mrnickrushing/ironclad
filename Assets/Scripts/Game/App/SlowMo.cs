@@ -5,7 +5,7 @@ namespace Ironclad.Game
     /// <summary>
     /// A moment of slow motion for the big beats (the Baron's carriage falling, the whistle): the whole fight, its
     /// rules and its pictures slow to <c>scale</c> and ease back over <c>seconds</c> of real time. Menus, the camera and
-    /// the music run on unscaled time, so only the fight is slowed. GameRoot ticks it every frame.
+    /// the music run on unscaled time, so only the fight is slowed. IroncladGame ticks it every frame.
     /// </summary>
     public static class SlowMo
     {

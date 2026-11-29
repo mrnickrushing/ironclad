@@ -47,6 +47,6 @@ __pycache__/
 /art-src/
 /Packages/packages-lock.json
 /ProjectSettings/Packages/com.unity.pipeline/
-Tools/CoreTests/bin/
-Tools/CoreTests/obj/
+Tools/RulesCheck/bin/
+Tools/RulesCheck/obj/
 mono_crash.*

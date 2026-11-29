@@ -29,10 +29,10 @@ What sets it apart: the defence isn't set up on a fixed map and left to run. The
   far ("PAST YOUR BEST").
 - **Stations** deal the cards again once free, then for gems.
 
-## Junctions (`Core/Sim.Line.cs`, `Content.Branches`)
-On miles 2 and 6 of every leg (`Content.JunctionMiles`) a junction is ahead: the switch starts on the main line and
+## Junctions (`Core/Railroad.Line.cs`, `Roster.Branches`)
+On miles 2 and 6 of every leg (`Roster.JunctionMiles`) a junction is ahead: the switch starts on the main line and
 the line offers two of its own branches (three after the telegraph office). The player throws the switch at any time
-before the train gets there (`Sim.Throw`); the train takes the branch when the mile ends (`TakeBranch`). A leg never
+before the train gets there (`Railroad.Throw`); the train takes the branch when the mile ends (`TakeBranch`). A leg never
 offers a branch already taken on it; trials have no junctions. Each line has its own pool (`RouteDef.Branches`: the salt
 flats have no cutting).
 
@@ -49,8 +49,8 @@ flats have no cutting).
 | Fitters' camp | 1 | Two guns get a free field level; the stop costs six seconds. |
 
 ### The boss's ground
-On the mile before every station (`Content.ArenaMile`, mile 9 of the leg) the line splits once more, and the station's
-mile, where the boss rides, is fought on the ground chosen (`BranchDef.Arena`, `Sim.Arena`). Every line offers these;
+On the mile before every station (`Roster.ArenaMile`, mile 9 of the leg) the line splits once more, and the station's
+mile, where the boss rides, is fought on the ground chosen (`BranchDef.Arena`, `Railroad.Arena`). Every line offers these;
 the panel's ribbon says CHOOSE THE GROUND.
 
 | Ground | What it does |
@@ -67,7 +67,7 @@ The route strip under the mile is a stretch of line: a rail with a gold run up t
 fork at each junction, each branch's sign in a disc (blue ahead, gold behind, red where the train is), the station's
 crown on red. Signs: cutting a mountain, trestle an arch, grade climbing arrows, water stop a drop, telegraph a radio
 tower, freight crates, gulch coins, fitters' camp a tent; box canyon crosshairs, river ford waves, dry lake a sun
-(`Tools/art/icons.py`). Tapping the strip opens a key to the signs on this leg (`Hud.ToggleLegend`); a hint asks once.
+(`Tools/art/icons.py`). Tapping the strip opens a key to the signs on this leg (`Cab.ToggleLegend`); a hint asks once.
 
 The run's screen keeps the middle to the fight: one slim row along the top (hull, pause and speed at the left; the
 mile, the leg's route strip and a line of help under it in the centre; scrip and steel at the right; gems stay off it),
@@ -77,12 +77,12 @@ paragraph). Checked at 2000x921 (iPhone) and 1600x1200 (iPad).
 
 The HUD shows the junction (one row a branch, THROW / THROWN, a ring for the time left) over the whistle, and the leg's
 route under the mile: a cell a mile, forks at the junctions, the branches taken. The country changes with the branch
-(`TrainView.Line.cs`): rock walls in the cutting (and the light goes down), the gorge and river under the trestle, red
+(`Consist.Line.cs`): rock walls in the cutting (and the light goes down), the gorge and river under the trestle, red
 canyon walls in the gulch, the siding and its stranded freight, the water tower, the telegraph office and its poles, the
 fitters' tents; for the boss's ground: dark walls with torches and the Baron's banners, the river with the raiders'
 boats drawn up by the causeway, white cracked salt with mesas on the horizon.
 
-## The firebox (`Core/Sim.Boiler.cs`)
+## The firebox (`Core/Railroad.Boiler.cs`)
 A mini-game in the run, optional. A needle sweeps the gauge (1.4 s each way, real time, so the same at any running
 speed); tapping STOKE while it is on the gold mark is a perfect shovel (+0.16 pressure), near it a good one (+0.09),
 anywhere else a clinker (-0.06). The mark moves after every perfect shovel. Above 0.55 pressure every gun fires faster,
@@ -139,5 +139,5 @@ station on a line is reached, and a weekly Game Center leaderboard of the furthe
 Center also keeps the furthest mile, miles rolled, raiders turned back, Best Fireman and Gulch Runner (every mile rolled
 through the gulch, `State.gulchMiles`). With AUTO on a finished run collects itself and the train sets off again.
 
-## Still to build
-A card in Ironhorse Frontier that points to this game once it has an App Store page.
+## Stands alone
+Ironclad doesn't link to, advertise or share code, art or sound with any other game.
