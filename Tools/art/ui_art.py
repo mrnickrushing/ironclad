@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Paints the interface art into Assets/Resources/UI/Fx: python3 -I Tools/art/ui_art.py
-The look: cut paper and stickers. Cream panels and bright candy buttons, every shape with a thick navy outline and a
-hard drop shadow. Buttons, badges and bars are painted in greys so the game tints them."""
+The look: riveted boiler plate. Squared plates with clipped corners, a dark iron edge, a thin brass rim inside it and
+brass rivets on the big plates, like the nameboards and builder's plates on a locomotive. Buttons, badges and bars are
+painted in greys so the game tints them."""
 import math, os
 from PIL import Image, ImageDraw, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "Assets", "Resources", "UI", "Fx")
 os.makedirs(OUT, exist_ok=True)
 S = 4                                   # supersampling
-INK = (46, 27, 18)
-PAPER, PAPER2 = (246, 231, 198), (228, 205, 160)
+INK = (38, 30, 26)                      # blackened iron
+PAPER, PAPER2 = (244, 232, 204), (226, 209, 172)
+BRASS, BRASS_HI, BRASS_LO = (196, 148, 62), (240, 206, 128), (120, 84, 30)
 
 
 def canvas(w, h): return Image.new("RGBA", (w * S, h * S), (0, 0, 0, 0))
@@ -17,33 +19,56 @@ def save(im, name, w, h): im.resize((w, h), Image.LANCZOS).save(os.path.join(OUT
 def rr(d, box, r, fill): d.rounded_rectangle([b * S for b in box], r * S, fill=fill)
 
 
-def slab(name, w, h, r, fill, lip=None, line=7, drop=7, shade=None, gloss=False):
-    """A rounded shape: hard shadow, ink outline, fill, an optional darker lip along the bottom (a button's edge)."""
+def clipped(d, box, cut, fill):
+    """A plate with its four corners clipped off (an octagon stretched to the box)."""
+    x0, y0, x1, y1 = box; c = max(0, cut)
+    pts = [(x0 + c, y0), (x1 - c, y0), (x1, y0 + c), (x1, y1 - c), (x1 - c, y1), (x0 + c, y1), (x0, y1 - c), (x0, y0 + c)]
+    d.polygon([(x * S, y * S) for x, y in pts], fill=fill)
+
+
+def rivet(d, cx, cy, r, grey=False):
+    """A domed rivet: a dark ring, the head, a highlight up and to the left."""
+    lo, mid, hi = ((70, 70, 70), (170, 170, 170), (245, 245, 245)) if grey else (BRASS_LO, BRASS, BRASS_HI)
+    d.ellipse([(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S], fill=lo + (255,))
+    d.ellipse([(cx - r + 1.2) * S, (cy - r + 1.2) * S, (cx + r - 1.2) * S, (cy + r - 1.6) * S], fill=mid + (255,))
+    d.ellipse([(cx - r * 0.55) * S, (cy - r * 0.6) * S, (cx - r * 0.05) * S, (cy - r * 0.1) * S], fill=hi + (255,))
+
+
+def plate(name, w, h, cut, fill, lip=None, line=7, drop=7, shade=None, rim=None, rivets=0, bevel=False):
+    """A clipped-corner plate: hard shadow, iron edge, an optional brass rim inside it, the face, an optional darker lip
+    along the bottom (a button's edge), rivets in the corners (their distance from the edge)."""
     im = canvas(w, h); d = ImageDraw.Draw(im)
-    rr(d, (2, 2 + drop, w - 2, h - 1), r, INK + (70,))                      # the shadow, straight down
-    rr(d, (2, 2, w - 2, h - 2 - drop), r, INK + (255,))                    # the outline
+    clipped(d, (2, 2 + drop, w - 2, h - 1), cut, INK + (80,))                 # the shadow, straight down
+    clipped(d, (2, 2, w - 2, h - 2 - drop), cut, INK + (255,))               # the iron edge
     inner = (2 + line, 2 + line, w - 2 - line, h - 2 - drop - line)
+    ic = max(0, cut - line * 0.6)
+    if rim:
+        clipped(d, inner, ic, rim + (255,))
+        inner = (inner[0] + 3, inner[1] + 3, inner[2] - 3, inner[3] - 3); ic = max(0, ic - 2)
     if lip:
-        rr(d, inner, r - line, lip + (255,))
-        rr(d, (inner[0], inner[1], inner[2], inner[3] - 9), r - line, fill + (255,))
+        clipped(d, inner, ic, lip + (255,))
+        clipped(d, (inner[0], inner[1], inner[2], inner[3] - 9), ic, fill + (255,))
     else:
-        rr(d, inner, r - line, fill + (255,))
-    if shade:                                                              # a band of the second paper tone along the bottom
-        m = canvas(w, h); md = ImageDraw.Draw(m); rr(md, inner, r - line, (255, 255, 255, 255))
-        band = canvas(w, h); bd = ImageDraw.Draw(band); bd.rectangle([0, int((inner[3] - 16) * S), w * S, h * S], fill=shade + (255,))
+        clipped(d, inner, ic, fill + (255,))
+    if shade:                                                                # the second paper tone along the bottom
+        m = canvas(w, h); clipped(ImageDraw.Draw(m), inner, ic, (255, 255, 255, 255))
+        band = canvas(w, h); ImageDraw.Draw(band).rectangle([0, int((inner[3] - 16) * S), w * S, h * S], fill=shade + (255,))
         im.paste(band, (0, 0), Image.composite(band, canvas(w, h), m).split()[3])
-    if gloss:
-        rr(d, (inner[0] + 9, inner[1] + 6, inner[2] - 9, inner[1] + 13), 4, (255, 255, 255, 110))
+    if bevel:                                                                # a machined top edge catching the light
+        d.rectangle([(inner[0] + ic + 2) * S, (inner[1] + 3) * S, (inner[2] - ic - 2) * S, (inner[1] + 7) * S], fill=(255, 255, 255, 120))
+    if rivets:
+        for cx, cy in ((rivets, rivets), (w - rivets, rivets), (rivets, h - drop - rivets), (w - rivets, h - drop - rivets)):
+            rivet(d, cx, cy, 5.5)
     save(im, name, w, h)
 
 
-slab("panel", 192, 192, 40, PAPER, shade=PAPER2, line=8, drop=9)
-slab("card", 128, 128, 26, (255, 255, 255), line=6, drop=0)               # a row inside a panel (tinted)
-slab("button", 160, 144, 36, (255, 255, 255), lip=(196, 196, 196), line=7, drop=6, gloss=True)
-slab("pill", 140, 132, 62, PAPER, line=7, drop=6)
-slab("tag", 96, 92, 26, PAPER, line=6, drop=5)
-slab("plate", 128, 120, 30, (255, 255, 255), line=6, drop=5)              # tinted slabs (the guide, toasts)
-slab("well", 64, 64, 20, (255, 255, 255), line=5, drop=0)                 # a bar's track / fill (tinted)
+plate("panel", 192, 192, 22, PAPER, shade=PAPER2, line=8, drop=9, rim=BRASS, rivets=26)
+plate("card", 128, 128, 12, (255, 255, 255), line=6, drop=0)               # a row inside a panel (tinted)
+plate("button", 160, 144, 18, (255, 255, 255), lip=(186, 186, 186), line=7, drop=6, bevel=True)
+plate("pill", 140, 132, 20, PAPER, line=7, drop=6, rim=BRASS)
+plate("tag", 96, 92, 12, PAPER, line=6, drop=5)
+plate("plate", 128, 120, 16, (255, 255, 255), line=6, drop=5, rivets=21)  # tinted slabs (the guide, toasts)
+plate("well", 64, 64, 8, (255, 255, 255), line=5, drop=0)                 # a bar's track / fill (tinted)
 
 # A round badge (tinted) and its plain disc.
 im = canvas(128, 136); d = ImageDraw.Draw(im)
@@ -51,16 +76,15 @@ d.ellipse([4 * S, 12 * S, 124 * S, 132 * S], fill=INK + (70,)); d.ellipse([4 * S
 d.ellipse([11 * S, 11 * S, 117 * S, 117 * S], fill=(196, 196, 196, 255)); d.ellipse([11 * S, 11 * S, 117 * S, 109 * S], fill=(255, 255, 255, 255))
 save(im, "badge", 128, 136)
 
-# The banner the harbour's name hangs on: a ribbon with swallow-tail ends (tinted).
+# The nameboard a screen's name is lettered on: a long plate with clipped ends and a bolt at each end (tinted; the
+# middle stretches, the 64 px ends keep their shape).
 im = canvas(256, 96); d = ImageDraw.Draw(im)
-def ribbon(off, col):
-    x0, x1, y0, y1 = 6, 250, 8 + off, 74 + off
-    pts = [(x0, y0), (x1, y0), (x1 - 22, (y0 + y1) / 2), (x1, y1), (x0, y1), (x0 + 22, (y0 + y1) / 2)]
-    d.polygon([(x * S, y * S) for x, y in pts], fill=col)
-ribbon(8, INK + (70,)); ribbon(0, INK + (255,))
-x0, x1, y0, y1 = 20, 236, 15, 67
-d.polygon([(p[0] * S, p[1] * S) for p in [(x0, y0), (x1, y0), (x1 - 15, 41), (x1, y1), (x0, y1), (x0 + 15, 41)]], fill=(255, 255, 255, 255))
-d.polygon([(p[0] * S, p[1] * S) for p in [(x0 + 5, y1 - 9), (x1 - 5, y1 - 9), (x1, y1), (x0, y1)]], fill=(205, 205, 205, 255))
+clipped(d, (6, 14, 250, 86), 16, INK + (80,))
+clipped(d, (6, 6, 250, 78), 16, INK + (255,))
+clipped(d, (13, 13, 243, 71), 11, (150, 150, 150, 255))                   # a darker frame line inside the iron
+clipped(d, (17, 17, 239, 67), 8, (255, 255, 255, 255))
+d.rectangle([21 * S, 58 * S, 235 * S, 67 * S], fill=(212, 212, 212, 255))     # the board's lower edge, in shade
+for cx in (32, 224): rivet(d, cx, 42, 6.5, grey=True)
 save(im, "ribbon", 256, 96)
 
 # The coin (scrip): gold, with a star stamped on it.
@@ -87,14 +111,16 @@ d.polygon([(28 * S, 56 * S), (100 * S, 56 * S), (114 * S, 92 * S), (14 * S, 92 *
 d.line([(40 * S, 46 * S), (88 * S, 46 * S)], fill=(232, 240, 248, 255), width=3 * S)
 save(im, "steel", 128, 132)
 
-# The gem: a cut stone in sea-glass purple.
+# The gem: an emerald-cut stone, step facets, in deep amethyst.
 im = canvas(128, 132); d = ImageDraw.Draw(im)
 def poly(pts, col, off=0): d.polygon([(x * S, (y + off) * S) for x, y in pts], fill=col)
-outer = [(28, 10), (100, 10), (124, 44), (64, 122), (4, 44)]
-poly(outer, INK + (80,), 6); poly(outer, INK + (255,))
-poly([(33, 18), (95, 18), (113, 44), (15, 44)], (176, 150, 255, 255)); poly([(15, 44), (113, 44), (64, 110)], (123, 97, 255, 255))
-poly([(47, 44), (81, 44), (64, 110)], (150, 126, 255, 255)); poly([(47, 18), (81, 18), (81, 44), (47, 44)], (214, 200, 255, 255))
-poly([(15, 44), (47, 44), (64, 110)], (98, 74, 224, 255))
+def octo(x0, y0, x1, y1, c): return [(x0 + c, y0), (x1 - c, y0), (x1, y0 + c), (x1, y1 - c), (x1 - c, y1), (x0 + c, y1), (x0, y1 - c), (x0, y0 + c)]
+poly(octo(10, 14, 118, 122, 26), INK + (80,), 6); poly(octo(10, 14, 118, 122, 26), INK + (255,))
+poly(octo(17, 21, 111, 115, 22), (88, 46, 150, 255))                       # the outer step, in shadow
+poly(octo(17, 21, 111, 60, 22)[:3] + [(111, 60), (17, 60)] + octo(17, 21, 111, 60, 22)[7:], (168, 112, 230, 255))   # its lit top
+poly(octo(30, 34, 98, 102, 14), (122, 70, 196, 255))                       # the second step
+poly(octo(42, 46, 86, 90, 8), (150, 98, 222, 255))                         # the table
+poly([(46, 50), (82, 50), (78, 58), (50, 58)], (226, 200, 255, 255))       # light on the table
 save(im, "gem", 128, 132)
 
 # The star for milestones.

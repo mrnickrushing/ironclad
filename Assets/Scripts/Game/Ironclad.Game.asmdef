@@ -22,7 +22,7 @@
         {
             "name": "com.revenuecat.purchases-unity",
             "expression": "5.0.0",
-            "define": "REELEMPIRE_REVENUECAT"
+            "define": "IRONCLAD_REVENUECAT"
         }
     ],
     "noEngineReferences": false

@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace Ironclad.Game
 {
     /// <summary>
-    /// What covers the launch while the harbour is built behind it: the game's key picture, its name, a progress bar
+    /// What covers the launch while the line is built behind it: the game's key picture, its name, a progress bar
     /// with an aircraft riding it, a tip, and the Rushing Technologies logo (every game's loading screen carries it).
     /// GameRoot moves <see cref="Progress"/> as it builds; the screen fades once it is told it's done and has been
     /// up long enough to be read.

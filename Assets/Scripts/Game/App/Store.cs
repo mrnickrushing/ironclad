@@ -27,7 +27,7 @@ namespace Ironclad.Game
 
     /// <summary>
     /// Buying things. On an iPhone or iPad (development builds too) purchases go through the App Store by way of
-    /// RevenueCat (the package defines REELEMPIRE_REVENUECAT; see docs/STORE.md; TestFlight uses the sandbox). In the
+    /// RevenueCat (the package defines IRONCLAD_REVENUECAT; see docs/STORE.md; TestFlight uses the sandbox). In the
     /// Editor a test store grants at once so the shop can be tried; a device without a working store sells nothing,
     /// never gives for free.
     /// Every grant goes through <see cref="Sim.Grant"/>, once per App Store transaction, and a purchase is noted
@@ -41,7 +41,7 @@ namespace Ironclad.Game
             get
             {
                 if (_store != null) return _store;
-#if REELEMPIRE_REVENUECAT
+#if IRONCLAD_REVENUECAT
                 _store = RevenueCatStore.Configured && !Application.isEditor ? RevenueCatStore.Create() : (IStore)new TestStore();
 #else
                 _store = new TestStore();
@@ -149,7 +149,7 @@ namespace Ironclad.Game
         public void Identify(string appUserId) { }
     }
 
-#if REELEMPIRE_REVENUECAT
+#if IRONCLAD_REVENUECAT
     /// <summary>
     /// App Store purchases through RevenueCat. The product ids are <see cref="Sim.Products"/>; the game buys and
     /// restores by product id, so RevenueCat needs no entitlements or offerings.

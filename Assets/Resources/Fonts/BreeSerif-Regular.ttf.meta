@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 428ace4d650752845b3fb56acfd05eda
+guid: c81297fc22838a5eb98fc19a0555149d
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Fredoka
+  - Bree Serif
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

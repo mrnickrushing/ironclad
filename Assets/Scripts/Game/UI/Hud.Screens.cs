@@ -554,8 +554,8 @@ namespace Ironclad.Game
             "Cannon, cart and a horse: Quaternius, CC0. The raiders and riflemen: Cowboy by mastjie, CC0. Water tower: Kay Lousberg, CC0.\n" +
             "Galloping horse: jeremy, CC BY 3.0. Gatling gun: Zsky, CC BY 3.0. Carriage: Jie gu, CC BY 3.0. Dynamite: Neko, CC BY 3.0.\n" +
             "Minecart: Hunter Paramore, CC BY 3.0. Wild West Cart: Anonymous, CC BY 3.0. Saloon, wagon and windmill: Poly by Google, CC BY 3.0. (poly.pizza)\n\n" +
-            "<b>Fonts</b>\nLilita One by Juan Montoreano and Fredoka by Milena Brandão and Hafontia, SIL Open Font License.\n\n" +
-            "<b>Sound</b>\nInterface sounds: Kenney, CC0. The music and the sounds of the fight are made for the game.\n\n<b>Icons</b>\nFont Awesome Free by Fonticons, Inc. (fontawesome.com), CC BY 4.0.\n\n<b>Sky</b>\nPoly Haven, CC0.\n\nThank you for playing.";
+            "<b>Fonts</b>\nPatua One and Bree Serif by TypeTogether, SIL Open Font License.\n\n" +
+            "<b>Sound</b>\nThe interface sounds, the sounds of the fight and the music are all made for this game.\n\n<b>Icons</b>\nFont Awesome Free by Fonticons, Inc. (fontawesome.com), CC BY 4.0.\n\n<b>Sky</b>\nPoly Haven, CC0.\n\nThank you for playing.";
 
         void ShowCredits()
         {

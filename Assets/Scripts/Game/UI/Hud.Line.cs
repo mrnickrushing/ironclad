@@ -324,7 +324,7 @@ namespace Ironclad.Game
             _psi = Ui.Label("P", b, "", 14, Ui.Ink); _psi.gameObject.SetActive(false);      // the gauge says it; the number was noise
 
             // What the fire is doing, in words: the reason to stoke at all.
-            _fireLabel = Ui.Label("Eff", b, "", 22, Ui.Ink); _fireLabel.rectTransform.Place(Vector2.zero, Vector2.zero, new Vector2(46, 194), new Vector2(FireW - 62, 30));
+            _fireLabel = Ui.Label("Eff", b, "", 22, Ui.Ink); _fireLabel.rectTransform.Place(Vector2.zero, Vector2.zero, new Vector2(46, 194), new Vector2(FireW - 84, 30));      // clear of the plate's corner rivet
             _fireLabel.resizeTextForBestFit = true; _fireLabel.resizeTextMinSize = 12; _fireLabel.resizeTextMaxSize = 22;
             _fireLabel.verticalOverflow = VerticalWrapMode.Truncate;      // one line, shrunk to fit inside the box
 

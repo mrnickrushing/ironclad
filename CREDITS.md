@@ -18,10 +18,10 @@ in the game (MORE, Credits).
 - **Poly by Google** (CC BY 3.0, poly.pizza): Saloon, Wagon, Windmill.
 
 ## Fonts
-Lilita One by Juan Montoreano and Fredoka by Milena Brandão and Hafontia, SIL Open Font License.
+Patua One and Bree Serif by TypeTogether, SIL Open Font License.
 
 ## Sound
-Interface sounds: Kenney, CC0. The sounds of the fight are made by the game itself; the music is written for the game
+Interface sounds: made for this game with Seed Audio (Higgsfield). The sounds of the fight are made by the game itself; the music is written for the game
 (`Tools/art/music.py`).
 
 ## Icons
