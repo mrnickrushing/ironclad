@@ -44,9 +44,16 @@ L = json.loads(read("docs/appstore/listing.json"))
 failed = []
 
 
+ONLY = [o.strip() for o in os.environ.get("LISTING_ONLY", "").split(",") if o.strip()]
+
+
 def section(name):
-    """Runs one part of the listing; a failure is reported and the rest still runs."""
+    """Runs one part of the listing; a failure is reported and the rest still runs. With LISTING_ONLY (names, comma
+    separated, e.g. "screenshots") only the sections whose names start with one of them run."""
     def wrap(fn):
+        if ONLY and not any(name.startswith(o) for o in ONLY):
+            print("== skipped:", name)
+            return fn
         print("==", name)
         try:
             fn()
@@ -227,6 +234,9 @@ def upload(set_id, name, data):
 
 @section("screenshots")
 def _():
+    if not VLOC:     # the description section was skipped (LISTING_ONLY): find the localization without changing it
+        loc = next((x for x in pages("/v1/appStoreVersions/%s/appStoreVersionLocalizations" % VERSION["id"]) if x["attributes"]["locale"] == L["locale"]), None)
+        if loc: VLOC.append(loc["id"])
     if not VLOC:
         raise SystemExit("no version localization")
     sets = pages("/v1/appStoreVersionLocalizations/%s/appScreenshotSets" % VLOC[0])
