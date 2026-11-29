@@ -188,10 +188,19 @@ def main():
         # Apple is still processing (its checksum can be missing until then) or that already matches.
         stale = state in ("FAILED", "AWAITING_UPLOAD") or (checksum and checksum != hashlib.md5(png).hexdigest())
         if not have_shot or stale:
+            locked = False
             if have_shot:
-                call("DELETE", "/v1/inAppPurchaseAppStoreReviewScreenshots/" + shot["data"]["id"])
-            upload_screenshot(iap, png)
-            print("  review screenshot (%d bytes)" % len(png))
+                try:
+                    call("DELETE", "/v1/inAppPurchaseAppStoreReviewScreenshots/" + shot["data"]["id"])
+                except SystemExit as e:
+                    # Apple locks a review screenshot once it has been seen in review; only the website can swap it.
+                    if "MEDIA_ASSET_DELETE_NOT_ALLOWED" not in str(e):
+                        raise
+                    locked = True
+                    print("  review screenshot is locked by Apple (replace it on App Store Connect)")
+            if not locked:
+                upload_screenshot(iap, png)
+                print("  review screenshot (%d bytes)" % len(png))
         elif state != "COMPLETE":
             print("  review screenshot still processing (%s)" % state)
 
