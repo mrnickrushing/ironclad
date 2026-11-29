@@ -13,7 +13,7 @@ import sys
 from collections import namedtuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from connect import Connect, doc, md5  # noqa: E402
+from connect import ApiError, Connect, doc, md5  # noqa: E402
 
 Product = namedtuple("Product", "pid kind usd title blurb")
 CATALOGUE = [
@@ -78,8 +78,13 @@ class Shelf:
                           {"inAppPurchaseV2": {"type": "inAppPurchases", "id": iap}})
             print("   wording added")
         elif (en["attributes"].get("name"), en["attributes"].get("description")) != (p.title, p.blurb):
-            self.api.patch("/v1/inAppPurchaseLocalizations", "inAppPurchaseLocalizations", en["id"], {"name": p.title, "description": p.blurb})
-            print("   wording brought up to date")
+            try:
+                self.api.patch("/v1/inAppPurchaseLocalizations", "inAppPurchaseLocalizations", en["id"], {"name": p.title, "description": p.blurb})
+                print("   wording brought up to date")
+            except ApiError as e:
+                if e.status != 409 or "UNMODIFIABLE" not in str(e.body):
+                    raise
+                print("   wording is locked by Apple in this state (change it on App Store Connect); left as it is")
 
     def price(self, iap, p):
         schedule = self.api.get("/v2/inAppPurchases/%s/iapPriceSchedule?include=manualPrices" % iap, missing_ok=True)

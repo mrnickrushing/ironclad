@@ -6,7 +6,8 @@
 
 Game Center is switched on for the app if needed. Then every board and award is checked in turn: the item (ids as
 Game/Platform/FrontierBoards.cs reports them), a version of it, its en-US words (updated when the file changes) and its picture
-(docs/appstore/gamecenter/*.png, drawn by Tools/art/gc_plates.py; one that failed or never arrived is sent again).
+(docs/appstore/gamecenter/*.png, drawn by Tools/art/gc_plates.py; one that failed, never arrived or has been redrawn
+is sent again).
 Uses Apple's v2 Game Center resources. New items work in TestFlight at once and go live with the next app version.
 """
 import datetime
@@ -15,7 +16,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from connect import Connect, Steps, doc  # noqa: E402
+from connect import ApiError, Connect, Steps, doc  # noqa: E402
 
 
 def next_monday():
@@ -78,11 +79,22 @@ class Frontier:
                 self.api.patch("/v2/" + kind.texts, kind.texts, en["id"], stale)
                 print("  words updated:", ", ".join(sorted(stale)))
         pic = (self.api.get("/v2/%s/%s/image" % (kind.texts, en["id"]), missing_ok=True) or {}).get("data")
-        if pic and ((pic.get("attributes") or {}).get("assetDeliveryState") or {}).get("state") in ("FAILED", "AWAITING_UPLOAD"):
+        png = doc("docs/appstore/" + entry["image"])
+        shown = (pic or {}).get("attributes") or {}
+        if pic and (shown.get("assetDeliveryState") or {}).get("state") in ("FAILED", "AWAITING_UPLOAD"):
             self.api.delete("/v2/%s/%s" % (kind.pictures, pic["id"]))
             pic = None
+        elif pic and shown.get("fileSize") not in (None, len(png)):
+            # The picture was redrawn (docs/appstore/gamecenter changed): the old one goes, unless Apple has locked it.
+            try:
+                self.api.delete("/v2/%s/%s" % (kind.pictures, pic["id"]))
+                pic = None
+                print("  old picture removed")
+            except ApiError as e:
+                if e.status != 409:
+                    raise
+                print("  picture is locked by Apple in this state (replace it on App Store Connect)")
         if not pic:
-            png = doc("docs/appstore/" + entry["image"])
             self.api.send_file("/v2/" + kind.pictures, kind.pictures, {"fileName": os.path.basename(entry["image"]), "fileSize": len(png)},
                                {"localization": {"type": kind.texts, "id": en["id"]}}, png, "/v2/" + kind.pictures, checksum=False)
             print("  picture sent (%d bytes)" % len(png))
