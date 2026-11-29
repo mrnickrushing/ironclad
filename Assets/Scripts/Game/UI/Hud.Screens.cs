@@ -500,7 +500,7 @@ namespace Ironclad.Game
             y = Entry(y, Ui.Ic("bolt"), Ui.Ink, "Battery saver", FrameBudget.BatterySaver ? "On: 30 frames a second, a cooler phone" : "Off: 60 frames a second", FrameBudget.BatterySaver ? "TURN OFF" : "TURN ON", Ui.Blue, () => { FrameBudget.BatterySaver = !FrameBudget.BatterySaver; again(); });
             y = Entry(y, Ui.Ic("vibrate"), Ui.Ink, "Vibration", Haptics.On ? "On: a tap you can feel" : "Off", Haptics.On ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Haptics.On = !Haptics.On; again(); });
             y = Entry(y, Ui.Ic("bell"), Ui.Ink, "Reminders", Reminders.On ? "On: when the depot is full, the train is waiting, or today's gift is ready" : "Off", Reminders.On ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Reminders.On = !Reminders.On; again(); });
-            y = Entry(y, Ui.Ic("chart"), Ui.Ink, "Anonymous play statistics", (Telemetry.Sharing ? "On" : "Off") + ": where players get stuck. Nothing about you, no tracking.", Telemetry.Sharing ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Telemetry.Sharing = !Telemetry.Sharing; again(); });
+            y = Entry(y, Ui.Ic("chart"), Ui.Ink, "Anonymous play statistics", (Telemetry.Sharing ? "On" : "Off") + ": your progress, device, system and language, under a random id. Never your name or account.", Telemetry.Sharing ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Telemetry.Sharing = !Telemetry.Sharing; again(); });
 
             y = Heading(y, "YOUR ACCOUNT");
             if (!AppleAccount.SignedIn)
@@ -519,14 +519,14 @@ namespace Ironclad.Game
             y = Entry(y, Ui.Ic("lock"), Ui.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Ui.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Ui.Ic("bell"), Ui.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Ui.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Ui.Blue, ShowCredits);
-            y = Entry(y, Ui.Ic("trash"), Ui.Ink, "Delete account and start over", "Erases your progress on this device and in your iCloud, and signs you out. Purchases made once can be restored.", "DELETE", Ui.Coral, AskDelete);
+            y = Entry(y, Ui.Ic("trash"), Ui.Ink, "Delete account and start over", "Erases your progress here and in your iCloud, and signs you out. Game Center scores stay on Game Center.", "DELETE", Ui.Coral, AskDelete);
             var v = Ui.Label("V", _list, "Ironclad  " + Application.version + "  ·  Rushing Technologies", 24, Ui.Dim, TextAnchor.MiddleCenter, false); v.rectTransform.Band(true, y, 50);
             EndList(-y + 60);
         }
 
         void AskDelete()
         {
-            Confirm("DELETE EVERYTHING?", "Your steel, wagons, workshop, seals and gems are erased from this device and from your iCloud, and you are signed out. This can't be undone.\n\nThings bought once (not gems) can be restored from the shop.",
+            Confirm("DELETE EVERYTHING?", "Your steel, wagons, workshop, seals and gems are erased here and from your iCloud, and you are signed out. This can't be undone.\n\nThings bought once (not gems) can be restored. Game Center keeps your scores.",
                 "DELETE", Ui.Coral, () =>
                 {
                     AppleAccount.SignOut(); Telemetry.Forget(); GameCenter.Forget();
