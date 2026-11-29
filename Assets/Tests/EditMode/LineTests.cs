@@ -148,6 +148,27 @@ namespace Ironclad.Tests
         }
 
         [Test]
+        public void TheEndOfTheRunSaysWhatEachBranchPaid()
+        {
+            var s = Take("grade");
+            NextMile(s); NextMile(s);
+            Assert.IsNull(s.OnBranch, "the grade is two miles");
+            double extra = (Sim.MileSteel(s.Route, 3) + Sim.MileSteel(s.Route, 4)) * s.SteelMult;
+            Assert.AreEqual(extra, s.Run.branchSteel.Single(t => t.id == "grade").v, 1e-6, "the half of the grade's double pay the main line wouldn't have given");
+            StringAssert.StartsWith("from the branches: Grade +", s.RoutePaid);
+            StringAssert.StartsWith("Grade: +", s.RouteStory);
+
+            var w = Take("water");
+            StringAssert.Contains("Water Stop: mended the train", w.RouteStory);
+            Assert.IsNull(w.RoutePaid, "a branch that pays nothing extra leaves the steel line alone");
+
+            var main = Take(Content.MainLine);
+            Assert.IsNull(main.RouteStory);
+            Assert.AreEqual("Main line all the way. The Grade pays double steel", main.RoutePaid);
+            Assert.IsNull(Quiet("gatling").RoutePaid, "no junction passed yet: nothing to say");
+        }
+
+        [Test]
         public void TheWaterStopMendsEverythingAndRaidersWaitThere()
         {
             var s = Quiet("gatling");

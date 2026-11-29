@@ -60,7 +60,8 @@ The project was started from Reel Empire (`~/reelempire`): the platform code (`G
   ring, fires on it and its neighbours after `Windup`; the whistle spoils it, `Spoiled`); the Mending Wagon (heals
   raiders within 12 m). Each has a `Hint` shown while it rides. Junctions on miles 2 and 6 of each leg (`Core/Sim.Line.cs`,
   `Content.Branches`, `RouteDef.Branches`, `Sim.Throw`, `TakeBranch`; `run.junction`/`switchTo`/`leg`, the branch
-  ridden is `boostKind`/`boostMiles`, `Sim.OnBranch`, `MileLength`): main line, cutting, trestle, grade, water stop,
+  ridden is `boostKind`/`boostMiles`, `Sim.OnBranch`, `MileLength`; what each branch paid over the main line is booked in
+  `run.branchSteel`/`branchScrip`/`rode` and shown at the end as `RoutePaid` (under the steel) and `RouteStory` (WHY?)): main line, cutting, trestle, grade, water stop,
   telegraph, freight, gulch, fitters' camp; on mile 9 of each leg the boss's ground (`Content.ArenaMile`, `BranchDef.Arena`,
   `Sim.Arena`: box canyon, river ford, dry lake duel). First runs: `SlowMo.Hold` at the first junction, `Hud.HandTarget`
   points at the lever and then the fire door. Boards `ironclad.board.fireman` (`State.bestChain`) and
