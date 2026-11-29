@@ -227,9 +227,15 @@ def upload(set_id, name, data):
                                      headers={h["name"]: h["value"] for h in op.get("requestHeaders", [])})
         with urllib.request.urlopen(req) as r:
             r.read()
-    call("PATCH", "/v1/appScreenshots/" + shot["id"], {"data": {
-        "type": "appScreenshots", "id": shot["id"],
-        "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
+    try:
+        call("PATCH", "/v1/appScreenshots/" + shot["id"], {"data": {
+            "type": "appScreenshots", "id": shot["id"],
+            "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
+    except SystemExit as e:
+        # A commit that got a 500 can still have gone through; the retry then hears "already Completed/Approved".
+        if "409" not in str(e) or "already" not in str(e):
+            raise
+        print("  %s: committed on the first try" % name)
 
 
 @section("screenshots")
