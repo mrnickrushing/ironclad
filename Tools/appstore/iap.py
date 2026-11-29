@@ -122,7 +122,13 @@ class Shelf:
                 if state != "COMPLETE":
                     print("   review picture: Apple is still processing it (%s)" % state)
                 return
-            self.api.delete("/v1/inAppPurchaseAppStoreReviewScreenshots/" + current["id"])
+            try:
+                self.api.delete("/v1/inAppPurchaseAppStoreReviewScreenshots/" + current["id"])
+            except ApiError as e:
+                if e.status != 409:
+                    raise
+                print("   review picture is locked by Apple in this state (replace it on App Store Connect); left as it is")
+                return
         self.api.send_file("/v1/inAppPurchaseAppStoreReviewScreenshots", "inAppPurchaseAppStoreReviewScreenshots",
                            {"fileName": "iap_review.png", "fileSize": len(png)},
                            {"inAppPurchaseV2": {"type": "inAppPurchases", "id": iap}},
