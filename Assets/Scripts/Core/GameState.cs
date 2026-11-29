@@ -222,6 +222,8 @@ namespace Ironclad.Core
             if (run != null && (run.cars == null || run.cars.Count == 0)) run = null;
             if (run != null)
             {
+                // A run route can outlive the current campaign selection, but it must still be a valid content index.
+                run.route = Math.Max(0, Math.Min(run.route, Content.Routes.Count - 1));
                 if (run.enemies == null) run.enemies = new List<EnemyState>();
                 if (run.shells == null) run.shells = new List<Shell>();
                 if (run.queue == null) run.queue = new List<string>();

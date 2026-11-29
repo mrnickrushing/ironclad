@@ -37,6 +37,20 @@ namespace Ironclad.Tests
             Assert.IsNull(b.Run);
             Assert.IsTrue(b.StartRun());
         }
+
+        [TestCase(-5)]
+        [TestCase(999)]
+        public void DamagedRunRouteIsRepairedBeforeSimulationUsesIt(int route)
+        {
+            var state = GameState.New();
+            state.run = new RunState { route = route };
+            state.run.cars.Add(new CarState { type = "engine" });
+
+            state.Repair();
+            var sim = new Sim(state);
+            Assert.That(state.run.route, Is.InRange(0, Content.Routes.Count - 1));
+            Assert.DoesNotThrow(() => { var ignored = sim.Route; var ignoredMile = sim.ExpressMile; });
+        }
     }
 }
 #endif
