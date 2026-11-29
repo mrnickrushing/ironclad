@@ -342,6 +342,24 @@ namespace Ironclad.Game
         }
     }
 
+    /// <summary>On a rect spread over its parent: scales everything in it down, about the centre, until a block of
+    /// <see cref="Need"/> units (centred) fits with a margin to spare. Never scales up.</summary>
+    public sealed class FitsInside : MonoBehaviour
+    {
+        public Vector2 Need;
+        public float Margin = 14;
+        Vector2 _seen;
+
+        void LateUpdate()
+        {
+            var size = ((RectTransform)transform).rect.size;
+            if (size == _seen || Need.x <= 0 || Need.y <= 0) return;
+            _seen = size;
+            float s = Mathf.Min(1f, Mathf.Min((size.x - 2 * Margin) / Need.x, (size.y - 2 * Margin) / Need.y));
+            transform.localScale = new Vector3(s, s, 1);
+        }
+    }
+
     /// <summary>Keeps its rect inside the screen's safe area, clear of the notch, the island and the home bar.</summary>
     public sealed class InsideBezel : MonoBehaviour
     {

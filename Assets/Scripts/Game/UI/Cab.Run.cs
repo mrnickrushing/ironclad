@@ -483,8 +483,12 @@ namespace Ironclad.Game
         {
             var s = S; var r = s.Run;
             var dim = Plates.Swatch("Dim", _face, new Color(0.14f, 0.07f, 0.04f, 0.5f)); dim.raycastTarget = true; dim.rectTransform.Spread();
-            var panel = Plates.Painted("Over", _face, "panel", Color.white, 60); panel.raycastTarget = true;
-            var p = panel.rectTransform; p.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(1040, 900));
+            dim.rectTransform.offsetMin = new Vector2(-600, -600); dim.rectTransform.offsetMax = new Vector2(600, 600);   // past the safe area, to the screen's edges
+            // The card is 900 tall and its ribbon rises 50 above it: on a phone, once the home bar's inset is taken off, that
+            // is more than the screen. A holder scales the whole card to fit and the card sits centred, ribbon and all.
+            var fit = Plates.Rect("Fit", _face); fit.Spread(); fit.gameObject.AddComponent<FitsInside>().Need = new Vector2(1040, 950);
+            var panel = Plates.Painted("Over", fit, "panel", Color.white, 60); panel.raycastTarget = true;
+            var p = panel.rectTransform; p.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -25), new Vector2(1040, 900));
             if (_overShownFor != r.time) { _overShownFor = r.time; panel.gameObject.AddComponent<SpringIn>(); if (!r.trial) FrontierBoards.ReportRun(r.mile); }
             var ribbon = Plates.Nameboard("R", p, Plates.Coral); ribbon.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(700, 116));
             var t = Plates.Lettering("T", ribbon.transform, "END OF THE LINE", 50, Color.white); t.rectTransform.Spread(); t.rectTransform.offsetMin = new Vector2(40, 24); t.rectTransform.offsetMax = new Vector2(-40, 0); t.Inked(2.5f);
