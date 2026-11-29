@@ -1,8 +1,137 @@
-:root{--bg:#eef2f6;--ink:#17212b;--soft:#5b6875;--accent:#1668c4;--card:#ffffff}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d141b;--ink:#e6edf3;--soft:#9aa9b8;--accent:#f5b942;--card:#16212c}}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-main{max-width:720px;margin:0 auto;padding:32px 16px 64px}
-h1{font-size:30px;margin:.2em 0}h2{font-size:20px;margin-top:1.8em;color:var(--accent)}
-.card{background:var(--card);border-radius:14px;padding:18px 20px;margin:18px 0}
-a{color:var(--accent)}p.small{color:var(--soft);font-size:14px}
-img.icon{width:112px;height:112px;border-radius:25px;display:block;margin:8px 0 12px}
+/* Ironclad's pages: a frontier railway timetable. Iron nameboard, parchment notices, oxblood rules, brass tickets. */
+@font-face { font-family: "Patua One"; src: url("fonts/PatuaOne-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Bree Serif"; src: url("fonts/BreeSerif-Regular.ttf") format("truetype"); font-display: swap; }
+
+:root {
+  --parchment: #efdfba;
+  --sheet: #f8ecd0;
+  --ink: #2e1b12;
+  --faded: #6b5443;
+  --oxblood: #8e2a1e;
+  --brass: #b8862b;
+  --iron: #2b211c;
+  --cream: #f6e2b0;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--iron); }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 18px/1.62 "Bree Serif", Georgia, serif;
+  background:
+    repeating-linear-gradient(0deg, rgba(120, 84, 40, 0.035) 0 2px, transparent 2px 5px),
+    radial-gradient(ellipse at 50% 0%, #f6e8c8 0%, var(--parchment) 60%, #e3cfa3 100%);
+  min-height: 100vh;
+}
+
+/* The nameboard: an iron band with brass rivets along both edges. */
+.nameboard {
+  background:
+    radial-gradient(circle at 14px 12px, #d9a948 0 3px, #6e4c16 3.5px 4.5px, transparent 5px) 0 0 / 56px 100% repeat-x,
+    radial-gradient(circle at 14px calc(100% - 12px), #d9a948 0 3px, #6e4c16 3.5px 4.5px, transparent 5px) 0 0 / 56px 100% repeat-x,
+    linear-gradient(180deg, #3a2d25 0%, var(--iron) 55%, #1e1713 100%);
+  border-bottom: 4px solid var(--brass);
+  color: var(--cream);
+  padding: 34px 20px 30px;
+  text-align: center;
+}
+.nameboard a { color: inherit; text-decoration: none; }
+.nameboard .title {
+  font: 46px/1.05 "Patua One", Georgia, serif;
+  letter-spacing: 0.06em;
+  margin: 0;
+  text-shadow: 0 3px 0 #120c09;
+}
+.nameboard .line {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 3px 18px;
+  font: 17px/1.4 "Patua One", Georgia, serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff3d6;
+  background: var(--oxblood);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+}
+
+main { max-width: 760px; margin: 0 auto; padding: 28px 18px 60px; }
+
+.banner {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 3px solid var(--iron);
+  outline: 2px solid var(--brass);
+  outline-offset: -8px;
+  margin: 6px 0 26px;
+}
+
+.badge { display: flex; gap: 18px; align-items: center; margin: 4px 0 22px; }
+.badge img { width: 96px; height: 96px; border-radius: 22px; border: 3px solid var(--iron); flex: none; }
+.badge p { margin: 0; font-size: 20px; }
+
+/* A notice pinned up at the depot: a sheet with a double oxblood rule. */
+.notice {
+  background: var(--sheet);
+  border: 2px solid var(--oxblood);
+  box-shadow: 0 0 0 4px var(--sheet), 0 0 0 5px var(--oxblood), 0 6px 14px rgba(46, 27, 18, 0.18);
+  padding: 20px 24px 8px;
+  margin: 30px 5px;
+}
+.notice h2 {
+  font: 23px/1.25 "Patua One", Georgia, serif;
+  color: var(--oxblood);
+  margin: 0 0 8px;
+  letter-spacing: 0.02em;
+}
+.notice h2 .no { color: var(--brass); margin-right: 10px; }
+.notice p, .notice li { margin: 0 0 14px; }
+.notice ul { padding-left: 22px; margin: 0 0 14px; }
+
+.dated { color: var(--faded); font-size: 16px; text-align: center; margin: 0 0 8px; }
+
+/* The timetable on the home page: what makes the line. */
+.timetable { width: 100%; border-collapse: collapse; margin: 0 0 14px; }
+.timetable th, .timetable td { text-align: left; vertical-align: top; padding: 10px 8px; border-top: 1px dashed #b99a6a; }
+.timetable tr:first-child th, .timetable tr:first-child td { border-top: 0; }
+.timetable th { font: 18px/1.4 "Patua One", Georgia, serif; color: var(--oxblood); white-space: nowrap; width: 9.5em; }
+
+a { color: var(--oxblood); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+/* Tickets: brass-edged stubs with notched ends. */
+.tickets { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 34px 0 8px; }
+.ticket {
+  display: inline-block;
+  padding: 10px 26px;
+  font: 18px/1.3 "Patua One", Georgia, serif;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  background: linear-gradient(180deg, #f3cf7d, #d9a948);
+  text-decoration: none;
+  -webkit-mask: radial-gradient(circle 8px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 8px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 8px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 8px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+.ticket:hover, .ticket:focus-visible { background: linear-gradient(180deg, #f8dc98, #e2b759); }
+
+footer { text-align: center; color: var(--faded); font-size: 15px; padding: 0 18px 40px; }
+
+/* After dark: the line at night, lamplit. */
+@media (prefers-color-scheme: dark) {
+  :root { --sheet: #1d2438; --ink: #efe3c8; --faded: #a99f8c; --oxblood: #e0775f; --parchment: #141a2b; }
+  body { background: radial-gradient(ellipse at 50% 0%, #26304a 0%, #141a2b 70%); }
+  .notice { box-shadow: 0 0 0 4px var(--sheet), 0 0 0 5px var(--oxblood), 0 6px 16px rgba(0, 0, 0, 0.45); }
+  .timetable th, .timetable td { border-top-color: #4a5370; }
+  .ticket { color: #2e1b12; }
+}
+
+@media (max-width: 560px) {
+  body { font-size: 17px; }
+  .nameboard .title { font-size: 36px; }
+  .timetable th { white-space: normal; width: 7em; }
+  .notice { padding: 16px 16px 4px; }
+}

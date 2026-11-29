@@ -1,29 +1,131 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ironclad Privacy Policy</title><link rel="stylesheet" href="style.css"></head><body><main>
-<h1>Privacy Policy</h1><p class="small">Ironclad · Rushing Technologies · Last updated November 29, 2026</p>
-<div class="card"><strong>Short version:</strong> Ironclad doesn't need an account, only shows an advert if you choose to watch one for a reward, doesn't track you across apps and doesn't sell any data. It sends anonymous play statistics, which you can turn off in Settings.</div>
-<h2>Your saved game</h2>
-<p>Your progress (your steel, wagons, workshop and settings) is saved on your device and, when you're signed in to iCloud, in your own iCloud storage so it can continue on your other devices. iCloud is Apple's service; we don't receive or see your save.</p>
-<h2>Sign in with Apple (optional)</h2>
-<p>If you choose Sign in with Apple, Apple gives the game an anonymous identifier for your Apple Account and, if you share it, your first name (used only as your conductor's name, which you can change in Settings). We never receive your email address. The identifier is used only to tie your purchases to your account so they follow you to a new device. You can sign out, or delete everything, in Settings.</p>
-<h2>Purchases</h2>
-<p>In-app purchases are processed by Apple through the App Store. We use RevenueCat to confirm purchases and restore them. For this, RevenueCat receives an app user ID (a random identifier made on your device, or the Sign in with Apple identifier if you signed in) and your purchase history (which products you bought and when). It's used only to deliver and restore what you bought. See <a href="https://www.revenuecat.com/privacy">RevenueCat's privacy policy</a>. We never see your payment details. The game also records on your device which purchases it has delivered so nothing is granted twice.</p>
-<h2>Game Center</h2>
-<p>If you are signed in to Apple's Game Center, the game sends Apple your scores (your furthest mile, miles rolled and raiders turned back) and the achievements you finish, to show on Game Center's leaderboards and your Game Center profile under your Game Center name. This goes to Apple only, under <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a>; we don't receive it. You can sign out of Game Center in the iPhone's Settings.</p>
-<h2>Station cards</h2>
-<p>The cards offered at a station are free. Three other cards can be asked for with gems, which are earned by playing and can be bought; the cards are drawn by chance, and their kinds (Common, Rare, Epic) are shown before you choose.</p>
-<h2>Anonymous play statistics</h2>
-<p>To see where players get stuck, the game sends small anonymous events to our own server (run on Cloudflare): for example that a station was reached, a run ended or a wagon was built. Each event also says the game version, the device model and system version, the language setting and a frame-rate sample, and where you are in the game: your furthest mile, the line you ride, how many runs and wagons you have, minutes played, how many reward adverts you have watched and whether you own the pass that skips them. Events carry a random identifier made on your device, which is hashed on your device before it is sent, so the events from one device can be seen together. They don't include your name, Apple Account, payment details or advertising identifier, we don't store your IP address, and events older than a year are deleted. You can turn this off in Settings &gt; Anonymous play statistics.</p>
-<h2>Optional adverts</h2>
-<p>In a few places the game offers a reward for watching a short advert. You only ever see one if you tap the button for it; the game never shows an advert by itself. Adverts are delivered by Google AdMob. We ask Google for non-personalised adverts only: they aren't chosen from what you do in other apps or on websites, and the game never asks for permission to track you. To deliver and measure an advert and to prevent fraud, Google receives your IP address (from which a general location such as your country or city can be worked out), your device model, system version and language, an identifier specific to this app on your device, and which adverts were shown or tapped. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from apps that use its services</a> and <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</p>
-<h2>Notifications</h2>
-<p>If you allow them, reminders (the depot is full, the train is waiting) are scheduled on your device itself. Nothing is sent to a server for them. You can turn them off in Settings.</p>
-<h2>What we don't do</h2>
-<p>No advert you didn't ask for. No advertising identifier. No tracking across apps or websites. No sale of data. No contacts, photos, precise location or microphone.</p>
-<h2>Children</h2>
-<p>The game is suitable for all ages and collects no personal information from children. Purchases can be restricted with Screen Time and Ask to Buy.</p>
-<h2>Deleting your data</h2>
-<p>Settings &gt; Delete account and start over erases your progress from the device and from your iCloud, signs you out, and gives the statistics a new anonymous identifier. Scores and achievements already sent to Game Center stay with your Game Center account; Apple keeps those, and you can manage them in Game Center. To ask about anything else, use the <a href="support.html">support page</a>.</p>
-<h2>Changes</h2>
-<p>If this policy changes, the new version will be posted here with a new date.</p>
-</main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Ironclad: Rail Defence</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nameboard">
+  <p class="title"><a href="index.html">IRONCLAD</a></p>
+  <span class="line">Privacy policy</span>
+</header>
+<main>
+  <p class="dated">Ironclad: Rail Defence, by Rushing Technologies · in force from 29 November 2026</p>
+
+  <section class="notice">
+    <h2>In brief</h2>
+    <p>You can play Ironclad without an account. It never shows an advert unless you ask for one in return for a reward,
+    it doesn't track you across other apps or websites, and nothing about you is sold. It sends anonymous statistics
+    about play, and you can switch them off in Settings.</p>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">1</span>Your saved game</h2>
+    <p>Your progress (steel, gems, wagons, the workshop, a run in progress, your settings) is stored on your device. When
+    you're signed in to iCloud, a copy is also kept in your own iCloud storage so you can carry on from another device.
+    That copy stays with Apple: we can't read it.</p>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">2</span>Sign in with Apple, if you use it</h2>
+    <p>Signing in is optional. If you do, Apple gives the game an identifier for your Apple Account that means nothing
+    outside this game, and your first name if you choose to share it. The name is only used as your conductor's name,
+    which you can change. We never get your email address. The identifier is used for one thing: tying your purchases to
+    your account so they follow you to a new device. You can sign out, or erase everything, in Settings.</p>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">3</span>Purchases</h2>
+    <p>Apple takes the payment through the App Store; we never see card or payment details. To check purchases and
+    restore them we use RevenueCat, which receives an app user ID (a random identifier created on your device, or the
+    Sign in with Apple identifier if you're signed in) and the list of what you've bought and when. RevenueCat uses it
+    only to deliver and restore your purchases (<a href="https://www.revenuecat.com/privacy">RevenueCat's privacy
+    policy</a>). The game also notes on your device which purchases it has already paid out, so nothing is given
+    twice.</p>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">4</span>Game Center</h2>
+    <p>If you're signed in to Game Center, the game reports your scores (furthest mile, miles rolled, raiders turned
+    back) and the awards you complete to Apple, who show them on the leaderboards and on your Game Center profile under
+    your Game Center name. Only Apple receives these, under <a href="https://www.apple.com/legal/privacy/">Apple's
+    privacy policy</a>. You can sign out of Game Center in your device's Settings.</p>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">5</span>Station cards and chance</h2>
+    <p>The cards dealt at each station are free. You can pay gems (earned in play, or bought) for a fresh deal; cards are
+    drawn by chance, and the odds of each kind (Common, Rare, Epic) are printed at the station before you choose.</p>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">6</span>Anonymous statistics</h2>
+    <p>To learn where players get stuck, the game sends small records of play to our own server, which runs on
+    Cloudflare. Examples: a station was reached, a run ended, a wagon was built. Each record also carries the game
+    version, the device model and system version, the language setting, a frame-rate sample, and how far you've got: your
+    best mile, the line you're on, how many runs and wagons you have, minutes played, how many reward adverts you've
+    watched and whether you have the pass that skips them.</p>
+    <p>Records are labelled with a random identifier made on your device and scrambled (hashed) there before sending, so
+    one device's records can be seen together and nothing more. They never contain your name, Apple Account, payment
+    details or advertising identifier. We don't keep your IP address, and records are deleted after a year. Turn this off
+    any time in Settings &rsaquo; Anonymous play statistics.</p>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">7</span>Reward adverts</h2>
+    <p>At a few points the game offers a reward for watching a short advert. One plays only if you tap that button.
+    Adverts come from Google AdMob, and we ask Google for non-personalised adverts only: they aren't chosen from your
+    activity in other apps or on websites, and the game never asks for permission to track you. To deliver and measure
+    an advert and to stop fraud, Google receives your IP address (from which a rough location such as your country or
+    city can be worked out), your device model, system version and language, an identifier for this app on your device,
+    and which adverts were shown or tapped. See <a href="https://policies.google.com/technologies/partner-sites">how Google
+    uses information from apps that use its services</a> and <a href="https://policies.google.com/privacy">Google's
+    privacy policy</a>.</p>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">8</span>Reminders</h2>
+    <p>If you allow notifications, reminders (the depot is full, the train is waiting) are set up on the device itself.
+    No server is involved. Switch them off in Settings.</p>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">9</span>Never</h2>
+    <ul>
+      <li>An advert you didn't ask for.</li>
+      <li>The advertising identifier, or tracking across apps and websites.</li>
+      <li>Selling data.</li>
+      <li>Your contacts, photos, precise location or microphone.</li>
+    </ul>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">10</span>Children</h2>
+    <p>Ironclad is suitable for all ages and collects no personal information from children. Parents can limit purchases
+    with Screen Time and Ask to Buy.</p>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">11</span>Erasing your data</h2>
+    <p>Settings &rsaquo; Delete account and start over removes your progress from the device and from your iCloud, signs
+    you out, and gives the statistics a new random identifier. Scores and awards already sent to Game Center belong to
+    your Game Center account; Apple keeps those, and you can manage them in Game Center. For anything else, ask on the
+    <a href="support.html">support page</a>.</p>
+  </section>
+
+  <section class="notice">
+    <h2><span class="no">12</span>Changes</h2>
+    <p>If this policy changes, the new version will appear here with a new date.</p>
+  </section>
+
+  <nav class="tickets">
+    <a class="ticket" href="index.html">Ironclad</a>
+    <a class="ticket" href="support.html">Help &amp; support</a>
+  </nav>
+</main>
+<footer>Ironclad: Rail Defence · made by Rushing Technologies</footer>
+</body>
+</html>
