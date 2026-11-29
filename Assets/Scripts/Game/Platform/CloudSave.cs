@@ -11,7 +11,7 @@ namespace Ironclad.Game
     /// <summary>
     /// The save in the player's own iCloud (key-value storage, no server of ours): written beside the local file
     /// at most once a minute and when the game goes to the background, read at launch. A new phone continues the
-    /// harbour at once; a newer save from another device is offered, never forced (<see cref="CloudRules"/>).
+    /// save at once; a newer save from another device is offered, never forced (<see cref="CloudRules"/>).
     /// Only on an iPhone signed in to iCloud; elsewhere every call does nothing.
     /// </summary>
     public static class CloudSave

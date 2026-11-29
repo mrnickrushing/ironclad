@@ -102,7 +102,7 @@ Mill), `ironclad.pass` (Conductor's Pass), `ironclad.depot` (Night Shift).
 The look is parchment, oxblood and brass: painted panels and ribbons from `Tools/art/ui_art.py`
 (`Assets/Resources/UI`), and the widgets in `Game/UI/Ui.cs`.
 
-- **Fonts:** Lilita One (`Ui.Bold`: titles, buttons, numbers) and Fredoka SemiBold (`Ui.Body`: body text), in
+- **Fonts:** Patua One (`Ui.Bold`: titles, buttons, numbers) and Bree Serif (`Ui.Body`: body text), slab serifs in the spirit of railway signs and timetables, in
   `Assets/Resources/Fonts`. Both use the SIL Open Font License.
 - **Palette (`Ui.cs`):**
 

@@ -13,8 +13,8 @@ namespace Ironclad.Game
         static Font _bold, _body;
         static Sprite _round, _circle;
 
-        public static Font Bold { get { return _bold ?? (_bold = Resources.Load<Font>("Fonts/LilitaOne-Regular") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")); } }
-        public static Font Body { get { return _body ?? (_body = Resources.Load<Font>("Fonts/Fredoka-SemiBold") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")); } }
+        public static Font Bold { get { return _bold ?? (_bold = Resources.Load<Font>("Fonts/PatuaOne-Regular") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")); } }
+        public static Font Body { get { return _body ?? (_body = Resources.Load<Font>("Fonts/BreeSerif-Regular") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")); } }
 
         // Cut paper and stickers: cream panels, candy colours, navy ink for outlines and for text on paper.
         public static readonly Color Ink = new Color(0.18f, 0.105f, 0.07f, 1f), Paper = new Color(0.965f, 0.905f, 0.776f, 1f), Panel = new Color(0.965f, 0.905f, 0.776f, 1f), Card = new Color(0.94f, 0.85f, 0.68f, 1f);

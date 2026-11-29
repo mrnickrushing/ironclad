@@ -34,7 +34,10 @@ The project was started from Reel Empire (`~/reelempire`): the platform code (`G
   `App/Look` (`Danger`: the red vignette).
 - Interface (`UI/Hud*.cs`): four faces picked by the run's phase (`Hud.Depot`, `Hud.Run` for the run, the station
   and the end), screens over the depot (`Hud.Screens`: workshop, train, today, awards, shop, settings), `Hud.Signs`
-  (words rising from the fight, the toast). Parchment, oxblood and brass, painted by `Tools/art/ui_art.py`.
+  (words rising from the fight, the toast). Riveted boiler plate: clipped-corner plates with an iron edge, a brass rim
+  and rivets, nameboards for titles, an emerald-cut gem, painted by `Tools/art/ui_art.py`; type is Patua One and Bree Serif.
+  Interface sounds are this game's own (`Tools/art/ui_sounds.py`, Seed Audio). Keep the look and sounds its own, not shared
+  with the studio's other games.
   Check new screens at 1800x830 (`Tools/unity-capture.sh`).
 - Art: `python3 -I Tools/art/kenney.py <kits>` and `python3 -I Tools/art/props.py` fetch into `art-src/free`
   (ignored by git); `python3 -I Tools/art/models.py [id...]` converts to `Assets/Resources/Models/<id>.fbx`.
