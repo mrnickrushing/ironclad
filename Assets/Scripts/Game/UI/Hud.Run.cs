@@ -378,7 +378,8 @@ namespace Ironclad.Game
 
             if (r.offer.Count > 0)
             {
-                var sub = Ui.Label("S", p, "Plating made good, " + Mathf.RoundToInt((float)Content.StationHull * 100) + "% of the hull back. Take one card: it lasts the rest of this run.", 30, Ui.Dim, TextAnchor.MiddleCenter, false); sub.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -66), new Vector2(1300, 40));
+                var sub = Ui.Label("S", p, "Plating made good, hull +" + Mathf.RoundToInt((float)Content.StationHull * 100) + "%. Take one card for the rest of this run.", 28, Ui.Dim, TextAnchor.MiddleCenter, false); sub.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-70, -54), new Vector2(1000, 40));      // left of the deal button
+                sub.resizeTextForBestFit = true; sub.resizeTextMinSize = 20; sub.resizeTextMaxSize = 28; sub.verticalOverflow = VerticalWrapMode.Truncate;
                 for (int i = 0; i < r.offer.Count; i++)
                 {
                     int k = i; var pick = r.offer[i];
@@ -392,7 +393,7 @@ namespace Ironclad.Game
                 ((RectTransform)roll.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-30, -20), new Vector2(330, 62));
                 var co = s.CardOdds;
                 var odds = Ui.Label("Odds", p, "Odds for each card:  Common " + Pct(co[0]) + "  ·  Rare " + Pct(co[1]) + "  ·  Epic " + Pct(co[2]), 24, Ui.Ink, TextAnchor.MiddleCenter, false);
-                odds.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -103), new Vector2(1300, 28));
+                odds.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-70, -90), new Vector2(1000, 28));      // clear of the cards' tops
                 _stationIdle = 0;
                 return;
             }
