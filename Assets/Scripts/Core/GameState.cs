@@ -94,6 +94,9 @@ namespace Ironclad.Core
         public List<string> junction = new List<string>(); public int switchTo;
         public bool wired;                  // the telegraph: the next junction offers one branch more
         public List<string> leg = new List<string>();       // the branches taken since the last station
+        // What the line paid over the main line, by branch (for the end of the run), and the branches ridden, in order.
+        public List<Tally> branchSteel = new List<Tally>(), branchScrip = new List<Tally>(), rode = new List<Tally>();
+        public int junctionsPassed;         // junctions reached this run, the main line included
         // The firebox (Sim.Boiler).
         public double pressure = Content.BoilerStart;
         public double sweet = 0.62;         // where the needle should be when the coal goes in
@@ -237,6 +240,9 @@ namespace Ironclad.Core
                 run.choice = "";        // an offer from before the junctions: let it go by
                 if (run.junction == null) run.junction = new List<string>();
                 if (run.leg == null) run.leg = new List<string>();
+                if (run.branchSteel == null) run.branchSteel = new List<Tally>();
+                if (run.branchScrip == null) run.branchScrip = new List<Tally>();
+                if (run.rode == null) run.rode = new List<Tally>();
                 if (Content.Branch(run.boostKind) == null) { run.boostKind = ""; run.boostMiles = 0; }
                 run.junction.RemoveAll(b => Content.Branch(b) == null);
                 run.switchTo = Math.Max(0, Math.Min(run.switchTo, Math.Max(0, run.junction.Count - 1)));

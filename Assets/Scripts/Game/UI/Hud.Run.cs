@@ -509,7 +509,18 @@ namespace Ironclad.Game
                     var tt = Ui.Label("T", tbar.parent, "mile " + wk + " of " + Sim.TrialMarks[mark], 30, Color.white); tt.rectTransform.Fill(); tt.Stroke(2f);
                 }
             }
-            else Ui.Label("S", steel.transform, "+" + Format.Money(s.RunSteel) + " steel" + (r.doubled ? "  (doubled)" : ""), 52, Ui.Ink).rectTransform.Fill(8);
+            else
+            {
+                var sl = Ui.Label("S", steel.transform, "+" + Format.Money(s.RunSteel) + " steel" + (r.doubled ? "  (doubled)" : ""), 52, Ui.Ink); sl.rectTransform.Fill(8);
+                // What the branches paid over the main line, or the best branch passed up: route choices that show up in the pay.
+                string paid = s.RoutePaid;
+                if (paid != null)
+                {
+                    sl.rectTransform.offsetMin = new Vector2(8, 40); sl.fontSize = 46;
+                    var pl = Ui.Label("Paid", steel.transform, paid, 24, Ui.Dim, TextAnchor.MiddleCenter, false); pl.rectTransform.Fill(8); pl.rectTransform.offsetMax = new Vector2(-8, -64);
+                    pl.resizeTextForBestFit = true; pl.resizeTextMinSize = 16; pl.resizeTextMaxSize = 24; pl.verticalOverflow = VerticalWrapMode.Truncate;
+                }
+            }
             // What the next run can open, and how far there is to go.
             var unbuilt = s.Unbuilt; var next = s.NextUnlock;
             if (r.trial) { }
@@ -572,10 +583,10 @@ namespace Ironclad.Game
             float y = -110;
             Ui.Label("H", card, "WHO DID THE WORK", 28, Ui.Dim).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(1100, 36));
             y -= 46;
-            int shown = 0;
+            int shown = 0; string route = S.RouteStory;
             foreach (var w in d.Weapons)
             {
-                if (shown++ >= 6) break;
+                if (shown++ >= (route != null ? 5 : 6)) break;
                 var pic = CarPicture(card, w.Type); pic.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-500, y + 6), new Vector2(64, 64));
                 var nm = Ui.Label("N", card, Content.Car(w.Type).Name, 28, Ui.Ink, TextAnchor.MiddleLeft); nm.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-300, y), new Vector2(330, 50));
                 Image fill; var bar = Bar(card, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(180, y - 6), new Vector2(560, 38), Ui.Gold, out fill);
@@ -584,6 +595,11 @@ namespace Ironclad.Game
                 y -= 62;
             }
             y -= 10;
+            if (route != null)
+            {
+                var rl = Ui.Label("Route", card, "<b>The route:</b> " + route, 26, Ui.Ink, TextAnchor.MiddleCenter, false); rl.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y + 4), new Vector2(1150, 76));
+                rl.resizeTextForBestFit = true; rl.resizeTextMinSize = 20; rl.resizeTextMaxSize = 26; rl.verticalOverflow = VerticalWrapMode.Truncate; y -= 80;
+            }
             if (d.FirstOut != null) { Ui.Label("F", card, "First knocked out: " + d.FirstOut, 28, Ui.Ink, TextAnchor.MiddleCenter, false).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(1150, 40)); y -= 44; }
             if (d.Danger != null) { Ui.Label("D", card, "Most dangerous: <b>" + d.Danger + "</b>, " + Mathf.RoundToInt((float)d.DangerPart * 100) + "% of the damage the train took", 28, Ui.Ink, TextAnchor.MiddleCenter, false).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(1150, 40)); y -= 50; }
             var tipBox = Ui.ArtImg("TipBox", card, "well", Color.white, 30); tipBox.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(1150, 110));

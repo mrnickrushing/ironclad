@@ -480,12 +480,13 @@ namespace Ironclad.Core
             var d = Content.Enemy(e.kind);
             double scrip = d.Bounty * Math.Pow(Content.BountyPerMile, r.mile - 1) * ScripMult * BranchScrip;
             r.scrip += scrip; r.kills++; State.kills++;
+            BranchPaid(r.branchScrip, scrip, BranchScrip);
             if (_from >= 0 && _from < r.cars.Count) Add(State.carKills, r.cars[_from].type, 1);
             if (d.Boss)
             {
                 State.bosses++; AddExp(5);
                 int more = Arena != null ? Arena.Seals : 0;
-                if (!r.trial) { State.seals += 1 + more; r.seals += 1 + more; r.steel += Content.BossSteel * MileSteel(Route, r.mile) / Content.SteelPerMileBase * SteelMult * BranchSteel; }
+                if (!r.trial) { State.seals += 1 + more; r.seals += 1 + more; double boss = Content.BossSteel * MileSteel(Route, r.mile) / Content.SteelPerMileBase * SteelMult * BranchSteel; r.steel += boss; BranchPaid(r.branchSteel, boss, BranchSteel); }
                 if (Arena != null) State.arenas++;
             }
             if (r.mark == e.id) r.mark = 0;
@@ -496,6 +497,7 @@ namespace Ironclad.Core
         {
             var r = State.run;
             double steel = MileSteel(Route, r.mile) * SteelMult * BranchSteel;
+            if (!r.trial) BranchPaid(r.branchSteel, steel, BranchSteel);      // before the branch's miles count down
             if (On("gulch") && !r.trial) State.gulchMiles++;
             if (r.boostMiles > 0 && --r.boostMiles == 0) { string left = r.boostKind; r.boostKind = ""; LeaveBranch(left); }
             if (r.trial) steel = 0;      // a trial pays nothing but its place on the week's list

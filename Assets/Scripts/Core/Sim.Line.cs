@@ -78,6 +78,8 @@ namespace Ironclad.Core
             Touch();        // the switch is passed: the interface lets go of the junction, even left on the main line
             var b = Content.Branch(id);
             if (b == null) return;
+            r.junctionsPassed++;
+            if (id != Content.MainLine) Add(r.rode, id, 1);
             r.leg.Add(id);
             r.boostKind = id; r.boostMiles = b.Miles;
             if (id == Content.MainLine) return;
@@ -101,6 +103,80 @@ namespace Ironclad.Core
                     break;
             }
             BranchTaken?.Invoke(b);
+        }
+
+        /// <summary>Books what a branch paid over the main line (amount is the pay with the branch's multiplier in it).</summary>
+        void BranchPaid(List<Tally> list, double amount, double mult)
+        {
+            var r = State.run;
+            if (mult > 1 && r.boostMiles > 0 && amount > 0) Add(list, r.boostKind, amount * (1 - 1 / mult));
+        }
+
+        /// <summary>A branch's name for a sentence: "Gulch", "Water Stop", "Fitters' Camp".</summary>
+        public static string BranchName(BranchDef b)
+        {
+            string n = b.Name.StartsWith("THE ") ? b.Name.Substring(4) : b.Name;
+            var words = n.ToLowerInvariant().Split(' ');
+            for (int i = 0; i < words.Length; i++) if (words[i].Length > 0) words[i] = char.ToUpperInvariant(words[i][0]) + words[i].Substring(1);
+            return string.Join(" ", words);
+        }
+
+        static double Booked(List<Tally> list, string id) { var t = list.Find(x => x.id == id); return t == null ? 0 : t.v; }
+
+        /// <summary>One line for the end of the run under the steel: what the branches paid over the main line, or, if the
+        /// run stayed on the main line through its junctions, the best-paying branch it passed up. Null: nothing to say.</summary>
+        public string RoutePaid
+        {
+            get
+            {
+                var r = State.run;
+                if (r == null || r.trial) return null;
+                double k = r.doubled ? 2 : 1;
+                var paid = new List<Tally>(r.branchSteel.FindAll(t => Math.Floor(t.v * k) >= 1 && Content.Branch(t.id) != null));
+                if (paid.Count > 0)
+                {
+                    paid.Sort((a, b) => b.v.CompareTo(a.v));
+                    var parts = new List<string>();
+                    for (int i = 0; i < paid.Count && i < 3; i++) parts.Add(BranchName(Content.Branch(paid[i].id)) + " +" + Format.Money(Math.Floor(paid[i].v * k)));
+                    return "from the branches: " + string.Join("  ·  ", parts);
+                }
+                if (r.rode.Count > 0 || r.junctionsPassed == 0) return null;
+                BranchDef best = null;
+                foreach (var id in Route.Branches ?? new string[0]) { var b = Content.Branch(id); if (b != null && b.Steel > 1 && (best == null || b.Steel > best.Steel)) best = b; }
+                if (best == null) return null;
+                return "Main line all the way. The " + BranchName(best) + " pays " + (best.Steel >= 2 ? "double" : "+" + Math.Round((best.Steel - 1) * 100) + "%") + " steel";
+            }
+        }
+
+        /// <summary>The route the run took, branch by branch, for the WHY? card: "Gulch: +210 steel, +90 scrip  ·  Water Stop:
+        /// mended the train". Null if no branch was ridden.</summary>
+        public string RouteStory
+        {
+            get
+            {
+                var r = State.run;
+                if (r == null || r.rode.Count == 0) return null;
+                double k = r.doubled ? 2 : 1;
+                var parts = new List<string>();
+                foreach (var t in r.rode)
+                {
+                    var b = Content.Branch(t.id); if (b == null) continue;
+                    int times = (int)t.v;
+                    double steel = Math.Floor(Booked(r.branchSteel, t.id) * k), scrip = Math.Floor(Booked(r.branchScrip, t.id));
+                    var what = new List<string>();
+                    if (steel >= 1) what.Add("+" + Format.Money(steel) + " steel");
+                    if (scrip >= 1) what.Add("+" + Format.Money(scrip) + " scrip");
+                    if (what.Count == 0)
+                    {
+                        if (t.id == "water") what.Add("mended the train");
+                        else if (t.id == "camp") what.Add("+" + 2 * times + " field levels");
+                        else if (b.Arena) what.Add("fought the boss there");
+                        else what.Add("rode it");
+                    }
+                    parts.Add(BranchName(b) + (times > 1 ? " x" + times : "") + ": " + string.Join(", ", what));
+                }
+                return parts.Count == 0 ? null : string.Join("  ·  ", parts);
+            }
         }
 
         /// <summary>A branch has been crossed: a wagon knocked out on the trestle can come back now.</summary>
