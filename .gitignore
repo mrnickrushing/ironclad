@@ -50,3 +50,4 @@ __pycache__/
 Tools/RulesCheck/bin/
 Tools/RulesCheck/obj/
 mono_crash.*
+node_modules/
