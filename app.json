@@ -20,7 +20,8 @@
           "Default"
         ],
         "com.apple.developer.game-center": true,
-        "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)com.rushingtech.ironclad"
+        "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)com.rushingtech.ironclad",
+        "com.apple.developer.icloud-container-identifiers": []
       }
     },
     "extra": {
