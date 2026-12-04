@@ -4,7 +4,8 @@ using UnityEngine;
 namespace Ironclad.EditorTools
 {
     /// <summary>How Ironclad's files come in: the sky as a cubemap, interface art as crisp sprites, the free models as
-    /// bare vertex-coloured meshes (the game paints them itself), and the music streamed.</summary>
+    /// bare vertex-coloured meshes (the game paints them itself), the music streamed, and Android's notification glyph
+    /// readable for the notifications package.</summary>
     public sealed class ImportRules : AssetPostprocessor
     {
         const string Res = "Assets/Resources/";
@@ -29,6 +30,16 @@ namespace Ironclad.EditorTools
                 tex.spriteImportMode = SpriteImportMode.Single;
                 tex.alphaIsTransparency = true;
                 tex.mipmapEnabled = false;
+                tex.textureCompression = TextureImporterCompression.Uncompressed;
+            }
+            else if (assetPath == Shipyard.NoticeIcon)
+            {
+                // Android's status-bar glyph: the notifications package reads its pixels to make each density.
+                tex.textureType = TextureImporterType.Default;
+                tex.isReadable = true;
+                tex.mipmapEnabled = false;
+                tex.alphaIsTransparency = true;
+                tex.npotScale = TextureImporterNPOTScale.None;
                 tex.textureCompression = TextureImporterCompression.Uncompressed;
             }
         }

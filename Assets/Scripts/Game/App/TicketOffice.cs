@@ -62,6 +62,9 @@ namespace Ironclad.Game
 
         static void SyncAccount() { Counter.Attach(AppleKey.Linked ? AppleKey.AppleUser : null); }
 
+        /// <summary>The store the player buys through, as the shop's messages name it.</summary>
+        public static string StoreName { get { return Application.platform == RuntimePlatform.Android ? "Google Play" : "the App Store"; } }
+
         /// <summary>Purchases here are pretend (the Editor).</summary>
         public static bool Testing { get { return Counter is PretendCounter; } }
         public static bool Staffed { get { return Counter.Ready; } }
@@ -78,7 +81,7 @@ namespace Ironclad.Game
         public static void Book(WareDef product, Action<bool, string> done)
         {
             var sim = IroncladGame.Rules;
-            if (!Staffed) { done(false, "The shop can't reach the App Store right now. Check your connection and try again."); return; }
+            if (!Staffed) { done(false, "The shop can't reach " + StoreName + " right now. Check your connection and try again."); return; }
             if (_selling) { done(false, "A purchase is already under way"); return; }
             if (product.OneOff && sim.Holds(product.Id)) { done(false, "You already own this"); return; }
 
@@ -117,7 +120,7 @@ namespace Ironclad.Game
             Counter.Reissue(count =>
             {
                 if (count > 0) IroncladGame.Instance.Save();
-                if (count < 0) done("Couldn't reach the App Store. Try again in a moment.");
+                if (count < 0) done("Couldn't reach " + StoreName + ". Try again in a moment.");
                 else if (count == 0) done("Nothing to restore: one-time purchases you own are already here");
                 else done(count == 1 ? "1 purchase restored" : count + " purchases restored");
             });
@@ -161,14 +164,22 @@ namespace Ironclad.Game
 
 #if IRONCLAD_REVENUECAT
     /// <summary>
-    /// The App Store through RevenueCat. Products are bought and restored by id (<see cref="Railroad.Products"/>), so no
-    /// entitlements or offerings are set up in RevenueCat.
+    /// The App Store (or Google Play on Android) through RevenueCat. Products are bought and restored by id
+    /// (<see cref="Railroad.Products"/>), so no entitlements or offerings are set up in RevenueCat. Google Play's
+    /// products must use the same ids, and the ones bought once must be marked non-consumable in RevenueCat (it
+    /// consumes Play purchases otherwise, and Restore couldn't bring them back).
     /// </summary>
     public sealed class RevenueCatCounter : ISaleCounter
     {
-        /// <summary>RevenueCat project Ironclad, the App Store public SDK key (made to ship inside the app).</summary>
-        const string PublicKey = "appl_vLWYgGajJSLKQiUhqIiyAEaFfTA";
-        public static bool HasKey { get { return PublicKey.StartsWith("appl_", StringComparison.Ordinal); } }
+        /// <summary>RevenueCat project Ironclad, the public SDK keys (made to ship inside the app): App Store (appl_) and
+        /// Google Play (goog_). Purchases picks the one for the platform it runs on.</summary>
+        const string AppStoreKey = "appl_vLWYgGajJSLKQiUhqIiyAEaFfTA", PlayStoreKey = "goog_mWIBBPFlOCgHliAvMzYvkXohRkf";
+#if UNITY_ANDROID
+        const string PublicKey = PlayStoreKey, KeyKind = "goog_";
+#else
+        const string PublicKey = AppStoreKey, KeyKind = "appl_";
+#endif
+        public static bool HasKey { get { return PublicKey.StartsWith(KeyKind, StringComparison.Ordinal); } }
 
         static readonly DateTime UnixStart = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         const float AskPricesAgainAfter = 15f;
@@ -187,7 +198,8 @@ namespace Ironclad.Game
             UnityEngine.Object.DontDestroyOnLoad(host);
             host.SetActive(false);   // so Purchases reads these settings before its Awake
             counter._sdk = host.AddComponent<Purchases>();
-            counter._sdk.revenueCatAPIKeyApple = PublicKey;
+            counter._sdk.revenueCatAPIKeyApple = AppStoreKey;
+            counter._sdk.revenueCatAPIKeyGoogle = PlayStoreKey;
             counter._sdk.useRuntimeSetup = false;
             counter._sdk.productIdentifiers = ProductIds();
             counter._sdk.listener = host.AddComponent<Redelivery>();

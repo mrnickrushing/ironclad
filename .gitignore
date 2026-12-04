@@ -9,6 +9,7 @@
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
 /ios/
+/android/
 *.csproj
 *.sln
 *.user

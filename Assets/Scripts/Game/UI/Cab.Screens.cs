@@ -393,8 +393,9 @@ namespace Ironclad.Game
             var s = S;
             Frame("AWARDS");
             float y = 0;
-            y = Entry(y, Plates.Ic("trophy"), Plates.Ink, "This week's furthest run", "Every run counts toward this week's board on Game Center. It starts again every Monday.", "SEE", Plates.Blue,
-                FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowWeekly : () => Wire(FrontierBoards.Barred));
+            if (!OnAndroid)
+                y = Entry(y, Plates.Ic("trophy"), Plates.Ink, "This week's furthest run", "Every run counts toward this week's board on Game Center. It starts again every Monday.", "SEE", Plates.Blue,
+                    FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowWeekly : () => Wire(FrontierBoards.Barred));
             y = Heading(y, "MASTERY: long goals. Each gives a title, some a theme for the whole train.");
             foreach (var m in Railroad.Masteries)
             {
@@ -459,7 +460,7 @@ namespace Ironclad.Game
                 y = Entry(y, Plates.Art("gem"), Color.white, prod.Name, prod.Blurb, TicketOffice.Fare(prod), Plates.Green,
                     () => TicketOffice.Book(pr, (ok, msg) => { Wire(msg); if (ok) Calliope.Play("confirm"); if (_screen == Page.Shop) ShowShop(); }));
             }
-            y = Entry(y, Plates.Ic("cart"), Plates.Ink, "Restore purchases", "Bring back what this Apple Account has bought once.", "RESTORE", Plates.Blue, () => TicketOffice.Reissue(msg => { Wire(msg); if (_screen == Page.Shop) ShowShop(); }));
+            y = Entry(y, Plates.Ic("cart"), Plates.Ink, "Restore purchases", OnAndroid ? "Bring back what this Google account has bought once." : "Bring back what this Apple Account has bought once.", "RESTORE", Plates.Blue, () => TicketOffice.Reissue(msg => { Wire(msg); if (_screen == Page.Shop) ShowShop(); }));
             var note = Plates.Lettering("Note", _list, "Ads are only ever shown when you ask for one. Everything in the game can be earned by playing.", 26, Plates.Dim, TextAnchor.MiddleCenter, false); note.rectTransform.Strip(true, y, 60);
             EndList(-y + 70);
         }
@@ -486,6 +487,9 @@ namespace Ironclad.Game
 
         // ---- settings ----
 
+        /// <summary>Android (Google Play): no Sign in with Apple, iCloud or Game Center rows, and Google's word for the account.</summary>
+        static bool OnAndroid { get { return Application.platform == RuntimePlatform.Android; } }
+
         const string PrivacyUrl = "https://mrnickrushing.github.io/ironclad/privacy.html", SupportUrl = "https://mrnickrushing.github.io/ironclad/support.html";
 
         void ShowSettings()
@@ -503,30 +507,38 @@ namespace Ironclad.Game
             y = Entry(y, Plates.Ic("chart"), Plates.Ink, "Anonymous play statistics", (PlayStats.Consent ? "On" : "Off") + ": your progress, device, system and language, under a random id. Never your name or account.", PlayStats.Consent ? "TURN OFF" : "TURN ON", Plates.Blue, () => { PlayStats.Consent = !PlayStats.Consent; again(); });
 
             y = Heading(y, "YOUR ACCOUNT");
-            if (!AppleKey.Linked)
-                y = Entry(y, Plates.Ic("user"), Plates.Ink, "Sign in with Apple", "Ties your purchases to your account so they follow you to a new phone.", AppleKey.Offered ? "SIGN IN" : "ON IPHONE", Plates.Ink,
-                    AppleKey.Offered ? (Action)(() => AppleKey.Link((ok, msg) => { Wire(ok ? "Signed in" : msg ?? "Not signed in"); if (ok) IroncladGame.Instance.Save(); again(); })) : null);
-            else
-                y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Apple", "Your purchases are tied to your account.", "SIGN OUT", Plates.Off, () => { AppleKey.Unlink(); Wire("Signed out"); again(); });
+            if (!OnAndroid)   // on Android, Google Play keeps purchases with the Google account: nothing to sign in to
+            {
+                if (!AppleKey.Linked)
+                    y = Entry(y, Plates.Ic("user"), Plates.Ink, "Sign in with Apple", "Ties your purchases to your account so they follow you to a new phone.", AppleKey.Offered ? "SIGN IN" : "ON IPHONE", Plates.Ink,
+                        AppleKey.Offered ? (Action)(() => AppleKey.Link((ok, msg) => { Wire(ok ? "Signed in" : msg ?? "Not signed in"); if (ok) IroncladGame.Instance.Save(); again(); })) : null);
+                else
+                    y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Apple", "Your purchases are tied to your account.", "SIGN OUT", Plates.Off, () => { AppleKey.Unlink(); Wire("Signed out"); again(); });
+            }
             y = Entry(y, Plates.Ic("user"), Plates.Ink, "Conductor: " + (string.IsNullOrEmpty(s.State.driverName) ? "(no name yet)" : s.State.driverName), "The name on your train.", "RENAME", Plates.Blue, AskName);
-            y = Entry(y, Plates.Ic("globe"), Plates.Ink, "iCloud save", CloudLocker.Reachable ? "On: your progress is kept in your own iCloud and follows you to a new phone." : "Off: sign in to iCloud in the Settings app to keep your progress safe.", null, Plates.Off, null, CloudLocker.Reachable ? "ON" : "OFF");
-            y = Entry(y, Plates.Ic("trophy"), Plates.Ink, "Leaderboards", "Furthest mile, raiders turned back, best fireman, gulch miles and more, under your Game Center name.", "OPEN", Plates.Blue, FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowLadders : () => Wire(FrontierBoards.Barred));
-            y = Entry(y, Plates.Ic("clock"), Plates.Ink, "This week's furthest run", "The best single run anyone has made since Monday. The board starts again every week.", "OPEN", Plates.Blue, FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowWeekly : () => Wire(FrontierBoards.Barred));
-            y = Entry(y, Plates.Ic("medal"), Plates.Ink, "Game Center achievements", "Every award you earn here is kept on your Game Center profile.", "OPEN", Plates.Blue, FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowHonours : () => Wire(FrontierBoards.Barred));
+            if (!OnAndroid)   // iCloud and Game Center are Apple's
+            {
+                y = Entry(y, Plates.Ic("globe"), Plates.Ink, "iCloud save", CloudLocker.Reachable ? "On: your progress is kept in your own iCloud and follows you to a new phone." : "Off: sign in to iCloud in the Settings app to keep your progress safe.", null, Plates.Off, null, CloudLocker.Reachable ? "ON" : "OFF");
+                y = Entry(y, Plates.Ic("trophy"), Plates.Ink, "Leaderboards", "Furthest mile, raiders turned back, best fireman, gulch miles and more, under your Game Center name.", "OPEN", Plates.Blue, FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowLadders : () => Wire(FrontierBoards.Barred));
+                y = Entry(y, Plates.Ic("clock"), Plates.Ink, "This week's furthest run", "The best single run anyone has made since Monday. The board starts again every week.", "OPEN", Plates.Blue, FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowWeekly : () => Wire(FrontierBoards.Barred));
+                y = Entry(y, Plates.Ic("medal"), Plates.Ink, "Game Center achievements", "Every award you earn here is kept on your Game Center profile.", "OPEN", Plates.Blue, FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowHonours : () => Wire(FrontierBoards.Barred));
+            }
 
             y = Heading(y, "MORE");
-            y = Entry(y, Plates.Art("star"), Color.white, "Enjoying Ironclad?", "Rate it on the App Store.", "RATE", Plates.Gold, AskForStars);
+            y = Entry(y, Plates.Art("star"), Color.white, "Enjoying Ironclad?", "Rate it on " + TicketOffice.StoreName + ".", "RATE", Plates.Gold, AskForStars);
             y = Entry(y, Plates.Ic("lock"), Plates.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Plates.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Plates.Ic("bell"), Plates.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Plates.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Plates.Ic("medal"), Plates.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Plates.Blue, ShowCredits);
-            y = Entry(y, Plates.Ic("trash"), Plates.Ink, "Delete account and start over", "Erases your progress here and in your iCloud, and signs you out. Game Center scores stay on Game Center.", "DELETE", Plates.Coral, AskDelete);
+            y = Entry(y, Plates.Ic("trash"), Plates.Ink, "Delete account and start over", OnAndroid ? "Erases your progress on this device and starts the line again." : "Erases your progress here and in your iCloud, and signs you out. Game Center scores stay on Game Center.", "DELETE", Plates.Coral, AskDelete);
             var v = Plates.Lettering("V", _list, "Ironclad  " + Application.version + "  ·  Rushing Technologies", 24, Plates.Dim, TextAnchor.MiddleCenter, false); v.rectTransform.Strip(true, y, 50);
             EndList(-y + 60);
         }
 
         void AskDelete()
         {
-            Confirm("DELETE EVERYTHING?", "Your steel, wagons, workshop, seals and gems are erased here and from your iCloud, and you are signed out. This can't be undone.\n\nThings bought once (not gems) can be restored. Game Center keeps your scores.",
+            Confirm("DELETE EVERYTHING?", OnAndroid
+                ? "Your steel, wagons, workshop, seals and gems are erased from this device. This can't be undone.\n\nThings bought once (not gems) can be restored with the same Google account."
+                : "Your steel, wagons, workshop, seals and gems are erased here and from your iCloud, and you are signed out. This can't be undone.\n\nThings bought once (not gems) can be restored. Game Center keeps your scores.",
                 "DELETE", Plates.Coral, () =>
                 {
                     AppleKey.Unlink(); PlayStats.Forget(); FrontierBoards.Forget();
