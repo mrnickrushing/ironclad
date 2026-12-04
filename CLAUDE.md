@@ -105,6 +105,16 @@ class and method names in the binary, so pick names of this game's own (railroad
   `ship` switches the Editor to iOS, recompiles, builds, refuses an export without the AdMob id or the entitlements,
   and uploads the Xcode project to the GitHub release `ios-latest`; then start `ironclad-testflight` in Codemagic.
   Music: "day" while rolling, "night" at rest.
+- Google Play: `Tools/android-build.sh` switches the Editor to Android and calls `Shipyard.BuildPlayBundle` (signed
+  `android/ironclad.aab`, ignored by git); `Shipyard.ReadyForPlay` holds the Android settings (package
+  `com.rushingtech.ironclad`, the iOS bundle id; IL2CPP ARM64; API 24 to 36; Activity entry; the custom manifest in
+  `Plugins/Android`, which also removes AdMob's AD_ID permission: no advertising id, as promised; the notification glyph
+  `Assets/Icon/notice_small.png` from `Tools/art/notice_icon.py` as "icon_0"). The upload key stays in
+  `~/.android-keys/ironclad-upload.{properties,jks}`: never print, copy or commit it, and never leave passwords in
+  ProjectSettings. Android-only code sits under `#if UNITY_ANDROID && !UNITY_EDITOR` (or `Cab.OnAndroid` for words and
+  rows) so the iOS build is unchanged: AdMob's Android units, RevenueCat's `goog_` key, the `LineNotices` channel and
+  permission, `Footplate.Rumble`, the Play Store review link, and the back button (`Cab.StepBack`, also Escape in the
+  Editor). On Android, Settings has no Sign in with Apple, iCloud or Game Center rows.
 
 ## Verify every change
 

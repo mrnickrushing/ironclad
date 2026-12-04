@@ -71,6 +71,7 @@ namespace Ironclad.Game
         void Update()
         {
             if (S == null || S != _sim) return;
+            if (BackPressed()) StepBack();
             var want = Wanted;
             if (want != _shown || _dirty)
             {
@@ -235,6 +236,42 @@ namespace Ironclad.Game
             var b = Plates.Lettering("B", card, body, 32, Plates.Ink, TextAnchor.UpperCenter, false); b.rectTransform.Strip(true, -96, 220, 50);
             var y = Plates.Button("Yes", card, yes, yesColour, () => { CloseCard(); onYes(); }, 40); ((RectTransform)y.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(205, 44), new Vector2(380, 110));
             var n = Plates.Button("No", card, no, Plates.Off, CloseCard, 40); ((RectTransform)n.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-205, 44), new Vector2(380, 110));
+        }
+
+        // ---- the back button: Android's (and Escape at a keyboard in the Editor) ----
+
+        static bool BackPressed()
+        {
+#if UNITY_ANDROID || UNITY_EDITOR
+            var keys = UnityEngine.InputSystem.Keyboard.current;   // Android reports its back button as Escape
+            return keys != null && keys.escapeKey.wasPressedThisFrame;
+#else
+            return false;
+#endif
+        }
+
+        /// <summary>Steps out of whatever is on top: the review plate, a card (by pressing its own way out, as a tap
+        /// would), a theme being tried on, then the open screen. A card with no way out (the welcome, the depot's
+        /// steel, which save to keep) waits for its answer, and on the line itself back does nothing.</summary>
+        void StepBack()
+        {
+            if (_reviewPlate != null) { CloseReviewPlate(); Calliope.Play("close", 0.4f); return; }
+            if (_cloud != null) return;
+            if (CardUp) { PressWayOut(_modal); return; }
+            if (Consist.PreviewSkin != null) { Consist.PreviewSkin = null; Calliope.Play("close", 0.5f); _dirty = true; return; }
+            if (ScreenOpen) CloseScreen();
+        }
+
+        /// <summary>The names cards give their way out, most cautious first (CANCEL before SAVE on the rename card).</summary>
+        static readonly string[] WaysOut = { "No", "Later", "Back", "Ok" };
+
+        static bool PressWayOut(Transform card)
+        {
+            var buttons = card.GetComponentsInChildren<Button>();
+            foreach (string way in WaysOut)
+                foreach (var b in buttons)
+                    if (b.name == way && b.interactable) { b.onClick.Invoke(); return true; }
+            return false;
         }
 
         // ---- ads: always the player's choice ----

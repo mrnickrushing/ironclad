@@ -8,6 +8,7 @@ every gun fire faster. Steel earned on a run buys workshop upgrades that are kep
 - **Made by:** Rushing Technologies.
 - **Built with:** Unity 6000.0.85f1 and the Universal Render Pipeline (URP 17).
 - **App Store:** "Ironclad: Rail Defence", bundle `com.rushingtech.ironclad`.
+- **Google Play:** package `com.rushingtech.ironclad` (the same id), signed App Bundle from `Tools/android-build.sh`.
 - **Who plays it:** mobile players who like tower defence and roguelike runs in short sessions. The depot also earns
   while the game is closed, and the player comes back to collect.
 
@@ -87,12 +88,12 @@ Event types sent: `Session.started`, `Session.paused`, `Run.ended`, `Progress.st
 |---|---|---|
 | Sign-in | Sign in with Apple (`com.lupidan.apple-signin-unity`) | `Game/Platform/AppleKey.cs` |
 | Save sync | iCloud key-value store (native plugin, no server) | `Game/Platform/CloudLocker.cs`, `Plugins/iOS/IroncladCloud.mm` |
-| Payments | App Store in-app purchases through RevenueCat (`com.revenuecat.purchases-unity`) | `Game/App/TicketOffice.cs`, products in `Core/Railroad.Shop.cs`, `Tools/appstore/iap.py` |
+| Payments | App Store and Google Play in-app purchases through RevenueCat (`com.revenuecat.purchases-unity`) | `Game/App/TicketOffice.cs`, products in `Core/Railroad.Shop.cs`, `Tools/appstore/iap.py` |
 | Ads | Google AdMob, rewarded only and non-personalised (`com.google.ads.mobile`) | `Game/Platform/RewardedAds.cs`, `Assets/GoogleMobileAds/Resources` |
 | Leaderboards and achievements | Apple Game Center (4 leaderboards, one weekly; 17 achievements) | `Game/Platform/FrontierBoards.cs`, `docs/appstore/gamecenter.json` |
 | Reminders | Local notifications (`com.unity.mobile.notifications`) | `Game/Platform/LineNotices.cs` |
 | Statistics | Cloudflare Worker + D1 | `Game/App/PlayStats.cs`, `Tools/stats-worker` |
-| Builds | Codemagic (signing and TestFlight upload), GitHub release `ios-latest` | `Tools/yard.py ship` |
+| Builds | iOS: Codemagic (signing and TestFlight upload), GitHub release `ios-latest`. Android: a signed App Bundle built locally, uploaded in Play Console | `Tools/yard.py ship`, `Tools/android-build.sh` |
 | Email | none | |
 | AI | none in the game. Art and music are made offline by the scripts in `Tools/art` from free CC0/CC BY models (see `CREDITS.md`). | |
 
@@ -150,6 +151,7 @@ Assets/Scripts/Game       App/ (IroncladGame, TrackCamera, Daylight, Logbook, St
 Assets/Tests/EditMode     Unity tests (RunTests, LineTests, BoilerTests, FrontierBoardsTests, PacingTests, EngineTests, ...)
 Assets/Resources          models, UI art, fonts, audio, shaders, materials
 Assets/Plugins/iOS        native iCloud, environment and haptics plugins
+Assets/Plugins/Android    the custom main manifest (POST_NOTIFICATIONS; the AdMob SDK's AD_ID permission removed)
 Assets/Editor             import rules, iOS capabilities, build steps
 Packages, ProjectSettings Unity project
 Tools/                    yard.py (the workbench), RulesCheck, appstore/, art/, blender/, stats-worker/
@@ -166,3 +168,16 @@ Tools/yard.py tests
 ```
 
 Environment variable names used by the tools are listed in `.env.example`; the game itself reads none.
+
+### Google Play
+
+```bash
+Tools/android-build.sh        # in the open Editor: switch to Android, build android/ironclad.aab (signed), restore settings
+```
+
+The upload key lives outside the repo: `~/.android-keys/ironclad-upload.properties` (`keystore=`, `alias=`,
+`password=`) and the `.jks` it names. The build reads it, signs, then wipes the passwords and keystore path from the
+player settings, so they never reach `ProjectSettings.asset`. The version code is the commit count
+(`ANDROID_VERSION_CODE` overrides it). On Android the game hides Sign in with Apple, iCloud and Game Center, names
+Google Play in the shop, sends reminders on its own channel (asking for POST_NOTIFICATIONS on Android 13+), buzzes
+through the system haptics, and the back button closes the top card or screen.
