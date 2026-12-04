@@ -172,11 +172,12 @@ Environment variable names used by the tools are listed in `.env.example`; the g
 ### Google Play
 
 ```bash
-Tools/android-build.sh        # in the open Editor: switch to Android, build android/ironclad.aab (signed), restore settings
+git worktree add ../ironclad-android feat/android    # once: Android builds stay out of the iOS checkout
+../ironclad-android/Tools/android-build.sh          # Unity in batch mode (no Editor on that folder): android/ironclad.aab
 ```
 
 The upload key lives outside the repo: `~/.android-keys/ironclad-upload.properties` (`keystore=`, `alias=`,
-`password=`) and the `.jks` it names. The build reads it, signs, then wipes the passwords and keystore path from the
+`password=`) and the `.jks` it names. The script passes it to Unity in environment variables; the build signs, then wipes the passwords and keystore path from the
 player settings, so they never reach `ProjectSettings.asset`. The version code is the commit count
 (`ANDROID_VERSION_CODE` overrides it). On Android the game hides Sign in with Apple, iCloud and Game Center, names
 Google Play in the shop, sends reminders on its own channel (asking for POST_NOTIFICATIONS on Android 13+), buzzes

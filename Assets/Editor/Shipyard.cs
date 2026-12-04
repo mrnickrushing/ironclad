@@ -10,7 +10,8 @@ namespace Ironclad.EditorTools
 {
     /// <summary>
     /// Builds the Xcode project into ./ios (<c>Ironclad.EditorTools.Shipyard.ExportXcode()</c>, from Tools/yard.py ship)
-    /// and the Google Play App Bundle into ./android/ironclad.aab (<c>Shipyard.BuildPlayBundle</c>, from Tools/android-build.sh).
+    /// and the Google Play App Bundle into ./android/ironclad.aab (<c>Shipyard.BuildPlayBundle()</c>, run in batch mode by
+    /// Tools/android-build.sh).
     /// Ironclad makes its materials in code, so the shaders it asks for by name are put on the Always Included list
     /// first (a device build would draw them pink otherwise), and every renderer gets ambient occlusion.
     /// </summary>
@@ -56,6 +57,8 @@ namespace Ironclad.EditorTools
         public const string PlayBundle = "android/ironclad.aab";
         /// <summary>The white engine Android shows in the status bar for reminders (Tools/art/notice_icon.py; LineNotices: "icon_0").</summary>
         public const string NoticeIcon = "Assets/Icon/notice_small.png";
+        /// <summary>The app icon, and the two layers of Android's adaptive icon made from it (Tools/art/adaptive_icon.py).</summary>
+        const string AppIcon = "Assets/Icon/icon.png", AdaptiveBack = "Assets/Icon/adaptive_back.png", AdaptiveFront = "Assets/Icon/adaptive_front.png";
 
         /// <summary>The Android player settings Play needs: package name, 64-bit IL2CPP only, the API levels, the classic
         /// activity (AdMob and RevenueCat expect it) and the custom main manifest (Assets/Plugins/Android: the notification
@@ -81,6 +84,7 @@ namespace Ironclad.EditorTools
                 Unity.Notifications.NotificationSettings.AndroidSettings.AddDrawableResource("icon_0", glyph, Unity.Notifications.NotificationIconType.Small);
             }
             else Debug.LogWarning("[Ironclad] no notification glyph at " + NoticeIcon + " (python3 -I Tools/art/notice_icon.py)");
+            AndroidIcons();
 
             string ios = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS);
             string line = ios == PlayPackage ? "Android settings ready for Google Play (" + PlayPackage + ")"
@@ -90,30 +94,66 @@ namespace Ironclad.EditorTools
         }
 
         /// <summary>
-        /// The signed App Bundle for Google Play. The upload key stays outside the repo: <paramref name="keyFile"/> is a
-        /// properties file (keystore=, alias=, password=; Tools/android-build.sh passes ~/.android-keys/ironclad-upload.properties).
-        /// Nothing from it is logged, and the passwords and keystore path are wiped from the player settings once the build
-        /// is done, so ProjectSettings.asset never holds them. Play re-signs with the app signing key it keeps.
-        /// <paramref name="versionCode"/> must grow with every upload.
+        /// Android 8+ launchers mask an adaptive icon into their own shape and show the centre two thirds of its background
+        /// (a plain icon would be shrunk onto a white disc): the background is the icon art laid out for that, the
+        /// foreground transparent. Round (7.1) and legacy icons are the art as it is. Kinds are matched by name, so this
+        /// assembly needs nothing from the Android module.
         /// </summary>
-        public static string BuildPlayBundle(string keyFile, int versionCode)
+        static void AndroidIcons()
+        {
+            var art = AssetDatabase.LoadAssetAtPath<Texture2D>(AppIcon);
+            var back = AssetDatabase.LoadAssetAtPath<Texture2D>(AdaptiveBack);
+            var front = AssetDatabase.LoadAssetAtPath<Texture2D>(AdaptiveFront);
+            if (art == null) return;
+            foreach (var kind in PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android))
+            {
+                string name = kind.ToString();   // "Adaptive (API 26)", "Round (API 25)", "Legacy"
+                bool adaptive = name.Contains("Adaptive");
+                if (!adaptive && !name.Contains("Round") && !name.Contains("Legacy")) continue;
+                var icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
+                foreach (var icon in icons)
+                {
+                    if (!adaptive) { icon.SetTexture(art, 0); continue; }
+                    icon.SetTexture(back != null ? back : art, 0);
+                    if (front != null && icon.maxLayerCount > 1) icon.SetTexture(front, 1);
+                }
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, icons);
+            }
+        }
+
+        /// <summary>
+        /// The signed App Bundle for Google Play, run in batch mode by Tools/android-build.sh (batch mode, because the AdMob
+        /// plugin resolves Android dependencies before every build and would otherwise ask with a dialog). The upload key
+        /// stays outside the repo: the script reads ~/.android-keys/ironclad-upload.properties into ANDROID_KEYSTORE,
+        /// ANDROID_KEY_ALIAS and ANDROID_KEYSTORE_PASSWORD (ANDROID_KEY_PASSWORD if the key's own differs). Nothing from
+        /// them is logged, and the passwords, keystore and alias are wiped from the player settings after the build, so
+        /// ProjectSettings.asset never holds them. Play re-signs with the app signing key it keeps. ANDROID_VERSION_CODE
+        /// must grow with every upload. Exits 1 in batch mode when the build fails.
+        /// </summary>
+        [MenuItem("Ironclad/Build Google Play bundle")]
+        public static void BuildPlayBundle()
+        {
+            string line = PlayBundleRun();
+            Debug.Log(line);
+            if (Application.isBatchMode && !line.Contains("Succeeded")) EditorApplication.Exit(1);
+        }
+
+        static string PlayBundleRun()
         {
 #if !UNITY_ANDROID
-            const string wrongTarget = "[Ironclad] Android build Failed: the Editor is not on the Android platform (Tools/android-build.sh switches it)";
-            Debug.LogError(wrongTarget);
-            return wrongTarget;
+            return "[Ironclad] Android build Failed: the Editor is not on the Android platform (run with -buildTarget Android)";
 #else
-            var key = ReadKeyFile(keyFile);
-            string keystore = key.TryGetValue("keystore", out string k) ? ExpandHome(k) : "";
-            string password = key.TryGetValue("password", out string pw) ? pw : "";
-            string alias = key.TryGetValue("alias", out string a) && a.Length > 0 ? a : "upload";
-            string aliasPassword = key.TryGetValue("keypassword", out string kp) && kp.Length > 0 ? kp : password;
+            string keystore = ExpandHome(System.Environment.GetEnvironmentVariable("ANDROID_KEYSTORE") ?? "");
+            string password = System.Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASSWORD") ?? "";
+            string alias = System.Environment.GetEnvironmentVariable("ANDROID_KEY_ALIAS");
+            string aliasPassword = System.Environment.GetEnvironmentVariable("ANDROID_KEY_PASSWORD");
+            if (string.IsNullOrEmpty(alias)) alias = "upload";
+            if (string.IsNullOrEmpty(aliasPassword)) aliasPassword = password;
             if (!File.Exists(keystore) || password.Length == 0)
-            {
-                const string noKey = "[Ironclad] Android build Failed: the key file names no readable keystore or no password";
-                Debug.LogError(noKey);
-                return noKey;
-            }
+                return "[Ironclad] Android build Failed: ANDROID_KEYSTORE names no readable keystore, or ANDROID_KEYSTORE_PASSWORD is empty";
+            int versionCode;
+            if (!int.TryParse(System.Environment.GetEnvironmentVariable("ANDROID_VERSION_CODE"), out versionCode) || versionCode < 1)
+                return "[Ironclad] Android build Failed: ANDROID_VERSION_CODE is not a positive number";
 
             Time.timeScale = 1f;
             Debug.Log("[Ironclad] " + AddOcclusion());
@@ -152,25 +192,10 @@ namespace Ironclad.EditorTools
                 PlayerSettings.Android.useCustomKeystore = false;
                 AssetDatabase.SaveAssets();
             }
-            string line = string.Format("[Ironclad] Android build {0} in {1}, {2} errors, {3} MB, versionCode {4}",
-                summary.result, summary.totalTime, summary.totalErrors, summary.totalSize / (1024 * 1024), versionCode);
-            Debug.Log(line);
-            return line;
+            bool ok = summary.result == BuildResult.Succeeded && summary.totalErrors == 0;
+            return string.Format("[Ironclad] Android build {0} in {1}, {2} errors, {3} MB, versionCode {4}",
+                ok ? "Succeeded" : "Failed (" + summary.result + ")", summary.totalTime, summary.totalErrors, summary.totalSize / (1024 * 1024), versionCode);
 #endif
-        }
-
-        static Dictionary<string, string> ReadKeyFile(string path)
-        {
-            var values = new Dictionary<string, string>();
-            if (!File.Exists(path)) return values;
-            foreach (string raw in File.ReadAllLines(path))
-            {
-                string row = raw.Trim();
-                int eq = row.IndexOf('=');
-                if (row.StartsWith("#", System.StringComparison.Ordinal) || eq <= 0) continue;
-                values[row.Substring(0, eq).Trim().ToLowerInvariant()] = row.Substring(eq + 1).Trim();
-            }
-            return values;
         }
 
         static string ExpandHome(string path)
