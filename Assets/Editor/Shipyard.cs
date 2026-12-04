@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -7,7 +9,9 @@ using UnityEngine.Rendering.Universal;
 namespace Ironclad.EditorTools
 {
     /// <summary>
-    /// Builds the Xcode project into ./ios (<c>Ironclad.EditorTools.Shipyard.BuildIos()</c>, from Tools/yard.py ship).
+    /// Builds the Xcode project into ./ios (<c>Ironclad.EditorTools.Shipyard.ExportXcode()</c>, from Tools/yard.py ship)
+    /// and the Google Play App Bundle into ./android/ironclad.aab (<c>Shipyard.BuildPlayBundle()</c>, run in batch mode by
+    /// Tools/android-build.sh).
     /// Ironclad makes its materials in code, so the shaders it asks for by name are put on the Always Included list
     /// first (a device build would draw them pink otherwise), and every renderer gets ambient occlusion.
     /// </summary>
@@ -42,6 +46,162 @@ namespace Ironclad.EditorTools
             Debug.Log(line);
             return line;
 #endif
+        }
+
+        // ---- Google Play ----
+
+        /// <summary>The Play package name: the iOS bundle id, and it can never change once a build is uploaded.</summary>
+        public const string PlayPackage = "com.rushingtech.ironclad";
+        /// <summary>The API level Play asks of new apps and updates, and the oldest Android the game installs on.</summary>
+        public const int PlayTargetApi = 36, PlayMinApi = 24;
+        public const string PlayBundle = "android/ironclad.aab";
+        /// <summary>The white engine Android shows in the status bar for reminders (Tools/art/notice_icon.py; LineNotices: "icon_0").</summary>
+        public const string NoticeIcon = "Assets/Icon/notice_small.png";
+        /// <summary>The app icon, and the two layers of Android's adaptive icon made from it (Tools/art/adaptive_icon.py).</summary>
+        const string AppIcon = "Assets/Icon/icon.png", AdaptiveBack = "Assets/Icon/adaptive_back.png", AdaptiveFront = "Assets/Icon/adaptive_front.png";
+
+        /// <summary>The Android player settings Play needs: package name, 64-bit IL2CPP only, the API levels, the classic
+        /// activity (AdMob and RevenueCat expect it) and the custom main manifest (Assets/Plugins/Android: the notification
+        /// permission). The committed ProjectSettings already hold these; this puts them back if something changed them.</summary>
+        [MenuItem("Ironclad/Ready for Google Play")]
+        public static string ReadyForPlay()
+        {
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PlayPackage);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)PlayMinApi;
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)PlayTargetApi;
+            PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity;
+            PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
+            var player = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
+            var manifest = player.FindProperty("useCustomMainManifest");
+            if (manifest != null && !manifest.boolValue) { manifest.boolValue = true; player.ApplyModifiedProperties(); }
+
+            var glyph = AssetDatabase.LoadAssetAtPath<Texture2D>(NoticeIcon);
+            if (glyph != null)
+            {
+                Unity.Notifications.NotificationSettings.AndroidSettings.RemoveDrawableResource("icon_0");
+                Unity.Notifications.NotificationSettings.AndroidSettings.AddDrawableResource("icon_0", glyph, Unity.Notifications.NotificationIconType.Small);
+            }
+            else Debug.LogWarning("[Ironclad] no notification glyph at " + NoticeIcon + " (python3 -I Tools/art/notice_icon.py)");
+            AndroidIcons();
+
+            string ios = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS);
+            string line = ios == PlayPackage ? "Android settings ready for Google Play (" + PlayPackage + ")"
+                : "Android settings ready, but the iOS bundle id " + ios + " differs from the Play package " + PlayPackage;
+            Debug.Log("[Ironclad] " + line);
+            return line;
+        }
+
+        /// <summary>
+        /// Android 8+ launchers mask an adaptive icon into their own shape and show the centre two thirds of its background
+        /// (a plain icon would be shrunk onto a white disc): the background is the icon art laid out for that, the
+        /// foreground transparent. Round (7.1) and legacy icons are the art as it is. Kinds are matched by name, so this
+        /// assembly needs nothing from the Android module.
+        /// </summary>
+        static void AndroidIcons()
+        {
+            var art = AssetDatabase.LoadAssetAtPath<Texture2D>(AppIcon);
+            var back = AssetDatabase.LoadAssetAtPath<Texture2D>(AdaptiveBack);
+            var front = AssetDatabase.LoadAssetAtPath<Texture2D>(AdaptiveFront);
+            if (art == null) return;
+            foreach (var kind in PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android))
+            {
+                string name = kind.ToString();   // "Adaptive (API 26)", "Round (API 25)", "Legacy"
+                bool adaptive = name.Contains("Adaptive");
+                if (!adaptive && !name.Contains("Round") && !name.Contains("Legacy")) continue;
+                var icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
+                foreach (var icon in icons)
+                {
+                    if (!adaptive) { icon.SetTexture(art, 0); continue; }
+                    icon.SetTexture(back != null ? back : art, 0);
+                    if (front != null && icon.maxLayerCount > 1) icon.SetTexture(front, 1);
+                }
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, icons);
+            }
+        }
+
+        /// <summary>
+        /// The signed App Bundle for Google Play, run in batch mode by Tools/android-build.sh (batch mode, because the AdMob
+        /// plugin resolves Android dependencies before every build and would otherwise ask with a dialog). The upload key
+        /// stays outside the repo: the script reads ~/.android-keys/ironclad-upload.properties into ANDROID_KEYSTORE,
+        /// ANDROID_KEY_ALIAS and ANDROID_KEYSTORE_PASSWORD (ANDROID_KEY_PASSWORD if the key's own differs). Nothing from
+        /// them is logged, and the passwords, keystore and alias are wiped from the player settings after the build, so
+        /// ProjectSettings.asset never holds them. Play re-signs with the app signing key it keeps. ANDROID_VERSION_CODE
+        /// must grow with every upload. Exits 1 in batch mode when the build fails.
+        /// </summary>
+        [MenuItem("Ironclad/Build Google Play bundle")]
+        public static void BuildPlayBundle()
+        {
+            string line = PlayBundleRun();
+            Debug.Log(line);
+            if (Application.isBatchMode && !line.Contains("Succeeded")) EditorApplication.Exit(1);
+        }
+
+        static string PlayBundleRun()
+        {
+#if !UNITY_ANDROID
+            return "[Ironclad] Android build Failed: the Editor is not on the Android platform (run with -buildTarget Android)";
+#else
+            string keystore = ExpandHome(System.Environment.GetEnvironmentVariable("ANDROID_KEYSTORE") ?? "");
+            string password = System.Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASSWORD") ?? "";
+            string alias = System.Environment.GetEnvironmentVariable("ANDROID_KEY_ALIAS");
+            string aliasPassword = System.Environment.GetEnvironmentVariable("ANDROID_KEY_PASSWORD");
+            if (string.IsNullOrEmpty(alias)) alias = "upload";
+            if (string.IsNullOrEmpty(aliasPassword)) aliasPassword = password;
+            if (!File.Exists(keystore) || password.Length == 0)
+                return "[Ironclad] Android build Failed: ANDROID_KEYSTORE names no readable keystore, or ANDROID_KEYSTORE_PASSWORD is empty";
+            int versionCode;
+            if (!int.TryParse(System.Environment.GetEnvironmentVariable("ANDROID_VERSION_CODE"), out versionCode) || versionCode < 1)
+                return "[Ironclad] Android build Failed: ANDROID_VERSION_CODE is not a positive number";
+
+            Time.timeScale = 1f;
+            Debug.Log("[Ironclad] " + AddOcclusion());
+            KeepShaders();
+            ReadyForPlay();
+            PlayerSettings.Android.bundleVersionCode = versionCode;
+            EditorUserBuildSettings.buildAppBundle = true;
+#pragma warning disable 618   // the replacement lives in the Android module's own assembly
+            EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Public;   // native symbols for Play's crash reports
+#pragma warning restore 618
+
+            var scenes = new List<string>();
+            foreach (var scene in EditorBuildSettings.scenes) if (scene.enabled) scenes.Add(scene.path);
+            if (scenes.Count == 0) scenes.Add("Assets/Scenes/SampleScene.unity");
+            Directory.CreateDirectory(Path.GetDirectoryName(PlayBundle));
+            BuildSummary summary;
+            try
+            {
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = keystore;
+                PlayerSettings.Android.keystorePass = password;
+                PlayerSettings.Android.keyaliasName = alias;
+                PlayerSettings.Android.keyaliasPass = aliasPassword;
+                summary = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = scenes.ToArray(),
+                    locationPathName = PlayBundle,
+                    target = BuildTarget.Android,
+                    targetGroup = BuildTargetGroup.Android,
+                }).summary;
+            }
+            finally
+            {
+                PlayerSettings.Android.keystorePass = PlayerSettings.Android.keyaliasPass = "";
+                PlayerSettings.Android.keystoreName = PlayerSettings.Android.keyaliasName = "";
+                PlayerSettings.Android.useCustomKeystore = false;
+                AssetDatabase.SaveAssets();
+            }
+            bool ok = summary.result == BuildResult.Succeeded && summary.totalErrors == 0;
+            return string.Format("[Ironclad] Android build {0} in {1}, {2} errors, {3} MB, versionCode {4}",
+                ok ? "Succeeded" : "Failed (" + summary.result + ")", summary.totalTime, summary.totalErrors, summary.totalSize / (1024 * 1024), versionCode);
+#endif
+        }
+
+        static string ExpandHome(string path)
+        {
+            if (!path.StartsWith("~/", System.StringComparison.Ordinal)) return path;
+            return Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile), path.Substring(2));
         }
 
         static void KeepShaders()
