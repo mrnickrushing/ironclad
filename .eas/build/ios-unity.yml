@@ -1,6 +1,9 @@
 # Expo Build (EAS) custom build for the iOS app (replaces the Codemagic TestFlight workflow, which stays as the fallback). Unity exports the Xcode project on the dev machine (Tools/ios-export.sh, local Unity Personal license)
 # and publishes it as the ios-latest GitHub release; this downloads it, then the standard EAS steps sign it with the
 # project's iOS credentials, set the build number and build the ipa. `eas submit -p ios` (or --auto-submit) uploads it.
+# app.json lists the entitlements only for EAS's capability sync (it runs when someone signs in to Apple through the
+# eas CLI). Keep "com.apple.developer.icloud-container-identifiers": [] there: without that key the sync switches the
+# App ID's iCloud capability off, and the cloud save (iCloud key-value store) can no longer be signed.
 build:
   name: Ironclad iOS (Unity export + EAS signing)
   steps:
