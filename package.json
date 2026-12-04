@@ -1,0 +1,9 @@
+{
+  "name": "ironclad",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ironclad is a Unity game. This file only exists so Expo Build (EAS) can sign and upload the iOS app (run npm install once); there are no runtime npm dependencies.",
+  "devDependencies": {
+    "expo": "^58.1.1"
+  }
+}

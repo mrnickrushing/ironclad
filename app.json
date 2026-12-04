@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Ironclad",
+    "slug": "ironclad",
+    "owner": "rushingtechnologies",
+    "version": "1.0",
+    "orientation": "landscape",
+    "platforms": [
+      "ios"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.rushingtech.ironclad",
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "usesAppleSignIn": true,
+      "entitlements": {
+        "com.apple.developer.applesignin": [
+          "Default"
+        ],
+        "com.apple.developer.game-center": true,
+        "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)com.rushingtech.ironclad"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "ccedf0d0-ad88-4bb4-96d6-2f5a123bed54"
+      }
+    }
+  }
+}
