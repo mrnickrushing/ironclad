@@ -218,8 +218,12 @@ namespace Ironclad.Game
             var dim = Plates.Swatch("Dim", _modal, new Color(0.14f, 0.07f, 0.04f, 0.62f)); dim.raycastTarget = true; dim.rectTransform.Spread();
             var card = Plates.Painted("Card", _modal, "panel", Color.white, 60);
             card.raycastTarget = true;
-            card.rectTransform.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, height));
-            card.gameObject.AddComponent<SpringIn>();
+            // A tall card (the debrief, the credits) must still fit a wide phone, where the canvas is 940 tall less the
+            // home bar: it and the nameboard standing 50 above it shrink together, and sit that much lower.
+            const float Rise = 50, Margin = 12;
+            float room = ((RectTransform)_modal).rect.height - Margin, fit = room > 0 && height + Rise > room ? room / (height + Rise) : 1;
+            card.rectTransform.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, fit < 1 ? -Rise * fit / 2 : 0), new Vector2(width, height));
+            card.gameObject.AddComponent<SpringIn>().Rest = fit;
             var ribbon = Plates.Nameboard("Ribbon", card.transform, Plates.Coral);
             ribbon.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(Mathf.Min(width + 40, 700), 116));
             var t = Plates.Lettering("Title", ribbon.transform, title, 50, Color.white); t.rectTransform.Spread(); t.rectTransform.offsetMin = new Vector2(40, 24); t.rectTransform.offsetMax = new Vector2(-40, 0); t.Inked(2.5f);

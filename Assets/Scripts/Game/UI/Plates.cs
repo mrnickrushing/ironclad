@@ -277,12 +277,14 @@ namespace Ironclad.Game
     public sealed class SpringIn : MonoBehaviour
     {
         const float Duration = 0.2f, From = 0.86f;
+        /// <summary>The size it settles at (1 unless the plate had to shrink to fit the screen).</summary>
+        public float Rest = 1;
         float _k;
 
         void OnEnable()
         {
             _k = 0;
-            transform.localScale = new Vector3(From, From, 1);
+            transform.localScale = new Vector3(From * Rest, From * Rest, 1);
         }
 
         void Update()
@@ -290,7 +292,7 @@ namespace Ironclad.Game
             if (_k >= 1) return;
             _k = Mathf.Min(1, _k + Time.unscaledDeltaTime / Duration);
             float eased = 1 - (1 - _k) * (1 - _k) * (1 - _k);
-            float s = Mathf.Lerp(From, 1f, eased) + 0.05f * Mathf.Sin(Mathf.PI * eased);
+            float s = (Mathf.Lerp(From, 1f, eased) + 0.05f * Mathf.Sin(Mathf.PI * eased)) * Rest;
             transform.localScale = new Vector3(s, s, 1);
         }
     }
