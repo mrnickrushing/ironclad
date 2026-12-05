@@ -303,7 +303,8 @@ namespace Ironclad.Game
 
         RectTransform _cloud;
 
-        /// <summary>Another device left a later logbook in iCloud: the player picks which to keep; nothing is overwritten unasked.</summary>
+        /// <summary>Another device left a later logbook in iCloud: the player picks which to keep; nothing is overwritten unasked.
+        /// On Android the save is in Google Play Games, and may be this phone's own from before a reinstall.</summary>
         public void AskCloudPick()
         {
             var cloud = IroncladGame.Instance.CloudOffer; var meta = IroncladGame.Instance.PendingStamp;
@@ -312,12 +313,13 @@ namespace Ironclad.Game
             _cloud.Spread(); _cloud.GetComponent<Image>().raycastTarget = true;
             var box = Plates.Painted("Box", _cloud, "panel", Color.white, 60).rectTransform;
             box.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(940, 640));
-            Plates.Lettering("T", box, "CONTINUE FROM YOUR OTHER DEVICE?", 48, Plates.Ink).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -44), new Vector2(860, 80));
+            bool play = PlayCloud.Supported;
+            Plates.Lettering("T", box, play ? "CONTINUE FROM YOUR SAVED GAME?" : "CONTINUE FROM YOUR OTHER DEVICE?", 48, Plates.Ink).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -44), new Vector2(860, 80));
             int theirs = meta != null ? meta.Progress : new Railroad(cloud).Stars;
-            Plates.Lettering("B", box, "iCloud has a newer save from another device: <b>" + theirs + " miles</b> across its lines, saved " + Readout.Clock(Math.Max(0, Logbook.Now - cloud.writtenAt)) + " ago.\n\n"
+            Plates.Lettering("B", box, (play ? "Your Google Play Games account has a saved game: <b>" : "iCloud has a newer save from another device: <b>") + theirs + " miles</b> across its lines, saved " + Readout.Clock(Math.Max(0, Logbook.Now - cloud.writtenAt)) + " ago.\n\n"
                 + "This device has <b>" + S.Stars + " miles</b>.\n\nThe one you don't pick is replaced.", 34, Plates.Ink, TextAnchor.UpperCenter, false)
                 .rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(820, 330));
-            var yes = Plates.Button("Yes", box, "USE ICLOUD", Plates.Blue, () => { Destroy(_cloud.gameObject); _cloud = null; IroncladGame.Instance.SettleCloud(true); }, 42);
+            var yes = Plates.Button("Yes", box, play ? "USE SAVED GAME" : "USE ICLOUD", Plates.Blue, () => { Destroy(_cloud.gameObject); _cloud = null; IroncladGame.Instance.SettleCloud(true); }, 42);
             ((RectTransform)yes.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(215, 46), new Vector2(400, 116));
             var no = Plates.Button("No", box, "KEEP THIS ONE", Plates.Off, () => { Destroy(_cloud.gameObject); _cloud = null; IroncladGame.Instance.SettleCloud(false); }, 42);
             ((RectTransform)no.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-215, 46), new Vector2(400, 116));

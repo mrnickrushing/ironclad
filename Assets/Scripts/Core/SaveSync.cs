@@ -40,13 +40,17 @@ namespace Ironclad.Core
     /// <summary>
     /// The iCloud rule: a device never silently replaces a save another device wrote after the last sync this device
     /// knows of ("lastSynced"), so a fresh game started before iCloud catches up can't wipe a long campaign.
+    /// <para>On Android the cloud copy (Google Play Games) is read over the network after launch, so a reinstalled or
+    /// new phone has already started a new game when it turns up: that game is <paramref name="fresh"/> (begun before
+    /// the cloud copy was ever seen) and never replaces one, whichever device wrote it.</para>
     /// </summary>
     public static class SaveSync
     {
-        public static SyncMove Choose(bool savedHere, SyncStamp remote, string thisDevice, double lastSynced)
+        public static SyncMove Choose(bool savedHere, SyncStamp remote, string thisDevice, double lastSynced, bool fresh = false)
         {
             if (remote == null) return SyncMove.Push;
             if (!savedHere) return SyncMove.TakeOver;
+            if (fresh) return SyncMove.AskFirst;
             bool someoneElse = !string.Equals(remote.Writer, thisDevice, StringComparison.Ordinal);
             return someoneElse && remote.WrittenAt - lastSynced > 1 ? SyncMove.AskFirst : SyncMove.Push;
         }

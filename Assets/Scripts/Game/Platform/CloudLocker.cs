@@ -15,11 +15,13 @@ namespace Ironclad.Game
     /// The train's save kept in the player's own iCloud key-value store (nothing of ours in between). Sent up at most
     /// once a minute and whenever the game is put away; looked at on launch. A new iPad picks up the campaign at once,
     /// and a newer save from another device is offered, never forced (<see cref="SaveSync"/>). Does nothing without iCloud.
+    /// On Android the same save lives in the player's Google Play Games saved game (<see cref="PlayCloud"/>), which is
+    /// read over the network after launch: see <see cref="Fresh"/>.
     /// </summary>
     public static class CloudLocker
     {
         const string BodyKey = "ironclad.save", StampKey = "ironclad.meta";
-        const string SyncedPref = "ironclad.cloud.synced", SentPref = "ironclad.cloud.sent";
+        const string SyncedPref = "ironclad.cloud.synced", SentPref = "ironclad.cloud.sent", FreshPref = "ironclad.cloud.fresh";
         const string Deflated = "d1:";
         const float MinInterval = 60f;
         static float _quietUntil;
@@ -30,7 +32,38 @@ namespace Ironclad.Game
         public static string DeviceId { get { return SystemInfo.deviceUniqueIdentifier; } }
 
         /// <summary>WrittenAt of the newest iCloud save this device has written, taken or chosen to keep over.</summary>
-        public static double LastSynced { get { return ReadTime(SyncedPref); } set { WriteTime(SyncedPref, value); } }
+        public static double LastSynced { get { return ReadTime(SyncedPref); } set { PlayerPrefs.DeleteKey(FreshPref); WriteTime(SyncedPref, value); } }
+
+        /// <summary>
+        /// Android: this game was begun with nothing saved on the device, before the Google Play Games copy had been
+        /// read (it arrives a few seconds after launch). Until the player has taken that copy, kept this game over it,
+        /// or the copy turned out to be empty, this game never replaces it (<see cref="SaveSync.Choose"/>).
+        /// </summary>
+        public static bool Fresh
+        {
+            get { return PlayerPrefs.GetInt(FreshPref, 0) != 0; }
+            set { if (value) PlayerPrefs.SetInt(FreshPref, 1); else PlayerPrefs.DeleteKey(FreshPref); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>What to do about the cloud copy now that there is a game on this device.</summary>
+        static SyncMove Move(SyncStamp remote)
+        {
+            if (remote == null) { if (Fresh) Fresh = false; return SyncMove.Push; }   // nothing there to protect
+            return SaveSync.Choose(true, remote, DeviceId, LastSynced, Fresh);
+        }
+
+        /// <summary>Looks at the cloud copy again and raises <see cref="ConflictFound"/> if the player has to choose.
+        /// Android calls it when the saved game has been read (after sign-in, and when the app comes back).</summary>
+        public static void Recheck()
+        {
+            if (!Reachable) return;
+            var remote = RemoteStamp();
+            if (Move(remote) == SyncMove.AskFirst && ConflictFound != null) ConflictFound(remote);
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        static CloudLocker() { PlayCloud.Changed += Recheck; }
+#endif
 
         /// <summary>When this device last sent its save up (0 = never), for Settings.</summary>
         public static double LastSent { get { return ReadTime(SentPref); } }
@@ -65,13 +98,14 @@ namespace Ironclad.Game
             try
             {
                 var remote = RemoteStamp();
-                if (SaveSync.Choose(true, remote, DeviceId, LastSynced) == SyncMove.AskFirst)
+                if (Move(remote) == SyncMove.AskFirst)
                 {
                     ConflictFound?.Invoke(remote);
                     return;
                 }
                 Native.Put(BodyKey, Compress(JsonUtility.ToJson(state)));
                 Native.Put(StampKey, new SyncStamp { WrittenAt = state.writtenAt, Progress = progress, Writer = DeviceId }.Encode());
+                Native.Commit(progress + " miles", false);
                 LastSynced = state.writtenAt;
                 WriteTime(SentPref, state.writtenAt);
             }
@@ -81,7 +115,8 @@ namespace Ironclad.Game
         /// <summary>Takes the save out of iCloud (Delete my data).</summary>
         public static void Empty()
         {
-            if (Reachable) { Native.Drop(BodyKey); Native.Drop(StampKey); }
+            if (Reachable) { Native.Drop(BodyKey); Native.Drop(StampKey); Native.Commit("", true); }
+            PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.DeleteKey(SyncedPref);
             PlayerPrefs.DeleteKey(SentPref);
             PlayerPrefs.Save();
@@ -117,7 +152,8 @@ namespace Ironclad.Game
                 return text.ReadToEnd();
         }
 
-        /// <summary>The iOS side (IroncladCloud.mm); a closed locker everywhere else.</summary>
+        /// <summary>The iOS side (IroncladCloud.mm), the Google Play Games saved game on Android (PlayCloud); a closed
+        /// locker everywhere else.</summary>
         static class Native
         {
 #if UNITY_IOS && !UNITY_EDITOR
@@ -131,12 +167,21 @@ namespace Ironclad.Game
             public static string Get(string k) { return ironclad_locker_get(k); }
             public static void Drop(string k) { ironclad_locker_drop(k); }
             public static void Refresh() { ironclad_locker_refresh(); }
+            public static void Commit(string note, bool force) { }
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            public static bool Ready() { return PlayCloud.Ready; }
+            public static void Put(string k, string v) { PlayCloud.Set(k, v); }
+            public static string Get(string k) { return PlayCloud.Get(k); }
+            public static void Drop(string k) { PlayCloud.Remove(k); }
+            public static void Refresh() { }
+            public static void Commit(string note, bool force) { PlayCloud.Commit(note, force); }
 #else
             public static bool Ready() { return false; }
             public static void Put(string k, string v) { }
             public static string Get(string k) { return null; }
             public static void Drop(string k) { }
             public static void Refresh() { }
+            public static void Commit(string note, bool force) { }
 #endif
         }
     }
