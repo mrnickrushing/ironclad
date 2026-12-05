@@ -584,7 +584,9 @@ namespace Ironclad.Game
         {
             var card = Placard(1500, 880, "CREDITS");
             var b = Plates.Lettering("B", card, CreditsText, 26, Plates.Ink, TextAnchor.UpperLeft, false); b.rectTransform.Spread(); b.rectTransform.offsetMin = new Vector2(56, 150); b.rectTransform.offsetMax = new Vector2(-56, -90);
-            b.resizeTextForBestFit = true; b.resizeTextMinSize = 16; b.resizeTextMaxSize = 26;      // it all fits above CLOSE, whatever the screen
+            // It all stays above CLOSE on any screen: the type shrinks to fit (best fit needs a label that may not overflow).
+            b.verticalOverflow = VerticalWrapMode.Truncate;
+            b.resizeTextForBestFit = true; b.resizeTextMinSize = 16; b.resizeTextMaxSize = 26;
             var ok = Plates.Button("Ok", card, "CLOSE", Plates.Blue, CloseCard, 40); ((RectTransform)ok.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(360, 104));
         }
     }
