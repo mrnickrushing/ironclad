@@ -204,8 +204,9 @@ player's own Google account (Google Drive's hidden app folder; no server of ours
 - Console: Play Games Services project **442756572527** (Cloud project `rushingtech-ironclad-games`, the id is its project
   number), Saved Games on, one Android credential for `com.rushingtech.ironclad` with the **Play app-signing** SHA-1
   `6D:B1:1D:F3:74:C5:03:4D:36:14:06:7D:4B:D3:DE:E2:96:37:B4:15` (so only builds installed from Google Play can sign in: a sideloaded bundle signed with the
-  upload key would need a second credential). OAuth consent screen: External, in testing.
+  upload key would need a second credential). OAuth consent screen: External, in production since
+  2026-12-05 (Branding: home page and privacy policy on `mrnickrushing.github.io`; no logo, so no verification).
 - Still a draft: until the Play Games project is **published** (Play Games Services > Publishing) only testers of the
   internal and closed tracks can sign in; everyone else plays on with a device-only save. Its Properties page
-  (description, category, icon, feature graphic) is filled in and it shows "Ready to publish": the Publish click and
-  moving the OAuth consent screen to production are left. Not yet tested on a device (2026-12-05).
+  (description, category, icon, feature graphic) is filled in and it shows "Ready to publish": only the Publish click
+  is left. Not yet tested on a device (2026-12-05).
