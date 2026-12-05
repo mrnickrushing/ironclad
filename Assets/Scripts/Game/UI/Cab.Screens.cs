@@ -487,7 +487,8 @@ namespace Ironclad.Game
 
         // ---- settings ----
 
-        /// <summary>Android (Google Play): no Sign in with Apple, iCloud or Game Center rows, and Google's word for the account.</summary>
+        /// <summary>Android (Google Play): no Sign in with Apple, iCloud or Game Center rows, Google's word for the account,
+        /// and the save backed up to Google Play Games instead.</summary>
         static bool OnAndroid { get { return Application.platform == RuntimePlatform.Android; } }
 
         const string PrivacyUrl = "https://mrnickrushing.github.io/ironclad/privacy.html", SupportUrl = "https://mrnickrushing.github.io/ironclad/support.html";
@@ -516,7 +517,15 @@ namespace Ironclad.Game
                     y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Apple", "Your purchases are tied to your account.", "SIGN OUT", Plates.Off, () => { AppleKey.Unlink(); Wire("Signed out"); again(); });
             }
             y = Entry(y, Plates.Ic("user"), Plates.Ink, "Conductor: " + (string.IsNullOrEmpty(s.State.driverName) ? "(no name yet)" : s.State.driverName), "The name on your train.", "RENAME", Plates.Blue, AskName);
-            if (!OnAndroid)   // iCloud and Game Center are Apple's
+            if (OnAndroid)
+            {
+                if (PlayCloud.SignedIn)
+                    y = Entry(y, Plates.Ic("globe"), Plates.Ink, "Google Play Games save", CloudLocker.Reachable ? "On: your progress is kept in your Google Play Games account" + (PlayCloud.PlayerName.Length > 0 ? " (" + PlayCloud.PlayerName + ")" : "") + " and follows you to a new phone." : "Reading your saved game...", null, Plates.Off, null, CloudLocker.Reachable ? "ON" : "...");
+                else
+                    y = Entry(y, Plates.Ic("globe"), Plates.Ink, "Google Play Games save", "Off: sign in to keep your progress safe and take it to a new phone.", "SIGN IN", Plates.Blue,
+                        () => PlayCloud.SignIn(ok => { Wire(ok ? "Signed in" : "Couldn't sign in to Google Play Games"); again(); }));
+            }
+            else   // iCloud and Game Center are Apple's
             {
                 y = Entry(y, Plates.Ic("globe"), Plates.Ink, "iCloud save", CloudLocker.Reachable ? "On: your progress is kept in your own iCloud and follows you to a new phone." : "Off: sign in to iCloud in the Settings app to keep your progress safe.", null, Plates.Off, null, CloudLocker.Reachable ? "ON" : "OFF");
                 y = Entry(y, Plates.Ic("trophy"), Plates.Ink, "Leaderboards", "Furthest mile, raiders turned back, best fireman, gulch miles and more, under your Game Center name.", "OPEN", Plates.Blue, FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowLadders : () => Wire(FrontierBoards.Barred));
@@ -529,7 +538,7 @@ namespace Ironclad.Game
             y = Entry(y, Plates.Ic("lock"), Plates.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Plates.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Plates.Ic("bell"), Plates.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Plates.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Plates.Ic("medal"), Plates.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Plates.Blue, ShowCredits);
-            y = Entry(y, Plates.Ic("trash"), Plates.Ink, "Delete account and start over", OnAndroid ? "Erases your progress on this device and starts the line again." : "Erases your progress here and in your iCloud, and signs you out. Game Center scores stay on Game Center.", "DELETE", Plates.Coral, AskDelete);
+            y = Entry(y, Plates.Ic("trash"), Plates.Ink, "Delete account and start over", OnAndroid ? "Erases your progress on this device and in your Google Play Games save, and starts the line again." : "Erases your progress here and in your iCloud, and signs you out. Game Center scores stay on Game Center.", "DELETE", Plates.Coral, AskDelete);
             var v = Plates.Lettering("V", _list, "Ironclad  " + Application.version + "  ·  Rushing Technologies", 24, Plates.Dim, TextAnchor.MiddleCenter, false); v.rectTransform.Strip(true, y, 50);
             EndList(-y + 60);
         }
@@ -537,7 +546,7 @@ namespace Ironclad.Game
         void AskDelete()
         {
             Confirm("DELETE EVERYTHING?", OnAndroid
-                ? "Your steel, wagons, workshop, seals and gems are erased from this device. This can't be undone.\n\nThings bought once (not gems) can be restored with the same Google account."
+                ? "Your steel, wagons, workshop, seals and gems are erased from this device and from your Google Play Games save. This can't be undone.\n\nThings bought once (not gems) can be restored with the same Google account."
                 : "Your steel, wagons, workshop, seals and gems are erased here and from your iCloud, and you are signed out. This can't be undone.\n\nThings bought once (not gems) can be restored. Game Center keeps your scores.",
                 "DELETE", Plates.Coral, () =>
                 {

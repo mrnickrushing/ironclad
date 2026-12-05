@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play Games: the game's Play Games Services project id (Play Console > Play Games Services > Configuration),
+     as the string resource the SDK asks for. Merged into the app's manifest. See docs/ANDROID.md. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.rushingtech.playgames.res">
+  <application>
+    <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="@string/game_services_project_id" />
+  </application>
+</manifest>

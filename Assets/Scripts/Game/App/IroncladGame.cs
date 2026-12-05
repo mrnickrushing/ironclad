@@ -44,6 +44,7 @@ namespace Ironclad.Game
 
             AppleKey.Wake();
             FrontierBoards.Wake();
+            PlayCloud.Begin();   // Android: Google Play Games sign-in and the saved game (read over the network, a moment later)
             LineNotices.Sweep();
             OpenSave();
             TicketOffice.Wake();
@@ -80,7 +81,9 @@ namespace Ironclad.Game
                 }
             }
             CloudLocker.ConflictFound += OnConflict;
-            if (state == null) state = Waybill.New();
+            // Android reads its cloud copy (Google Play Games) after launch: a new game begun before it has been seen
+            // must not replace it (CloudLocker.Fresh; the player is asked when it turns up).
+            if (state == null) { state = Waybill.New(); if (PlayCloud.Supported) CloudLocker.Fresh = true; }
             else if (state.writtenAt > 0) IdleSeconds = Math.Max(0, Logbook.Now - state.writtenAt);
             Rules = NewSim(state);
         }
@@ -212,6 +215,7 @@ namespace Ironclad.Game
                 return;
             }
             LineNotices.Sweep();
+            PlayCloud.Resume();
             if (Rules == null || Rules.State.writtenAt <= 0) return;
             IdleSeconds = Math.Max(0, Logbook.Now - Rules.State.writtenAt);
             if (Cab.Instance != null) Cab.Instance.ShowIdlePay();

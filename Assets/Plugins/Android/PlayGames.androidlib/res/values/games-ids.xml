@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Play Games Services project id for com.rushingtech.ironclad. -->
+    <string name="game_services_project_id" translatable="false">442756572527</string>
+</resources>

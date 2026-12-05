@@ -87,7 +87,7 @@ Event types sent: `Session.started`, `Session.paused`, `Run.ended`, `Progress.st
 | Purpose | Service | Where |
 |---|---|---|
 | Sign-in | Sign in with Apple (`com.lupidan.apple-signin-unity`) | `Game/Platform/AppleKey.cs` |
-| Save sync | iCloud key-value store (native plugin, no server) | `Game/Platform/CloudLocker.cs`, `Plugins/iOS/IroncladCloud.mm` |
+| Save sync | iCloud key-value store on iPhone, a Google Play Games saved game on Android (no server) | `Game/Platform/CloudLocker.cs`, `Plugins/iOS/IroncladCloud.mm`, `Game/Platform/PlayCloud.cs`, `Plugins/Android/PlayCloud.java` |
 | Payments | App Store and Google Play in-app purchases through RevenueCat (`com.revenuecat.purchases-unity`) | `Game/App/TicketOffice.cs`, products in `Core/Railroad.Shop.cs`, `Tools/appstore/iap.py` |
 | Ads | Google AdMob, rewarded only and non-personalised (`com.google.ads.mobile`) | `Game/Platform/RewardedAds.cs`, `Assets/GoogleMobileAds/Resources` |
 | Leaderboards and achievements | Apple Game Center (4 leaderboards, one weekly; 17 achievements) | `Game/Platform/FrontierBoards.cs`, `docs/appstore/gamecenter.json` |
@@ -182,3 +182,29 @@ player settings, so they never reach `ProjectSettings.asset`. The version code i
 (`ANDROID_VERSION_CODE` overrides it). On Android the game hides Sign in with Apple, iCloud and Game Center, names
 Google Play in the shop, sends reminders on its own channel (asking for POST_NOTIFICATIONS on Android 13+), buzzes
 through the system haptics, and the back button closes the top card or screen.
+
+### Google Play Games: sign-in and cloud save
+
+iCloud's job on iPhone is done by a **Play Games Services saved game** on Android: one snapshot named `save` in the
+player's own Google account (Google Drive's hidden app folder; no server of ours).
+
+- SDK: `com.google.android.gms:play-services-games-v2:22.1.0`, added by `Assets/Editor/PlayGamesDependencies.xml` (the
+  resolver writes it into `mainTemplate.gradle`). No Unity plugin: `Assets/Plugins/Android/PlayCloud.java`
+  (`com.rushingtech.playcloud.PlayCloud`) is a small bridge that answers through `UnitySendMessage`, driven by
+  `Game/Platform/PlayCloud.cs`. The project id is the string `game_services_project_id` in
+  `Assets/Plugins/Android/PlayGames.androidlib` (read by the SDK's `com.google.android.gms.games.APP_ID` meta-data).
+- Play Games signs the player in by itself at launch (v2, no button needed); Settings shows the save's state, or a
+  SIGN IN row when the player is signed out. `PlayCloud` keeps a small name/value box (`Core/CloudBox.cs`) in the
+  snapshot, so `CloudLocker` uses it exactly as it uses iCloud's key-value store.
+- The snapshot is read over the network a moment **after** launch, so a reinstalled or new phone has already begun a
+  new game when it arrives. That game is marked ``CloudLocker.Fresh``: it never overwrites the cloud copy, the player is asked
+  ("Continue from your saved game?"). Writes go out at most once a minute and when the game goes to the background;
+  a write is refused if the snapshot changed since this device last read it (another device), and the player is asked.
+- Delete account empties the snapshot.
+- Console: Play Games Services project **442756572527** (Cloud project `rushingtech-ironclad-games`, the id is its project
+  number), Saved Games on, one Android credential for `com.rushingtech.ironclad` with the **Play app-signing** SHA-1
+  `6D:B1:1D:F3:74:C5:03:4D:36:14:06:7D:4B:D3:DE:E2:96:37:B4:15` (so only builds installed from Google Play can sign in: a sideloaded bundle signed with the
+  upload key would need a second credential). OAuth consent screen: External, in testing.
+- Still a draft: until the Play Games project is **published** (Play Games Services > Publishing) only testers of the
+  internal and closed tracks can sign in; everyone else plays on with a device-only save. Publishing needs the
+  description, category, icon and feature graphic on its Properties page. Not yet tested on a device (2026-12-05).

@@ -119,6 +119,9 @@ class and method names in the binary, so pick names of this game's own (railroad
   rows) so the iOS build is unchanged: AdMob's Android units, RevenueCat's `goog_` key, the `LineNotices` channel and
   permission, `Footplate.Rumble`, the Play Store review link, and the back button (`Cab.StepBack`, also Escape in the
   Editor). On Android, Settings has no Sign in with Apple, iCloud or Game Center rows.
+  The cloud save on Android is a Google Play Games saved game (`Platform/PlayCloud.cs` + `Plugins/Android/PlayCloud.java`
+  behind `CloudLocker.Native`; README "Google Play Games"). It arrives after launch, so a game begun before it was seen
+  is `CloudLocker.Fresh` and never replaces it: the player is asked.
 
 ## Verify every change
 
