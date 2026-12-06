@@ -258,7 +258,7 @@ namespace Ironclad.Game
             foreach (var id in r.leg) if (id != Roster.MainLine && !ids.Contains(id)) ids.Add(id);
             if (s.Junction != null && s.SwitchedTo != Roster.MainLine && !ids.Contains(s.SwitchedTo)) ids.Add(s.SwitchedTo);
             int rows = ids.Count + 3;
-            const float W = 620, RowH = 56;
+            const float W = 620, RowH = 66;
             var box = Plates.Painted("RouteKey", _face, "panel", Color.white, 40); box.raycastTarget = true;
             _legend = box.rectTransform;
             _legend.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -160), new Vector2(W, 54 + rows * RowH));
@@ -271,10 +271,10 @@ namespace Ironclad.Game
             {
                 var rt = Plates.Rect("Row", _legend);
                 rt.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -22 - row * RowH), new Vector2(W - 48, RowH));
-                var nm = Plates.Lettering("N", rt, name, 24, Plates.Ink, TextAnchor.LowerLeft); nm.rectTransform.Pin(new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(62, 0), new Vector2(W - 120, 28));
+                var nm = Plates.Lettering("N", rt, name, 24, Plates.Ink, TextAnchor.LowerLeft); nm.rectTransform.Pin(new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(62, 0), new Vector2(W - 120, 32));
                 nm.resizeTextForBestFit = true; nm.resizeTextMinSize = 14; nm.resizeTextMaxSize = 24;
-                var tg = Plates.Lettering("G", rt, tag, 18, Plates.Dim, TextAnchor.UpperLeft, false); tg.rectTransform.Pin(new Vector2(0, 0.5f), new Vector2(0, 1), new Vector2(62, -1), new Vector2(W - 120, 22));
-                tg.resizeTextForBestFit = true; tg.resizeTextMinSize = 11; tg.resizeTextMaxSize = 18;
+                var tg = Plates.Lettering("G", rt, tag, 18, Plates.Dim, TextAnchor.UpperLeft, false); tg.rectTransform.Pin(new Vector2(0, 0.5f), new Vector2(0, 1), new Vector2(62, -1), new Vector2(W - 120, 28));      // a line of 20 stands 26 tall: in a shorter box it was shrunk to 12
+                tg.resizeTextForBestFit = true; tg.resizeTextMinSize = 14; tg.resizeTextMaxSize = 20;
                 row++;
                 return rt;
             }
