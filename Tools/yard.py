@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 LOOK = (1800, 830)                                   # iPhone landscape shape, small enough for the Game view
@@ -260,10 +261,11 @@ def editor_log():
     return os.path.expanduser("~/.config/unity3d/Editor.log")
 
 
-def last_build_line(log):
+def last_build_line(log, run=None):
+    """The last "[Ironclad] iOS build" report in the log; with `run`, only this export's own report."""
     try:
         with open(log, errors="ignore") as f:
-            lines = [l.strip() for l in f if "[Ironclad] iOS build" in l]
+            lines = [l.strip() for l in f if "[Ironclad] iOS build" in l and (run is None or "(run %s)" % run in l)]
     except OSError:
         return ""
     return lines[-1] if lines else ""
@@ -303,17 +305,29 @@ def ship(args):
     ready()
     subprocess.run(["unity", "recompile", "--project-path", ROOT], capture_output=True)
     ready()
-    plist = os.path.join(ROOT, "ios", "Info.plist")
+    out = os.path.join(ROOT, "ios")
+    plist = os.path.join(out, "Info.plist")
+    # A fresh folder and this export's own id: nothing from an earlier export (its files or its report) can pass for it.
+    if os.path.exists(out):
+        shutil.rmtree(out)
+    run = uuid.uuid4().hex
     started = time.time()
     editor("script", "eval", "--timeout", "3000", "--code",
-           'UnityEditor.PlayerSettings.iOS.appleDeveloperTeamID = "%s"; Ironclad.EditorTools.Shipyard.ExportXcode(); return 0;' % TEAM)
+           'UnityEditor.PlayerSettings.iOS.appleDeveloperTeamID = "%s"; Ironclad.EditorTools.Shipyard.ExportXcode("%s"); return 0;' % (TEAM, run))
     for _ in range(360):                      # the build carries on after the eval returns: wait for its report
-        if os.path.exists(plist) and os.path.getmtime(plist) >= started and last_build_line(log):
+        if last_build_line(log, run):
             break
         wait(5)
-    result = last_build_line(log)
-    print(result or "no build report in " + log)
+    result = last_build_line(log, run)
+    print(result or "NO REPORT for this export (run %s) in %s" % (run, log))
     if "Succeeded" not in result:
+        return 1
+    marker = os.path.join(out, "BUILD_RUN")
+    if not os.path.exists(marker) or open(marker).read().strip() != run:
+        print("EXPORT NOT FRESH: ios/BUILD_RUN is not this export's id")
+        return 1
+    if not os.path.exists(plist) or os.path.getmtime(plist) < started:
+        print("EXPORT NOT FRESH: ios/Info.plist was not written by this export")
         return 1
     info = open(plist, errors="ignore").read()
     rights_path = os.path.join(ROOT, "ios", "Ironclad.entitlements")
@@ -330,8 +344,11 @@ def ship(args):
         if leftover.startswith("PerformanceTestRun"):
             path = os.path.join(ROOT, "Assets", "Resources", leftover)
             shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+    if git("rev-parse", "HEAD") != commit:
+        print("THE COMMIT CHANGED during the export (now %s): export again" % git("rev-parse", "HEAD"))
+        return 1
     version = re.search(r"<key>CFBundleShortVersionString</key>\s*<string>([^<]*)</string>", info)
-    stamp = {"commit": commit, "version": version.group(1) if version else "", "exported": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    stamp = {"commit": commit, "run": run, "version": version.group(1) if version else "", "exported": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     with open(os.path.join(ROOT, "ios", "EXPORT.json"), "w") as f:
         json.dump(stamp, f, indent=1)
     if "--local" in args:
