@@ -212,6 +212,46 @@ namespace Ironclad.Tests
         }
 
         [Test]
+        public void CancellingARetryLeavesTheEarlierAttemptWaitingForItsReceipt()
+        {
+            var t = new[] { At(12, 12) }; var s = Player(t);
+            var stocking = Railroad.WareOf(Railroad.StockingWare);
+            int gems = s.State.gems;
+            int first = s.OpenSale(Railroad.StockingWare);             // the store took the order but never answered
+            t[0] += 600;
+            int retry = s.OpenSale(Railroad.StockingWare);             // ten minutes on, tried again and cancelled
+            Assert.AreNotEqual(first, retry);
+            s.CloseSale(retry);
+            Assert.IsTrue(s.SalesOpen, "the first attempt is still pending");
+            t[0] += 600;
+            var paid = s.SquareBooks(new[] { new PaidSlip(Railroad.StockingWare, "first", At(12, 12) + 20) });
+            Assert.AreEqual(1, paid.Count, "its receipt pays");
+            Assert.AreEqual(gems + stocking.Gems, s.State.gems);
+            Assert.IsFalse(s.SalesOpen);
+            Assert.AreEqual(0, s.SquareBooks(new[] { new PaidSlip(Railroad.StockingWare, "first", At(12, 12) + 20) }).Count);
+            Assert.IsFalse(s.Fulfil(Railroad.StockingWare, "first"), "once only");
+            Assert.AreEqual(gems + stocking.Gems, s.State.gems);
+
+            // Paid straight back: the answer closes its own attempt and leaves another pending.
+            var o = Player(t);
+            int a = o.OpenSale(Railroad.LiveryWare), b = o.OpenSale(Railroad.StockingWare), c = o.OpenSale(Railroad.StockingWare);
+            Assert.IsTrue(o.Fulfil(Railroad.StockingWare, "c", ticket: c));
+            Assert.AreEqual(2, o.State.openTickets.Count);
+            Assert.IsTrue(o.State.openTickets.Exists(k => k.id == b)); Assert.IsTrue(o.State.openTickets.Exists(k => k.id == a));
+            o.CloseSale(a); o.CloseSale(a);
+            Assert.AreEqual(1, o.State.openTickets.Count);
+
+            // Attempts saved before they were numbered get numbers on load.
+            var w = Waybill.New();
+            w.openTickets.Add(new OpenTicket { item = Railroad.StockingWare, opened = 1 });
+            w.openTickets.Add(new OpenTicket { item = Railroad.StockingWare, opened = 2 });
+            w.Tidy();
+            Assert.Greater(w.openTickets[0].id, 0); Assert.AreNotEqual(w.openTickets[0].id, w.openTickets[1].id);
+            var n = new Railroad(w) { WallClock = () => t[0] };
+            Assert.Greater(n.OpenSale(Railroad.StockingWare), w.openTickets[1].id);
+        }
+
+        [Test]
         public void APresentBelongsToTheDepartureNotTheClock()
         {
             // Delivered at mile 5, then the run rolls on past midnight: no second present at mile 6.

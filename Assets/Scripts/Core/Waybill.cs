@@ -236,6 +236,7 @@ namespace Ironclad.Core
         public List<string> holdings = new List<string>();
         public List<string> serialsSeen = new List<string>();
         public List<OpenTicket> openTickets = new List<OpenTicket>();
+        public int ticketSeq;                               // the last purchase attempt's number
 
         // Trying again: a lost boss mile to practise, and a change being tried on the next run.
         public Rematch rematch = new Rematch();
@@ -263,6 +264,8 @@ namespace Ironclad.Core
             if (holdings == null) holdings = new List<string>();
             if (serialsSeen == null) serialsSeen = new List<string>();
             if (openTickets == null) openTickets = new List<OpenTicket>();
+            openTickets.RemoveAll(t => t == null);
+            foreach (var t in openTickets) if (t.id <= 0) t.id = ++ticketSeq;      // pending before attempts were numbered
             if (rematch == null || rematch.train == null || rematch.field == null || rematch.cards == null) rematch = new Rematch();
             if (rematch.lost == null) rematch.lost = new RunMarks();
             if (rematch.home == null) rematch.home = new List<string>();
