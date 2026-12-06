@@ -25,13 +25,17 @@ CATALOGUE = [
     Product("ironclad.doubler", "NON_CONSUMABLE", "7.99", "Rolling Mill", "All steel doubled, for good"),
     Product("ironclad.pass", "NON_CONSUMABLE", "4.99", "Conductor's Pass", "Ad rewards without the ad"),
     Product("ironclad.depot", "NON_CONSUMABLE", "3.99", "Night Shift", "The depot works 4 more hours"),
+    # Christmas (sold in the game from 1 to 26 December only; Railroad.Yule.cs).
+    Product("ironclad.yule.livery", "NON_CONSUMABLE", "2.99", "Candlelight Express", "Christmas livery and 150 gems"),
+    Product("ironclad.yule.stocking", "CONSUMABLE", "0.99", "Christmas Stocking", "120 gems and steel"),
 ]
 
 
-def review_picture():
+def review_picture(pid=""):
     where = os.environ.get("IAP_SCREENSHOT")
     if not where:
-        return doc("docs/appstore/iap_review.png")
+        # The Christmas products show the Christmas card, where they are sold.
+        return doc("docs/appstore/christmas/iap_review.png" if pid.startswith("ironclad.yule.") else "docs/appstore/iap_review.png")
     if where.startswith("http"):
         import urllib.request
         with urllib.request.urlopen(where) as reply:
@@ -47,17 +51,17 @@ class Shelf:
         self.api, self.app = api, app
         self.listed = {p["attributes"]["productId"]: p["id"] for p in api.all("/v1/apps/%s/inAppPurchasesV2?limit=200" % app)}
         self._territories = None
-        self._picture = None
+        self._pictures = {}
 
     def territories(self):
         if self._territories is None:
             self._territories = [{"type": "territories", "id": t["id"]} for t in self.api.all("/v1/territories?limit=200")]
         return self._territories
 
-    def picture(self):
-        if self._picture is None:
-            self._picture = review_picture()
-        return self._picture
+    def picture(self, pid):
+        if pid not in self._pictures:
+            self._pictures[pid] = review_picture(pid)
+        return self._pictures[pid]
 
     def product(self, p):
         if p.pid in self.listed:
@@ -111,8 +115,8 @@ class Shelf:
             "inAppPurchase": {"type": "inAppPurchases", "id": iap}, "availableTerritories": self.territories()})
         print("   on sale in %d territories" % len(self.territories()))
 
-    def review_shot(self, iap):
-        png = self.picture()
+    def review_shot(self, iap, pid):
+        png = self.picture(pid)
         current = (self.api.get("/v2/inAppPurchases/%s/appStoreReviewScreenshot" % iap, missing_ok=True) or {}).get("data")
         if current:
             info = current.get("attributes", {})
@@ -147,7 +151,7 @@ def main():
         shelf.wording(iap, p)
         shelf.price(iap, p)
         shelf.sold_everywhere(iap)
-        shelf.review_shot(iap)
+        shelf.review_shot(iap, p.pid)
     print("IAP done")
     for item in api.all("/v1/apps/%s/inAppPurchasesV2?limit=200" % app):
         a = item["attributes"]
