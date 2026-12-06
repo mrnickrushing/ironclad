@@ -125,7 +125,7 @@ namespace Ironclad.Core
         /// <summary>Monday-to-Monday weeks (local time), counted from 1970.</summary>
         public long Week { get { return (Today + 3) / 7; } }
         public TrialDef TrialNow { get { return TrialOf(Week); } }
-        static TrialDef TrialOf(long week) { return Trials[(int)(week % Trials.Count)]; }
+        static TrialDef TrialOf(long week) { return YuleTrialOf(week) ?? Trials[(int)(week % Trials.Count)]; }
         /// <summary>The trial being run: the one of the week it set off in, whatever day it is now (a run that crosses
         /// Monday keeps its train, its levels and its week). Out of a trial run, this week's.</summary>
         public TrialDef TrialRunning

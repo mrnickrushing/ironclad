@@ -108,7 +108,7 @@ namespace Ironclad.Game
         /// buildings in it (the water tower, the office, the camp, the freight).</summary>
         void BuildPiece(string kind, float x, int n)
         {
-            var t = Themes[Mathf.Max(0, _theme)];
+            var t = Look(Mathf.Max(0, _theme));
             var root = new GameObject("Branch_" + kind + "_" + n).transform; root.SetParent(transform, false); root.localPosition = new Vector3(x, 0, 0);
             _pieces.Add(new Piece { T = root, X = x, Kind = kind });
             var rnd = new System.Random(n * 7919 + kind.GetHashCode());

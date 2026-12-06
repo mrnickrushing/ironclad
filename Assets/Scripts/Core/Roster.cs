@@ -102,6 +102,8 @@ namespace Ironclad.Core
         public double SR = 0.93, SG = 0.93, SB = 0.93;     // the smoke
         public double FR = 1.3, FG = 0.45, FB = 0.35;      // the pennant on the engine and the depot's bunting
         public string From;                     // how one not sold is earned (shown in the list)
+        public string Ware;                     // sold for real money as this product
+        public bool Lanterns;                   // lanterns lit on every wagon
     }
 
     /// <summary>A card offered at a station: it lasts for the run.</summary>
@@ -194,6 +196,7 @@ namespace Ironclad.Core
             new BranchDef { Id = MainLine, Tag = "SAFE", Name = "THE MAIN LINE", Body = "Straight on. Nothing out of the ordinary.", Icon = "compass" },
             new BranchDef { Id = "cutting", Tag = "TRACK ONLY · NO MORTAR", Name = "THE DEEP CUTTING", Body = "Rock walls either side: raiders can only come along the track. The mortar can't lob out of it.", Icon = "mountain" },
             new BranchDef { Id = "trestle", Tag = "ONE BANK · +50% STEEL", Name = "THE HIGH TRESTLE", Body = "Raiders can only reach you from the far bank. A wagon knocked out up there stays out until the trestle is crossed. +50% steel.", Icon = "archway", Steel = 1.5 },
+            new BranchDef { Id = "snowbound", Tag = "SNOWDRIFTS · x2 STEEL", Name = "SNOWBOUND PASS", Body = "Christmas drifts on the line: miles take a quarter longer and 40% more raiders come, but the snow slows them a quarter. Double steel, half again the scrip.", Icon = "snow", Steel = 2, Scrip = 1.5, Threat = 1.4, Length = 1.25 },
             new BranchDef { Id = "grade", Tag = "SLOW CLIMB · x2 STEEL", Name = "THE GRADE", Body = "A long climb: miles take a third longer, 40% more raiders catch up and the boiler drains twice as fast. Keep the steam up to climb faster. Double steel.", Icon = "climb", Steel = 2, Threat = 1.4, Length = 1.35 },
             new BranchDef { Id = "water", Tag = "MENDS ALL · AMBUSH", Name = "WATER STOP", Body = "The tank fills the boiler, the hull gets a quarter back and the plating is made good. Raiders lie in wait there: an ambush.", Icon = "drop", Miles = 1, Threat = 1.3 },
             new BranchDef { Id = "telegraph", Tag = "+60% SCRIP · MORE CHOICE", Name = "TELEGRAPH OFFICE", Body = "Bounties on the wire: +60% scrip for two miles, and the next junction offers one branch more.", Icon = "tower", Scrip = 1.6 },
@@ -278,6 +281,8 @@ namespace Ironclad.Core
             new SkinDef { Id = "racer", Name = "Yellow Racer", Blurb = "Light, bright and quick-looking: for those who travel light.", Model = "loco", R = 1.35, G = 1.15, B = 0.4, WR = 1.25, WG = 1.12, WB = 0.6, FR = 1.4, FG = 0.5, FB = 0.3, From = "MASTERY" },
             new SkinDef { Id = "baron", Name = "Baron's Bane", Blurb = "Black and gold, painted with the Baron's own colours turned against him.", Model = "loco_b", R = 0.5, G = 0.45, B = 0.45, WR = 0.6, WG = 0.55, WB = 0.5, SR = 0.55, SG = 0.5, SB = 0.5, FR = 1.4, FG = 1.1, FB = 0.3, From = "MASTERY" },
             new SkinDef { Id = "trial", Name = "Proving Ground", Blurb = "Test-track white and red. Mile 40 in a weekly trial.", Model = "loco_b", R = 1.3, G = 1.25, B = 1.2, WR = 1.25, WG = 1.2, WB = 1.15, FR = 1.4, FG = 0.35, FB = 0.3, From = "WEEKLY TRIAL" },
+            new SkinDef { Id = "holly", Name = "Holly & Ivy", Blurb = "Holly green with berry-red wagons. The twelfth present of Christmas.", Model = "loco_b", R = 0.42, G = 0.85, B = 0.5, WR = 1.2, WG = 0.62, WB = 0.58, SR = 0.97, SG = 0.97, SB = 0.97, FR = 1.4, FG = 0.3, FB = 0.3, From = "CHRISTMAS" },
+            new SkinDef { Id = "candle", Name = "Candlelight Express", Blurb = "Christmas red and gold from end to end, with lanterns lit on every wagon.", Model = "loco", R = 1.35, G = 0.5, B = 0.42, WR = 1.18, WG = 0.8, WB = 0.62, SR = 1.0, SG = 0.97, SB = 0.94, FR = 1.4, FG = 1.15, FB = 0.4, From = "CHRISTMAS", Ware = "ironclad.yule.livery", Lanterns = true },
             new SkinDef { Id = "pathfinder", Name = "Pathfinder", Blurb = "Expedition green and copper. The last step of an expedition.", Model = "loco", R = 0.55, G = 0.9, B = 0.75, WR = 0.75, WG = 1.0, WB = 0.85, FR = 1.3, FG = 0.75, FB = 0.4, From = "EXPEDITION" },
         };
         public static SkinDef Skin(string id) { return Skins.Find(k => k.Id == (id ?? "")); }

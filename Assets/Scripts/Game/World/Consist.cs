@@ -41,6 +41,106 @@ namespace Ironclad.Game
             new Theme { Ground = Paints.Hex(0x6E5A5A), Patch = Paints.Hex(0x5C4A4C), Bed = Paints.Hex(0x4A4044), Fog = Paints.Hex(0x8A7478), Rock = new Color(0.36f, 0.3f, 0.33f), Cover = "rock_b", CoverCount = 1100, Kick = new Color(0.42f, 0.37f, 0.37f, 0.45f), Near = new[] { "rock_d", "rock_b", "stump" }, Far = new[] { "rock_c", "rock_e", "rock_c", "rock_e", "rock_a", "cliff", "cliff" } },
         };
 
+        /// <summary>Christmas: the country lies under snow (1-26 December by the phone's date).</summary>
+        static bool Winter { get { return S != null && S.YuleSeason; } }
+
+        /// <summary>A line's look, under snow at Christmas (the High Pass is snowy already).</summary>
+        static Theme Look(int theme)
+        {
+            var t = Themes[theme];
+            if (!Winter || t.Ground.b > 0.9f) return t;
+            var snow = new Color(0.94f, 0.96f, 0.99f); var shade = new Color(0.8f, 0.86f, 0.94f);
+            var near = new List<string>(t.Near); near.RemoveAll(n => n == "flowers" || n.StartsWith("cactus")); if (near.Count == 0) near.Add("rock_d");
+            var far = new List<string>(t.Far); far.Add("tree_pine"); far.Add("tree_pine_b");
+            return new Theme
+            {
+                Ground = Color.Lerp(t.Ground, snow, 0.9f), Patch = Color.Lerp(t.Patch, shade, 0.85f), Bed = Color.Lerp(t.Bed, new Color(0.62f, 0.64f, 0.7f), 0.4f),
+                Fog = Color.Lerp(t.Fog, new Color(0.86f, 0.9f, 0.96f), 0.75f), Rock = Color.Lerp(t.Rock, snow, 0.4f), Hue = t.Hue,
+                Plant = Color.Lerp(t.Plant, new Color(1.05f, 1.12f, 1.2f), 0.8f), Cover = t.Cover, CoverCount = t.CoverCount / 2,
+                Kick = new Color(0.97f, 0.98f, 1f, 0.72f), KickRate = 1.7f, Near = near.ToArray(), Far = far.ToArray(),
+            };
+        }
+
+        float _flakeDebt;
+
+        /// <summary>Snow falling all round the view, drifting back past the train as it runs.</summary>
+        void Snowfall(float dt)
+        {
+            if (!Winter) return;
+            var cam = Camera.main; if (cam == null) return;
+            var look = cam.transform.position + cam.transform.forward * 45f;
+            _flakeDebt += dt * 150f;
+            for (; _flakeDebt >= 1; _flakeDebt--)
+            {
+                var at = new Vector3(look.x + Random.Range(-70f, 70f), Random.Range(14f, 30f), look.z + Random.Range(-45f, 45f));
+                var v = new Vector3(Random.Range(-0.8f, 0.8f) - _speed * 0.55f, Random.Range(-3.6f, -2.2f), Random.Range(-0.6f, 0.6f));
+                Cinders.Flake(at, v, Random.Range(0.16f, 0.34f), 8f);
+            }
+        }
+
+        static readonly Color[] Bulbs = { new Color(1f, 0.22f, 0.18f, 0), new Color(1f, 0.78f, 0.25f, 0), new Color(0.3f, 0.95f, 0.4f, 0), new Color(0.35f, 0.6f, 1f, 0), new Color(1f, 0.95f, 0.85f, 0) };
+
+        /// <summary>Christmas lights along the top of a car (alpha 0: lamps that light after dusk), and with the
+        /// Candlelight livery a lantern on a post at each corner.</summary>
+        void Garland(CarView v, bool lanterns)
+        {
+            if (v.Body == null) return;
+            var rends = v.Body.GetComponentsInChildren<Renderer>(); if (rends.Length == 0) return;
+            var b = rends[0].bounds; foreach (var r in rends) b.Encapsulate(r.bounds);
+            Vector3 lo = v.Root.InverseTransformPoint(b.min), hi = v.Root.InverseTransformPoint(b.max);
+            float x0 = Mathf.Min(lo.x, hi.x) + 0.35f, x1 = Mathf.Max(lo.x, hi.x) - 0.35f, top = Mathf.Max(lo.y, hi.y), half = Mathf.Max(Mathf.Abs(lo.z), Mathf.Abs(hi.z));
+            top = Mathf.Min(top, 2.2f);      // over a gun the lights run along the deck's rail, not the barrel
+            var wire = new Color(0.12f, 0.16f, 0.1f);
+            Lineside.Built("Garland", v.Root, mb =>
+            {
+                mb.Flat();
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    const int n = 8;
+                    float z = side * (half + 0.04f);
+                    for (int i = 0; i < n; i++)
+                    {
+                        float a = (float)i / (n - 1), sag = 0.18f * Mathf.Sin(a * Mathf.PI * 3.5f) * Mathf.Sin(a * Mathf.PI * 3.5f);
+                        var at = new Vector3(Mathf.Lerp(x0, x1, a), top - 0.08f - sag, z);
+                        mb.Box(at + Vector3.up * 0.09f, new Vector3(0.1f, 0.05f, 0.1f), wire);
+                        mb.Box(at, new Vector3(0.24f, 0.26f, 0.24f), Bulbs[(i + (side > 0 ? 2 : 0)) % Bulbs.Length]);
+                    }
+                    mb.Box(new Vector3((x0 + x1) * 0.5f, top - 0.02f, z), new Vector3(x1 - x0, 0.035f, 0.035f), wire);
+                }
+                if (!lanterns) return;
+                var post = new Color(0.16f, 0.12f, 0.1f); var brass = new Color(0.85f, 0.66f, 0.3f); var flame = new Color(1f, 0.72f, 0.32f, 0);
+                // Two lanterns a wagon, at opposite corners, each a brass-capped glass box on a short iron post.
+                foreach (var (sx, side) in new[] { (x0 - 0.1f, 1f), (x1 + 0.1f, -1f) })
+                {
+                    float z = side * (half + 0.12f);
+                    mb.Box(new Vector3(sx, top + 0.28f, z), new Vector3(0.1f, 0.7f, 0.1f), post);
+                    mb.Box(new Vector3(sx, top + 0.84f, z), new Vector3(0.5f, 0.56f, 0.5f), flame);
+                    mb.Box(new Vector3(sx, top + 1.16f, z), new Vector3(0.6f, 0.1f, 0.6f), brass);
+                    mb.Box(new Vector3(sx, top + 0.53f, z), new Vector3(0.56f, 0.08f, 0.56f), brass);
+                }
+            });
+        }
+
+        /// <summary>Today's present on the engine, red with a gold ribbon, until it is delivered at mile 5.</summary>
+        Transform _present;
+        void Present(CarView engine)
+        {
+            var red = new Color(0.85f, 0.12f, 0.12f); var gold = new Color(1f, 0.8f, 0.25f);
+            var rends = engine.Body != null ? engine.Body.GetComponentsInChildren<Renderer>() : new Renderer[0];
+            float top = 2.4f;
+            if (rends.Length > 0) { var b = rends[0].bounds; foreach (var r in rends) b.Encapsulate(r.bounds); top = Mathf.Min(engine.Root.InverseTransformPoint(b.max).y, 3.2f); }
+            _present = Lineside.Built("Present", engine.Root, mb =>
+            {
+                mb.Flat();
+                mb.Box(new Vector3(0, 0.45f, 0), new Vector3(1.1f, 0.9f, 1.1f), red);
+                mb.Box(new Vector3(0, 0.45f, 0), new Vector3(1.14f, 0.94f, 0.22f), gold);
+                mb.Box(new Vector3(0, 0.45f, 0), new Vector3(0.22f, 0.94f, 1.14f), gold);
+                mb.Box(new Vector3(-0.18f, 1.02f, 0), new Vector3(0.34f, 0.22f, 0.12f), gold);
+                mb.Box(new Vector3(0.18f, 1.02f, 0), new Vector3(0.34f, 0.22f, 0.12f), gold);
+            }).transform;
+            _present.localPosition = new Vector3(-1.4f, top - 0.15f, 0);
+        }
+
         const float Span = 170;         // the country is drawn this far either side of the engine
         const float Cruise = 13;        // metres a second at running speed 1
 
@@ -99,14 +199,14 @@ namespace Ironclad.Game
             Cinders.Init(_fx);
             _sim = S;
             _sim.Fired += OnFired; _sim.Fell += OnFell; _sim.Burst += OnBurst; _sim.Struck += OnStruck; _sim.Hit += OnHit; _sim.RunOver += OnRunOver; _sim.MileDone += OnMile;
-            _sim.Warning += OnWarning; _sim.Spoiled += OnSpoiled;
+            _sim.Warning += OnWarning; _sim.Spoiled += OnSpoiled; _sim.PresentDelivered += OnPresent;
             BuildRails();
             PostAll(true);
         }
 
         void OnDestroy()
         {
-            if (_sim != null) { _sim.Fired -= OnFired; _sim.Fell -= OnFell; _sim.Burst -= OnBurst; _sim.Struck -= OnStruck; _sim.Hit -= OnHit; _sim.RunOver -= OnRunOver; _sim.MileDone -= OnMile; _sim.Warning -= OnWarning; _sim.Spoiled -= OnSpoiled; }
+            if (_sim != null) { _sim.Fired -= OnFired; _sim.Fell -= OnFell; _sim.Burst -= OnBurst; _sim.Struck -= OnStruck; _sim.Hit -= OnHit; _sim.RunOver -= OnRunOver; _sim.MileDone -= OnMile; _sim.Warning -= OnWarning; _sim.Spoiled -= OnSpoiled; _sim.PresentDelivered -= OnPresent; }
             if (Instance == this) Instance = null;
         }
 
@@ -121,7 +221,7 @@ namespace Ironclad.Game
             ClearBranch();
             foreach (var l in _landmarks) if (l.T != null) Destroy(l.T.gameObject);
             _landmarks.Clear();
-            var t = Themes[theme];
+            var t = Look(theme);
             // The ground: a wide sheet whose colour wanders smoothly (a colour at every corner, no squares), the same
             // again every Span * 2 so it can roll past for ever. Along the line the grass gives way to a worn verge.
             float period = Span * 2;
@@ -422,7 +522,7 @@ namespace Ironclad.Game
         /// engine at miles 3 and 7 of every leg so each one is passed on the way to its station.</summary>
         void BuildLandmark(string kind, float x)
         {
-            var t = Themes[Mathf.Max(0, _theme)];
+            var t = Look(Mathf.Max(0, _theme));
             var root = new GameObject("Landmark_" + kind).transform; root.SetParent(transform, false); root.localPosition = new Vector3(x, 0, 0);
             var l = new Landmark { T = root, X = x, Half = 18 };
             System.Func<string, float, float, float, float, Color?, Transform> put = (id, h, px, pz, yaw, tint) =>
@@ -572,6 +672,9 @@ namespace Ironclad.Game
             }
             int tier = type != "engine" && S != null ? S.CarTier(type) : 0;
             if (tier > 0) Heavier(v, tier);
+            var lit = Roster.Skin(skin) ?? Roster.Skins[0];
+            if (Winter || lit.Lanterns) Garland(v, lit.Lanterns);
+            if (type == "engine" && Winter && v.Root.parent == _train) Present(v);
         }
 
         /// <summary>A wagon levelled up looks it: riveted side plates (level 10), brass bands and a bigger gun (25), a
@@ -813,6 +916,13 @@ namespace Ironclad.Game
             if (!rolling && !over && _station != null && _stationX - move < centre) { move = Mathf.Max(0, _stationX - centre); _speed = 0; }
             Scroll(move);
             UpdateBranch(rolling);
+            Snowfall(dt);
+            if (_present != null)
+            {
+                bool aboard = s.PresentAboard && (r == null || r.mile <= Railroad.PresentMile);
+                if (_present.gameObject.activeSelf != aboard) _present.gameObject.SetActive(aboard);
+                if (aboard) _present.localRotation = Quaternion.Euler(0, Mathf.Sin(Time.time * 1.3f) * 6f, 0);
+            }
 
             // The day: forty miles from one morning to the next, so every fourth station is reached at night. Standing
             // at the depot it is always morning.
@@ -1151,6 +1261,14 @@ namespace Ironclad.Game
                 float want = aimAt >= 0 && Mathf.Abs(i - aimAt) <= 1 ? 1 + 0.06f * pulse : 1;
                 _cars[i].Root.localScale = Vector3.one * want;
             }
+        }
+
+        void OnPresent(int n)
+        {
+            if (_present == null) return;
+            var at = _present.position;
+            for (int i = 0; i < 14; i++) Cinders.Spark(at + Random.insideUnitSphere * 0.6f);
+            if (Cab.Instance != null) Cab.Instance.Pop(at + Vector3.up * 2.5f, "PRESENT DELIVERED!", new Color(1f, 0.85f, 0.35f), 44, 1.8f);
         }
 
         void OnSpoiled(EnemyState e)

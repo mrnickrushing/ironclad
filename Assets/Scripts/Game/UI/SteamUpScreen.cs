@@ -28,6 +28,14 @@ namespace Ironclad.Game
             "Shovel when the needle is on the gold mark. Five in a row is full steam.",
         };
 
+        static readonly string[] ChristmasTips =
+        {
+            "The first run each day carries a present on the engine. Get it to mile 5.",
+            "Twelve presents this Christmas. The twelfth is the Holly & Ivy livery.",
+            "The Snowbound Pass pays double steel, and the drifts slow the raiders down.",
+            "December's weekly trials run on Christmas rules.",
+        };
+
         const float MinSeconds = 2.2f, NeedleFrom = 120f, NeedleTo = -120f;
 
         CanvasGroup _veil;
@@ -51,7 +59,9 @@ namespace Ironclad.Game
             var ground = Plates.Swatch("Ground", root, new Color(0.24f, 0.17f, 0.12f));
             ground.rectTransform.Spread();
             ground.raycastTarget = true;
-            var key = Resources.Load<Sprite>("UI/Loading/hero");
+            var today = System.DateTime.Now;
+            bool yule = Ironclad.Core.Railroad.InSeason(today);
+            var key = (yule ? Resources.Load<Sprite>("UI/Loading/hero_christmas") : null) ?? Resources.Load<Sprite>("UI/Loading/hero");
             if (key != null)
             {
                 var art = Plates.Swatch("Key art", root, Color.white);
@@ -69,15 +79,16 @@ namespace Ironclad.Game
             var name = Plates.Lettering("Name", board, "IRONCLAD", 160, new Color(0.96f, 0.84f, 0.55f));
             name.rectTransform.Spread(12);
             name.Inked(5f);
-            var line = Plates.Painted("Line", root, "tag", Plates.Red, 30).rectTransform;
-            line.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -350), new Vector2(480, 84));
-            Plates.Lettering("Line text", line, "RAIL DEFENCE", 46, Color.white).rectTransform.Spread(6);
+            var line = Plates.Painted("Line", root, "tag", yule ? new Color(0.16f, 0.5f, 0.27f) : Plates.Red, 30).rectTransform;
+            int left = 27 - today.Day;
+            line.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -350), new Vector2(yule ? 700 : 480, 84));
+            Plates.Lettering("Line text", line, yule ? "CHRISTMAS  ·  " + left + (left == 1 ? " DAY LEFT" : " DAYS LEFT") : "RAIL DEFENCE", 46, Color.white).rectTransform.Spread(6);
 
             BuildGauge(root);
 
             var tipBoard = Plates.Painted("Tip", root, "plate", new Color(0.16f, 0.12f, 0.1f, 0.92f), 36).rectTransform;
             tipBoard.Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 56), new Vector2(1240, 84));      // at the bottom, just above an iPhone's home bar (about 50 units)
-            var tip = Plates.Lettering("Tip text", tipBoard, FootplateTips[Random.Range(0, FootplateTips.Length)], 32, new Color(0.95f, 0.9f, 0.8f), TextAnchor.MiddleCenter, false);
+            var tip = Plates.Lettering("Tip text", tipBoard, (yule && Random.value < 0.6f ? ChristmasTips[Random.Range(0, ChristmasTips.Length)] : FootplateTips[Random.Range(0, FootplateTips.Length)]), 32, new Color(0.95f, 0.9f, 0.8f), TextAnchor.MiddleCenter, false);
             tip.rectTransform.Spread(10);
 
             var studio = Plates.Swatch("Studio", root, new Color(0.05f, 0.09f, 0.17f, 1f), true).rectTransform;

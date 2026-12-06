@@ -67,6 +67,9 @@ namespace Ironclad.Game
                 var tlab = Plates.Lettering("L", trt, "WEEKLY TRIAL\n<size=20>" + (s.TrialBest > 0 ? "best: mile " + s.TrialBest : s.TrialNow.Name) + "</size>", 26, Color.white); tlab.rectTransform.Spread(); tlab.rectTransform.offsetMin = new Vector2(74, 10); tlab.rectTransform.offsetMax = new Vector2(-10, -4); tlab.Inked(2f); tlab.lineSpacing = 0.85f;
             }
 
+            // Christmas: the board (presents, the pass, what is for sale).
+            if (s.YuleOpen) YuleTile();
+
             // DEPART, and whether to set off again by itself.
             var go = Plates.Button("Depart", _face, "DEPART", Plates.Green, () => { if (S.StartRun()) { Calliope.Play("dispatch", 0.9f); Footplate.Thud(); IroncladGame.Instance.Save(); } }, 64);
             ((RectTransform)go.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 150), new Vector2(520, 150));
@@ -132,6 +135,8 @@ namespace Ironclad.Game
             if (show) _depotText.text = "DEPOT  +" + Readout.Count(waiting) + (s.DepotSeconds >= s.DepotCap ? "  (full)" : "");
             if (_awardDot != null) _awardDot.gameObject.SetActive(s.AchievementsReady > 0 || s.MasteriesReady > 0);
             if (_todayDot != null) _todayDot.gameObject.SetActive(s.TodayReady > 0 || s.StepsReady > 0);
+            if (!_yuleSeen && s.YuleCardDue && !CardUp && !ScreenOpen && Consist.PreviewSkin == null) { _yuleSeen = true; ShowYule("launch"); }
+            if (_yuleDot != null) _yuleDot.gameObject.SetActive(s.PresentsWaiting > 0);
             if (!CardUp && !ScreenOpen && s.Run == null && s.State.lessonStep >= 1 && s.NewlyUnlocked.Count > 0) ShowUnlocked();
             if (s.StarterDue && !CardUp && !ScreenOpen && TicketOffice.Staffed) OfferStarter();
             if (_trainDot != null) _trainDot.gameObject.SetActive(s.Unbuilt.Count > 0);
@@ -167,9 +172,12 @@ namespace Ironclad.Game
             var bl = Plates.Lettering("B", b, k.Blurb, 26, Plates.Dim, TextAnchor.MiddleCenter, false); bl.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(1100, 40)); bl.resizeTextForBestFit = true; bl.resizeTextMinSize = 18; bl.resizeTextMaxSize = 26;
             bool own = s.SkinOwned(k.Id);
             Action back = () => { Consist.PreviewSkin = null; Calliope.Play("close", 0.5f); _dirty = true; };
-            string label = own ? "USE IT" : k.Gems > 0 ? k.Gems + " GEMS" : k.Engines > 0 ? "ENGINE NO. " + (k.Engines + 1) : (k.From ?? "NOT FOR SALE");
+            var ware = k.Ware != null ? Railroad.WareOf(k.Ware) : null;
+            bool sold = !own && ware != null && s.OnSale(ware);
+            string label = own ? "USE IT" : k.Gems > 0 ? k.Gems + " GEMS" : sold ? TicketOffice.Fare(ware) : k.Engines > 0 ? "ENGINE NO. " + (k.Engines + 1) : (k.From ?? "NOT FOR SALE");
             Action take = own ? (Action)(() => { S.UseSkin(k.Id); Consist.PreviewSkin = null; Calliope.Play("build", 0.6f); IroncladGame.Instance.Save(); _dirty = true; })
-                : k.Gems > 0 && s.State.gems >= k.Gems ? (Action)(() => BuyTheme(k)) : null;
+                : k.Gems > 0 && s.State.gems >= k.Gems ? (Action)(() => BuyTheme(k))
+                : sold ? (Action)(() => TicketOffice.Book(ware, (ok, msg) => { Wire(msg); if (ok) { Consist.PreviewSkin = null; Calliope.Play("star", 0.8f); Footplate.Cheer(); } _dirty = true; })) : null;
             var tk = Plates.Button("Take", b, label, own ? Plates.Blue : Plates.Grape, take, 34); ((RectTransform)tk.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(210, 22), new Vector2(380, 100));
             var bk = Plates.Button("Back", b, "BACK", Plates.Off, back, 34); ((RectTransform)bk.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-210, 22), new Vector2(380, 100));
         }
