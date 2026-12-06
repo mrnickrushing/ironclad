@@ -135,6 +135,7 @@ namespace Ironclad.Core
         public long presentDay = -1;        // Christmas: the day whose present this run set off with (-1: none aboard)
         public uint startSeed;              // the luck its first mile was dealt with (0: an old save): a retry meets the same raiders
         public List<Pick> startCards = new List<Pick>();    // the cards it set off holding (an express start's)
+        public double startScrip = -1;      // the scrip it set off with (-1: an old save)
         public bool retired;                // the player ended it (no "so close" on the last card)
         public int left;                    // raiders still riding or still to come when the hull went
         public double bossLeft = -1;        // the Baron's carriage's share of health left then (-1: not on the field)

@@ -112,11 +112,16 @@ class and method names in the binary, so pick names of this game's own (railroad
 - `Game/Debug/Hostler.cs` (editor only) plays through the real HUD methods: `Hostler.Begin(10)`, `Hostler.Report()`.
 - `Tools/yard.py` is the workbench: `core`, `compile`, `tests`, `look <out.png> [warm] [C#]`, `storeshot`, `ship`.
   `ship` switches the Editor to iOS, recompiles, builds, refuses an export without the AdMob id or the entitlements,
-  and uploads the Xcode project to the GitHub release `ios-latest`; then start `ironclad-testflight` in Codemagic.
+  and uploads the Xcode project to the GitHub release `ios-latest` with `ios-export.json` (commit, version, sha256). It
+  refuses uncommitted changes in Assets/ProjectSettings/Packages. The EAS build (`.eas/build/ios-unity.yml`, `eas build -p
+  ios --profile production`, from the same commit) refuses an export whose sha256 or commit doesn't match
+  (`EAS_BUILD_GIT_COMMIT_HASH`): `ios-latest` is overwritten by every export. Codemagic's `ironclad-testflight` is the
+  costly fallback and doesn't check.
   Music: "day" while rolling, "night" at rest.
 - Google Play: `Tools/android-build.sh` runs Unity in **batch mode** from a second worktree
   (`git worktree add ../ironclad-android feat/android`; no Editor may have it open) and calls `Shipyard.BuildPlayBundle()`
-  (signed `android/ironclad.aab`, ignored by git). Batch mode matters: the AdMob plugin resolves Android dependencies
+  (signed `android/ironclad.aab`, ignored by git, with `ironclad.aab.json`: commit, versionCode, sha256; it refuses
+  uncommitted changes, so a bundle is always a known commit; check out the release commit in the worktree first). Batch mode matters: the AdMob plugin resolves Android dependencies
   before every build and asks with a dialog (EDM auto-resolution and its prompts are off in
   `ExternalDependencyManagerResolverSettings.asset`). `Shipyard.ReadyForPlay` holds the Android settings (package
   `com.rushingtech.ironclad`, the iOS bundle id; IL2CPP ARM64; API 24 to 36; Activity entry; the custom manifest in

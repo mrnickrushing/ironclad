@@ -8,7 +8,8 @@ com.unity.pipeline tool, `unity`) or plain .NET.
     Tools/yard.py look <out.png> [warm] [C#]     play, wait `warm` seconds, run the C# snippet, grab 1800x830
     Tools/yard.py storeshot <iphone|ipad> <out>  App Store-size picture of the game in Play mode
     Tools/yard.py ship [--local]                 export the iOS Xcode project and upload it as the GitHub release
-                                                 `ios-latest` for Codemagic's ironclad-testflight (train app)
+                                                 `ios-latest` (with ios-export.json: commit and sha256) for the EAS
+                                                 build, which refuses an export of any other commit
 
 Exit status is 0 only when the step succeeded.
 """
@@ -268,7 +269,29 @@ def last_build_line(log):
     return lines[-1] if lines else ""
 
 
+def git(*a):
+    return subprocess.run(["git", "-C", ROOT] + list(a), capture_output=True, text=True).stdout.strip()
+
+
+def sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
 def ship(args):
+    # The export must be exactly a commit: nothing uncommitted in what Unity builds (the local-only Pipeline line in
+    # Packages/manifest.json is an Editor tool and not part of the player).
+    dirty = [l for l in git("status", "--porcelain", "--", "Assets", "ProjectSettings", "Packages").splitlines()
+             if not l.endswith("Packages/manifest.json") and not l.endswith("Packages/packages-lock.json")]
+    if dirty:
+        print("UNCOMMITTED CHANGES: commit or stash them first, so the export is a known commit:\n" + "\n".join(dirty))
+        return 1
+    commit = git("rev-parse", "HEAD")
+    print("exporting commit " + commit)
     log = editor_log()
     editor("editor.playmode", "stop")
     ready()
@@ -307,6 +330,10 @@ def ship(args):
         if leftover.startswith("PerformanceTestRun"):
             path = os.path.join(ROOT, "Assets", "Resources", leftover)
             shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+    version = re.search(r"<key>CFBundleShortVersionString</key>\s*<string>([^<]*)</string>", info)
+    stamp = {"commit": commit, "version": version.group(1) if version else "", "exported": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    with open(os.path.join(ROOT, "ios", "EXPORT.json"), "w") as f:
+        json.dump(stamp, f, indent=1)
     if "--local" in args:
         return 0
     folder = os.path.join(os.environ.get("TMPDIR", "/tmp"), "ironclad-export")
@@ -316,11 +343,17 @@ def ship(args):
         os.remove(bundle)
     subprocess.run(["zip", "-qry", bundle, "ios", "-x", "ios/*_DoNotShip/*"], cwd=ROOT, check=True)
     print("zip: %.0f MB" % (os.path.getsize(bundle) / 1e6))
+    # The EAS build checks the zip against this, and the commit against the one it was started from.
+    stamp["sha256"] = sha256(bundle)
+    card = os.path.join(folder, "ios-export.json")
+    with open(card, "w") as f:
+        json.dump(stamp, f, indent=1)
     if subprocess.run(["gh", "release", "view", RELEASE], cwd=ROOT, capture_output=True).returncode:
         subprocess.run(["gh", "release", "create", RELEASE, "--prerelease", "--title", "iOS Xcode export",
                         "--notes", "The exported Xcode project Codemagic builds (Tools/yard.py ship)."], cwd=ROOT, check=True)
-    subprocess.run(["gh", "release", "upload", RELEASE, bundle, "--clobber"], cwd=ROOT, check=True)
-    print("uploaded: start ironclad-testflight in Codemagic (train app, branch codemagic/ironclad)")
+    subprocess.run(["gh", "release", "upload", RELEASE, bundle, card, "--clobber"], cwd=ROOT, check=True)
+    print("uploaded commit %s (version %s, sha256 %s)" % (commit, stamp["version"], stamp["sha256"]))
+    print("build it from this same commit: eas build -p ios --profile production (the build refuses any other)")
     return 0
 
 

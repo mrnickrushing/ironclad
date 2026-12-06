@@ -49,6 +49,8 @@ namespace Ironclad.Core
             if (from > 1) Express(from, same ? like.startCards : null);
             r.startMile = r.mile;
             foreach (var c in r.cards) r.startCards.Add(new Pick { card = c.card, rarity = c.rarity });
+            if (same && like.startScrip >= 0) r.scrip = like.startScrip;     // the skipped miles' pay as the run before got it
+            r.startScrip = r.scrip;
             if (same) State.seed = like.startSeed;
             r.startSeed = State.seed;
             if (PresentDue) r.presentDay = Today;      // Christmas: the first departure of the day carries the present
