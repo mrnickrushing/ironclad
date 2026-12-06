@@ -132,7 +132,17 @@ class and method names in the binary, so pick names of this game's own (railroad
   behind `CloudLocker.Native`; README "Google Play Games"). It arrives after launch, so a game begun before it was seen
   is `CloudLocker.Fresh` and never replaces it: the player is asked. `LastSynced` moves only when Play Games confirms the
   write (`PlayCloud.Written`, bookkeeping in `Core/SaveSync.cs` `WriteAck`); a write turned away as a conflict confirms
-  nothing, so the other device's save is still offered.
+  nothing, so the other device's save is still offered. Every write has its own id, echoed by the Java side as
+  `id\npayload`; an answer for a write already superseded (given up on after `GiveUp`) is ignored.
+- **Christmas** (1 to 26 December by the phone's date; `docs/DESIGN.md`): rules in `Core/Railroad.Yule.cs`
+  (`YuleSeason` the look, `YuleActive` the presents, `YuleOpen` keeps the card until the 31st while presents wait;
+  `State.yule`, reset by `RollYule` each year), the Snowbound Pass branch, `YuleTrialOf` for December trials, seasonal
+  wares (`WareDef.Seasonal`: `ironclad.yule.livery` non-consumable $2.99, `ironclad.yule.stocking` consumable $0.99,
+  sold only in season, the stocking once a year). World: `Consist.Look` (snowy themes), `Snowfall`, `Garland`,
+  `Present`; `Cinders.Flake`. UI: `UI/Cab.Yule.cs` (launch card, depot tile, present card), the shop's Christmas block,
+  `SteamUpScreen` (Christmas art, days left, tips). Art and music: `Tools/art/christmas_art.py` installs from
+  `art-src/xmas/` (Higgsfield; App Store event images in `docs/appstore/christmas/`). Telemetry: Yule.viewed,
+  Yule.delivered, Yule.opened.
 
 ## Verify every change
 

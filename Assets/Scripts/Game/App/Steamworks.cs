@@ -322,8 +322,10 @@ namespace Ironclad.Game
             _wind.volume = 0.05f;
             _wind.Play();
             _engine = Channel(desk, "Engine", Steamworks.Chuff(), true);
-            _dayTune = Channel(desk, "Music day", Resources.Load<AudioClip>("Audio/Music/day"), true, 0);
-            _nightTune = Channel(desk, "Music night", Resources.Load<AudioClip>("Audio/Music/night"), true, 0);
+            // Christmas (1-26 December by the phone's date) has its own two tunes.
+            bool yule = Ironclad.Core.Railroad.InSeason(System.DateTime.Now);
+            _dayTune = Channel(desk, "Music day", (yule ? Resources.Load<AudioClip>("Audio/Music/christmas_day") : null) ?? Resources.Load<AudioClip>("Audio/Music/day"), true, 0);
+            _nightTune = Channel(desk, "Music night", (yule ? Resources.Load<AudioClip>("Audio/Music/christmas_night") : null) ?? Resources.Load<AudioClip>("Audio/Music/night"), true, 0);
             _heart = Channel(desk, "Heartbeat", Steamworks.Heartbeat(), true, 0);
             _firebox = Channel(desk, "Firebox", Steamworks.Strip("Firebox", 3f, 40f, 420f, 9f), true);
             _valve = Channel(desk, "Safety valve", Steamworks.Strip("Hiss", 2f, 2600f, 9500f, 0f), true);

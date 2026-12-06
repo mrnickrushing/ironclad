@@ -201,10 +201,13 @@ namespace Ironclad.Game
             foreach (var k in Roster.Skins)
             {
                 var id = k.Id; bool own = s.SkinOwned(id), on = s.State.skin == id;
-                string button = on ? null : own ? "USE" : k.Gems > 0 ? k.Gems + " GEMS" : null;
+                var ware = k.Ware != null ? Railroad.WareOf(k.Ware) : null;
+                bool sold = !own && ware != null && s.OnSale(ware);      // the Christmas livery, for real money in December
+                string button = on ? null : own ? "USE" : k.Gems > 0 ? k.Gems + " GEMS" : sold ? TicketOffice.Fare(ware) : null;
                 Action tap = null;
                 if (!on && own) tap = () => { if (S.UseSkin(id)) { Calliope.Play("build", 0.6f); IroncladGame.Instance.Save(); } };
                 else if (!own && k.Gems > 0 && s.State.gems >= k.Gems) tap = () => BuyTheme(k);
+                else if (sold) tap = () => TicketOffice.Book(ware, (ok, msg) => { Wire(msg); if (ok) { Calliope.Play("confirm"); Footplate.Cheer(); _dirty = true; } if (_screen == Page.Train) Open(Page.Train); });
                 string status = on ? "IN USE" : !own && k.Gems <= 0 ? (k.Engines > 0 ? "ENGINE NO. " + (k.Engines + 1) : k.From) : null;
                 y = Entry(y, Consist.Instance != null ? Consist.Instance.Icon("engine@" + id) : null, Color.white, k.Name, k.Blurb, button, own ? Plates.Blue : Plates.Grape, tap, status, on);
                 // SEE IT: try it on at the depot.
@@ -440,6 +443,18 @@ namespace Ironclad.Game
             var s = S;
             Frame("SHOP" + (TicketOffice.Testing ? " (TEST)" : ""));
             float y = 0;
+            // Christmas first: it is only on sale for the season.
+            if (s.YuleSeason)
+            {
+                y = Heading(y, "CHRISTMAS: " + s.YuleDaysLeft + (s.YuleDaysLeft == 1 ? " day left" : " days left"));
+                foreach (var prod in Railroad.Wares)
+                {
+                    if (!prod.Seasonal) continue;
+                    var pr = prod; bool had = prod.OneOff ? s.Holds(prod.Id) : s.StockingBought;
+                    y = Entry(y, prod.Id == Railroad.LiveryWare ? (Consist.Instance != null ? Consist.Instance.Icon("engine@candle") : Plates.Ic("tree")) : Plates.Art("gem"), Color.white, prod.Name, prod.Blurb, had ? null : TicketOffice.Fare(prod), Plates.Green,
+                        had ? null : (Action)(() => TicketOffice.Book(pr, (ok, msg) => { Wire(msg); if (ok) { Calliope.Play("confirm"); _dirty = true; } if (_screen == Page.Shop) ShowShop(); })), had ? (prod.OneOff ? "OWNED" : "BOUGHT THIS CHRISTMAS") : null, had);
+                }
+            }
             y = Heading(y, "TIME WARPS: the depot's steel, right now");
             for (int i = 0; i < Railroad.Leaps.Length; i++)
             {
@@ -450,7 +465,7 @@ namespace Ironclad.Game
             y = Heading(y, "BOUGHT ONCE");
             foreach (var prod in Railroad.Wares)
             {
-                if (!prod.OneOff) continue;
+                if (!prod.OneOff || prod.Seasonal) continue;
                 var pr = prod; bool owned = s.Holds(prod.Id);
                 y = Entry(y, Plates.Art("star"), Color.white, prod.Name, prod.Blurb, owned ? null : TicketOffice.Fare(prod), Plates.Green,
                     owned ? null : (Action)(() => ShowPurchase(pr, "shop")), owned ? "OWNED" : null, owned);
@@ -458,7 +473,7 @@ namespace Ironclad.Game
             y = Heading(y, "GEMS");
             foreach (var prod in Railroad.Wares)
             {
-                if (prod.OneOff) continue;
+                if (prod.OneOff || prod.Seasonal) continue;
                 var pr = prod;
                 y = Entry(y, Plates.Art("gem"), Color.white, prod.Name, prod.Blurb, TicketOffice.Fare(prod), Plates.Green,
                     () => TicketOffice.Book(pr, (ok, msg) => { Wire(msg); if (ok) Calliope.Play("confirm"); if (_screen == Page.Shop) ShowShop(); }));

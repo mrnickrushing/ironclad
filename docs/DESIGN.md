@@ -117,11 +117,14 @@ the needle is close.
   it left the last station with). The station shows one suggested swap (MAKE THE SWAP), how to take this boss
   (`BossPlan`) and the ground (main line or the boss's grounds, tap to change). It pays and counts nothing: no steel, XP,
   kills, seals or revive. The end compares the boss's health, the hull left and the wagons still fighting against the run
-  lost (then against the last try); AGAIN goes once more, DONE closes it. The train stays coupled as it was fought.
+  lost (then against the last try); AGAIN goes once more in the order the practice was left in, DONE closes it. The
+  campaign train is given back as it was (`Rematch.home`) unless the player taps USE THIS ORDER. A practice counts
+  nothing toward the lifetime totals (whistles, shovels, crits).
 - **Swap & retry.** Otherwise, if the run argues for a swap (`SuggestSwap`: the top gun up behind the engine for a boss,
   a support wagon wasted beside another moved between guns, the toughest wagon to the back when the last went first),
   the tip becomes that swap and SWAP & RETRY makes it and starts a new run at once. That run's end shows YOUR EXPERIMENT:
-  miles reached, hull when the first boss rode in (when either met one) and wagons still fighting, before and now.
+  miles reached, hull when the first boss rode in (when either met one) and wagons still fighting, before and now. The
+  retry sets off from the mile the run before did (`RunState.startMile`), so an express start can't skew it.
 
 ## Boss tells
 While the Long Gun aims, a red line runs from it to the marked wagon, that wagon and its neighbours swell in time and
@@ -161,6 +164,21 @@ A seven-day gift (a missed day loses nothing), three daily tasks from a list of 
 station on a line is reached, and a weekly Game Center leaderboard of the furthest run (resets every Monday). Game
 Center also keeps the furthest mile, miles rolled, raiders turned back, Best Fireman and Gulch Runner (every mile rolled
 through the gulch, `State.gulchMiles`). With AUTO on a finished run collects itself and the train sets off again.
+
+## Christmas (1 to 26 December, `Core/Railroad.Yule.cs`)
+By the phone's own date. From the second run on (past the first lesson):
+- **The Twelve Days of the Line.** The first run each day carries a present on the engine; it is delivered at mile 5
+  (not in trials or practice). Twelve over the season: steel, gems and seals, and the twelfth is the Holly & Ivy livery.
+  Presents can be opened until the 31st.
+- **Snowbound Pass:** a winter branch at junctions (double steel, more raiders, the drifts slow them), once a leg, never
+  the boss's ground.
+- **Christmas trials:** weeks whose Thursday falls in December up to the 28th run The Christmas Mail or Silent Night.
+- **The look:** snow on every line (the High Pass already has it), snowfall, string lights on every wagon, Christmas
+  music, the Christmas loading art with days left.
+- **For sale, in season only:** the Candlelight Express livery ($2.99, kept for good, with 150 gems, lanterns on every
+  wagon) and the Christmas Stocking ($0.99, once each Christmas: 120 gems and 3,000 steel or six depot hours).
+- A card on every launch in the season (days left, the presents, what's on, the two things for sale), a Christmas tile
+  at the depot, and Christmas first in the shop.
 
 ## Stands alone
 Ironclad doesn't link to, advertise or share code, art or sound with any other game.

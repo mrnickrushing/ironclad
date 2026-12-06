@@ -246,7 +246,7 @@ namespace Ironclad.Core
             if (r.surge > 0) r.surge -= dt;
 
             // Raiders close in and strike.
-            double slow = 1 - Math.Min(0.6, CardSum("slow"));
+            double slow = (1 - Math.Min(0.6, CardSum("slow"))) * (On("snowbound") ? 0.75 : 1);      // the drifts slow them
             for (int i = 0; i < r.enemies.Count; i++)
             {
                 var e = r.enemies[i];
@@ -576,6 +576,7 @@ namespace Ironclad.Core
             }
             if (!r.trial && BestMile > before) foreach (var d in Roster.Cars) if (d.Mile > before && d.Mile <= BestMile && d.Id != "engine" && !Built(d.Id)) Plans?.Invoke(d);
             MileDone?.Invoke(r.mile, steel);
+            CarryPresent(r.mile);
             if (BossMile) { EnterStation(); return; }
             r.mile++; r.mileTime = 0;
             if (r.junction.Count > 0) TakeBranch();

@@ -12,6 +12,8 @@ namespace Ironclad.Core
         public bool OneOff;
         /// <summary>Steel in the crate, paid with the purchase (never again on a restore).</summary>
         public double Steel;
+        /// <summary>Only on the shelf at Christmas (<see cref="Railroad.OnSale"/>).</summary>
+        public bool Seasonal;
     }
 
     /// <summary>
@@ -30,6 +32,8 @@ namespace Ironclad.Core
             new WareDef { Id = "ironclad.doubler", Name = "Rolling Mill", Blurb = "All steel doubled, for good: every mile, every boss, the depot.", OneOff = true, ListPrice = "$7.99" },
             new WareDef { Id = "ironclad.pass", Name = "Conductor's Pass", Blurb = "Every ad reward without watching the ad, for good.", OneOff = true, ListPrice = "$4.99" },
             new WareDef { Id = "ironclad.depot", Name = "Night Shift", Blurb = "The depot's patrols work 4 more hours while you're away, for good.", OneOff = true, ListPrice = "$3.99" },
+            new WareDef { Id = "ironclad.yule.livery", Name = "Candlelight Express", Blurb = "Christmas red and gold for the whole train, lanterns lit on every wagon, and 150 gems. Yours for good.", Gems = 150, OneOff = true, Seasonal = true, ListPrice = "$2.99" },
+            new WareDef { Id = "ironclad.yule.stocking", Name = "Christmas Stocking", Blurb = "120 gems and 3,000 steel (or six hours of the depot, if that is more). Once each Christmas.", Gems = 120, Steel = 3000, Seasonal = true, ListPrice = "$0.99" },
         };
 
         public static WareDef WareOf(string id)

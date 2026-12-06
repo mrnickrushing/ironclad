@@ -250,7 +250,8 @@ namespace Ironclad.Game
             _mileFill.color = boss != null ? Plates.Coral : Plates.Gold;
             bool rollingFace = _shown == Face.Run;
             var onBranch = s.OnBranch;
-            bool say = rollingFace && (r.trial || r.practice || s.BossMile || (onBranch != null && onBranch.Id != Roster.MainLine));
+            bool gift = s.PresentAboard && r.mile <= Railroad.PresentMile;
+            bool say = rollingFace && (r.trial || r.practice || s.BossMile || gift || (onBranch != null && onBranch.Id != Roster.MainLine));
             if (_lineText.gameObject.activeSelf != say) _lineText.gameObject.SetActive(say);
             if (_mileFill.transform.parent.gameObject.activeSelf != rollingFace) _mileFill.transform.parent.gameObject.SetActive(rollingFace);
             _hint.anchoredPosition = new Vector2(0, say ? -188 : -154);
@@ -259,8 +260,9 @@ namespace Ironclad.Game
             else
             {
                 var br = s.OnBranch;
-                _lineText.text = (br != null && br.Id != Roster.MainLine ? "<color=#FFD36A>" + br.Name + "</color>" + (s.BossMile ? "  ·  " : "") : "")
-                    + (s.BossMile ? "<color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "");
+                _lineText.text = (br != null && br.Id != Roster.MainLine ? "<color=#FFD36A>" + br.Name + "</color>" + (s.BossMile || gift ? "  ·  " : "") : "")
+                    + (s.BossMile ? "<color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "")
+                    + (gift && !s.BossMile ? "<color=#FF8A80>A PRESENT ON BOARD</color>: deliver it at mile " + Railroad.PresentMile : "");
             }
             UpdateJunction();
             // A new player's first junction: the fight slows right down until the switch is thrown (or the train is there).

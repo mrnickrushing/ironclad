@@ -27,7 +27,7 @@ GLYPHS = {
     "mountain": "mountains", "sack": "hand-coins", "shop": "storefront", "signout": "sign-out",
     "sound": "speaker-simple-high", "star": "star", "sun": "sun", "target": "target", "tasks": "list-checks",
     "tower": "broadcast", "trash": "trash-simple", "trophy": "trophy", "user": "user", "vibrate": "vibrate",
-    "waves": "waves", "wrench": "wrench",
+    "waves": "waves", "wrench": "wrench", "snow": "snowflake", "tree": "tree-evergreen",
 }
 
 

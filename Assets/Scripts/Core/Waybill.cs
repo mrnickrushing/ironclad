@@ -87,6 +87,10 @@ namespace Ironclad.Core
                                                             // (practice changes stay in the practice unless the player keeps them)
     }
 
+    /// <summary>This December's presents: the year they are for, how many delivered and opened, the day of the last
+    /// delivery, and the year a Christmas Stocking was bought.</summary>
+    [Serializable] public sealed class Yule { public int year; public int delivered, opened; public long day = -1; public int stocking; }
+
     /// <summary>A change to the train tried on the next run, and how the run before it went (on = false: none).</summary>
     [Serializable]
     public sealed class Experiment
@@ -232,6 +236,7 @@ namespace Ironclad.Core
         // Trying again: a lost boss mile to practise, and a change being tried on the next run.
         public Rematch rematch = new Rematch();
         public Experiment experiment = new Experiment();
+        public Yule yule = new Yule();
 
         public static Waybill New()
         {
@@ -243,6 +248,8 @@ namespace Ironclad.Core
         /// <summary>Makes a new, an older or a damaged save playable.</summary>
         public void Tidy()
         {
+            if (yule == null) yule = new Yule();
+            if (holdings != null && skins != null && holdings.Contains("ironclad.yule.livery") && !skins.Contains("candle")) skins.Add("candle");
             if (train == null) train = new List<string>();
             if (cars == null) cars = new List<Rung>();
             if (upgrades == null) upgrades = new List<Rung>();

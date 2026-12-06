@@ -8,7 +8,7 @@ namespace Ironclad.Game
     {
         static Transform _root;
         static Material _add, _alpha, _ringMat, _plain;
-        static ParticleSystem _smoke, _fire;
+        static ParticleSystem _smoke, _fire, _flakes;
         static Texture2D _soft, _ring;
 
         sealed class Line { public LineRenderer L; public float Life, Max; public Color C; }
@@ -29,6 +29,23 @@ namespace Ironclad.Game
             _plain = new Material(Resources.Load<Shader>("Shaders/FxAlpha")) { mainTexture = Texture2D.whiteTexture };
             _smoke = Particles("Smoke", _alpha, true);
             _fire = Particles("Fire", _add, false);
+            _flakes = null;
+        }
+
+        /// <summary>A snowflake: drifts down at its own size, fading in and out (the Christmas snowfall).</summary>
+        public static void Flake(Vector3 at, Vector3 velocity, float size, float life)
+        {
+            if (_root == null) return;
+            if (_flakes == null)
+            {
+                _flakes = Particles("Snowfall", _alpha, false);
+                var main = _flakes.main; main.maxParticles = 1400;
+                var col = _flakes.colorOverLifetime; var g = new Gradient();
+                g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(0.95f, 0.12f), new GradientAlphaKey(0.95f, 0.85f), new GradientAlphaKey(0, 1) });
+                col.color = g;
+                var sz = _flakes.sizeOverLifetime; sz.enabled = false;
+            }
+            Emit(_flakes, at, velocity, new Color(1f, 1f, 1f, 1f), size, life);
         }
 
         static Texture2D Disc(int n, bool ring)

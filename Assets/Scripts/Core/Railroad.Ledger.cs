@@ -56,6 +56,8 @@ namespace Ironclad.Core
 
             if (hasTransaction) State.serialsSeen.Add(transaction);
             if (def.OneOff) State.holdings.Add(product);
+            if (product == LiveryWare && !State.skins.Contains("candle")) { State.skins.Add("candle"); if (!restored) State.skin = "candle"; }
+            if (product == StockingWare) State.yule.stocking = LocalDate.Year;
             if (!restored) PayOut(def);
             CloseSale(product);
             Stir();
@@ -66,7 +68,7 @@ namespace Ironclad.Core
         void PayOut(WareDef def)
         {
             State.gems += def.Gems;
-            if (def.Steel > 0) AddSteel(Math.Max(def.Steel, Math.Floor(DepotRate * 4)));
+            if (def.Steel > 0) AddSteel(Math.Max(def.Steel, Math.Floor(DepotRate * (def.Id == StockingWare ? 6 : 4))));
         }
 
         /// <summary>Enters a purchase as pending just before the App Store sheet opens.</summary>

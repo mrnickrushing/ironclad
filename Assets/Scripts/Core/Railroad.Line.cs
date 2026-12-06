@@ -68,11 +68,15 @@ namespace Ironclad.Core
             r.junction.Add(Roster.MainLine);
             int want = r.wired ? 3 : 2;
             r.wired = false;
+            // At Christmas the Snowbound Pass is on offer at every junction until it is taken on the leg.
+            bool snow = !arena && YuleSeason && !r.leg.Contains("snowbound");
+            if (snow) want--;
             while (r.junction.Count <= want && pool.Count > 0)
             {
                 int k = (int)(Roll() * pool.Count);
                 r.junction.Add(pool[k]); pool.RemoveAt(k);
             }
+            if (snow) r.junction.Add("snowbound");
             Stir();
         }
 
@@ -241,7 +245,7 @@ namespace Ironclad.Core
                     if (last >= 1) o.AtRisk.Add(1);
                     o.Note = "The boss comes from ahead, at the front wagon";
                     break;
-                case "trestle": case "grade": case "gulch": case "ford":
+                case "trestle": case "grade": case "gulch": case "ford": case "snowbound":
                     if (weak > 0) o.AtRisk.Add(weak);
                     if (weak > 0) o.Note = "Most at risk: the " + Name(weak) + (id == "trestle" ? ", and knocked out up there it stays out" : "");
                     break;
