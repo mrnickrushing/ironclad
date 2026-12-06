@@ -140,6 +140,7 @@ namespace Ironclad.Core
                 bool ford = On("ford");
                 if (On("trestle") || ford && d.Boss) side = 1;     // the near side is a long drop; at the ford the boss holds the far bank
                 e.x = back / 2 + (Roll() - 0.5) * (-back + 34);
+                if (On("freight")) e.x = back + (Roll() - 0.35) * 14;     // closing in on the freight at the back
                 e.z = side * Roster.SpawnRing * (0.75 + 0.25 * Roll());
                 if (ford && side < 0) e.z = -Roster.SpawnRing * (0.28 + 0.08 * Roll());      // wading up out of the river, right beside the train
             }
@@ -221,6 +222,7 @@ namespace Ironclad.Core
             {
                 r.bossOut = true;
                 r.bossKind = BossKind(r.mile);
+                if (r.hullAtBoss < 0) r.hullAtBoss = r.hullMax > 0 ? r.hull / r.hullMax : 0;
                 var b = Spawn(r.bossKind);
                 double grow = 1 + 0.6 * (r.mile / Roster.StationEvery - 1);
                 var ground = Arena;
@@ -527,13 +529,14 @@ namespace Ironclad.Core
             e.hp = 0;
             var d = Roster.Enemy(e.kind);
             double scrip = d.Bounty * Math.Pow(Roster.BountyPerMile, r.mile - 1) * ScripMult * BranchScrip;
-            r.scrip += scrip; r.kills++; State.kills++;
+            r.scrip += scrip; r.kills++; if (!r.practice) State.kills++;
             BranchPaid(r.branchScrip, scrip, BranchScrip);
-            if (_from >= 0 && _from < r.cars.Count) Add(State.carKills, r.cars[_from].type, 1);
+            if (_from >= 0 && _from < r.cars.Count && !r.practice) Add(State.carKills, r.cars[_from].type, 1);
             if (d.Boss)
             {
                 if (r.bossDown) { if (r.mark == e.id) r.mark = 0; Fell?.Invoke(e, scrip); return; }      // never paid twice on one mile
                 r.bossDown = true;
+                if (r.practice) { if (r.mark == e.id) r.mark = 0; Fell?.Invoke(e, scrip); return; }      // practice: the lesson only
                 State.bosses++; AddExp(5);
                 int more = Arena != null ? Arena.Seals : 0;
                 if (!r.trial) { State.seals += 1 + more; r.seals += 1 + more; double boss = Roster.BossSteel * MileSteel(Route, r.mile) / Roster.SteelPerMileBase * SteelMult * BranchSteel; r.steel += boss; BranchPaid(r.branchSteel, boss, BranchSteel); }
@@ -546,6 +549,7 @@ namespace Ironclad.Core
         void FinishMile()
         {
             var r = State.run;
+            if (r.practice) { EndRun(); return; }      // a rematch is the one boss mile: through it, it is won
             double steel = MileSteel(Route, r.mile) * SteelMult * BranchSteel;
             if (!r.trial) BranchPaid(r.branchSteel, steel, BranchSteel);      // before the branch's miles count down
             if (On("gulch") && !r.trial) State.gulchMiles++;
@@ -565,10 +569,21 @@ namespace Ironclad.Core
             if (BossMile) { EnterStation(); return; }
             r.mile++; r.mileTime = 0;
             if (r.junction.Count > 0) TakeBranch();
+            if (BossMile) NoteBossMile();
             FillQueue();
             if (On("water")) { r.spawnGap *= 0.35; r.spawnIn = 0.4; }      // the ambush at the tank: they come all at once
             if (On("camp") && r.boostMiles == Roster.Branch("camp").Miles) r.mileTime = -6;      // the stop at the camp
             OfferJunction();
+        }
+
+        /// <summary>The train as it rolls into a boss's mile, for a rematch if that mile is lost.</summary>
+        void NoteBossMile()
+        {
+            var r = State.run;
+            r.bossField.Clear();
+            foreach (var c in r.cars) r.bossField.Add(c.field);
+            r.bossScrip = r.scrip;
+            r.bossGround = r.boostMiles > 0 ? r.boostKind : ""; r.bossGroundMiles = r.boostMiles;
         }
 
         /// <summary>The boss that rides at this station's mile.</summary>
@@ -679,6 +694,7 @@ namespace Ironclad.Core
             var r = State.run;
             if (!AtStation || r.offer.Count > 0) return false;
             RefreshPlating();
+            if (!r.practice) r.departHull = r.hullMax > 0 ? r.hull / r.hullMax : 1;
             r.phase = (int)Stage.Rolling;
             r.mile++; r.mileTime = 0;
             FillQueue();
@@ -753,7 +769,7 @@ namespace Ironclad.Core
 
         public bool RunEnded { get { return State.run != null && State.run.phase == (int)Stage.Over; } }
         public const int ReviveGems = 30;
-        public bool CanRevive { get { return RunEnded && !State.run.revived && !State.run.trial; } }
+        public bool CanRevive { get { return RunEnded && !State.run.revived && !State.run.trial && !State.run.practice; } }
 
         /// <summary>Once a run: back on the rails with half the hull, the plating made good and the raiders driven off.</summary>
         public bool Revive(bool forGems)
@@ -792,6 +808,8 @@ namespace Ironclad.Core
         public bool CloseRun()
         {
             if (!RunEnded) return false;
+            if (State.run.practice) { CloseRematch(); return true; }
+            if (State.experiment.on) State.experiment = new Experiment();      // the run that tried it is over
             if (State.run.trial)
             {
                 CloseTrial(State.run);

@@ -44,9 +44,14 @@ flats have no cutting).
 | The grade | 2 | A long climb: miles are 35% longer (less with the steam up), 40% more raiders, the boiler drains twice as fast, double steel. |
 | Water stop | 1 | Hull +25%, every wagon's plating made good, the boiler topped up; the raiders waiting there ride in at once. |
 | Telegraph office | 2 | +60% scrip, and the next junction offers one branch more. |
-| Freight siding | 2 | +50% raiders, +60% steel. |
+| Freight siding | 2 | +50% raiders, +60% steel; they ride in behind the train. Raise a full head of steam within 25 s of the siding and the freight is hauled aboard: +1 field level for every gun. |
+| The repair spur | 1 | Half the raiders, 75% of the steel and scrip; the crane mends the most battered wagon (a knocked-out one comes back). |
 | The gulch | 2 | Double steel and scrip; raiders hit 30% harder. |
 | Fitters' camp | 1 | Two guns get a free field level; the stop costs six seconds. |
+
+While a junction shows, the panel says what the thrown branch puts at stake (`Railroad.OutlookOf`): which wagons are at
+risk there (their chips glow coral; the freight siding's last two, the weakest wagon on the trestle, grade, gulch and
+ford, the first and last in the cutting) or what it wins (the spur names the wagon it mends).
 
 ### The boss's ground
 On the mile before every station (`Roster.ArenaMile`, mile 9 of the leg) the line splits once more, and the station's
@@ -104,6 +109,24 @@ The welcome card names both. At a new player's first junction (`State.junctions`
 slows to 0.4x (`SlowMo.Hold`) and the hand points at a lever until the switch is thrown or the train is there. Then,
 until three perfect shovels are in, the hand points at the fire door, the gold mark pulses and the door says NOW! while
 the needle is close.
+
+## Learning from a lost run (`Core/Railroad.Practice.cs`)
+- **The tip comes with something to do.** At the end of a run the debrief's tip has a button beside it.
+- **Rematch the boss.** A run lost on a boss mile with the boss still riding (not a trial, not retired) offers REMATCH THE
+  BOSS: free practice of that mile with the train as it rolled in (field levels and scrip from entering the mile, the hull
+  it left the last station with). The station shows one suggested swap (MAKE THE SWAP), how to take this boss
+  (`BossPlan`) and the ground (main line or the boss's grounds, tap to change). It pays and counts nothing: no steel, XP,
+  kills, seals or revive. The end compares the boss's health, the hull left and the wagons still fighting against the run
+  lost (then against the last try); AGAIN goes once more, DONE closes it. The train stays coupled as it was fought.
+- **Swap & retry.** Otherwise, if the run argues for a swap (`SuggestSwap`: the top gun up behind the engine for a boss,
+  a support wagon wasted beside another moved between guns, the toughest wagon to the back when the last went first),
+  the tip becomes that swap and SWAP & RETRY makes it and starts a new run at once. That run's end shows YOUR EXPERIMENT:
+  miles reached, hull when the first boss rode in (when either met one) and wagons still fighting, before and now.
+
+## Boss tells
+While the Long Gun aims, a red line runs from it to the marked wagon, that wagon and its neighbours swell in time and
+glow on their chips, and the whistle pulses and rings its own two-note call (`cue`) once when it is ready to spoil the
+shot. The Convoy's escorts are tethered to the boss by gold lines while they shield it.
 
 ## The train
 The engine has its own deck gun. Behind it ride up to eight wagons (two at first): Gatling, Cannon, Supply (neighbours

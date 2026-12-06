@@ -37,6 +37,7 @@ namespace Ironclad.Core
             r.needleAt += dt;
             if (r.shovelIn > 0) r.shovelIn -= dt;
             if (r.steamLeft > 0) r.steamLeft = Math.Max(0, r.steamLeft - dt);
+            if (r.freightLeft > 0 && (r.freightLeft -= dt) <= 0) { r.freightLeft = 0; Freight?.Invoke(false); }     // the raiders cut it off
             double drain = Roster.BoilerDrain * (On("grade") ? 2 : 1);
             if (r.pressure > Roster.BoilerFloor) r.pressure = Math.Max(Roster.BoilerFloor, r.pressure - drain * dt);
             // AUTO: the fireman keeps a working fire, never a hot one.
@@ -46,6 +47,22 @@ namespace Ironclad.Core
                 r.shovelIn = 1.2;
             }
         }
+
+        /// <summary>The freight siding: full steam came in time. Every gun gets a field level.</summary>
+        void HaulFreight()
+        {
+            var r = State.run;
+            r.freightLeft = 0;
+            foreach (var c in r.cars) if (!Roster.Car(c.type).Support) c.field++;
+            RefreshPlating();
+            Freight?.Invoke(true);
+        }
+
+        /// <summary>The freight siding's goal ended: true when the freight was hauled out, false when the raiders cut it off.</summary>
+        public event Action<bool> Freight;
+
+        /// <summary>Real seconds left to haul the freight out (0: no freight waiting).</summary>
+        public double FreightLeft { get { var r = State.run; return r == null ? 0 : r.freightLeft; } }
 
         /// <summary>A shovel of coal into the firebox, judged by where the needle is.</summary>
         public Shovel Stoke()
@@ -69,6 +86,7 @@ namespace Ironclad.Core
                     {
                         r.streak = 0; steam = true;
                         r.steamLeft = Roster.SteamSeconds; State.steams++;
+                        if (r.freightLeft > 0) HaulFreight();
                     }
                     break;
                 case Shovel.Good:

@@ -165,6 +165,7 @@ namespace Ironclad.Game
                 case "clink": return Plate(name, 0.18f, 9000, 26, 1650);
                 case "scrape": return Scrape();
                 case "whistle": return Whistle();
+                case "cue": return Cue();
                 default: return null;
             }
         }
@@ -183,6 +184,27 @@ namespace Ironclad.Game
                 tape.Samples[i] = (1.8f * noise + toneLevel * Mathf.Sin(phase)) * env;
             }
             return Seal(name, tape);
+        }
+
+        /// <summary>The call to blow the whistle: two quick bright bell strokes, the second higher, so it stands apart
+        /// from every gun and plate in the fight.</summary>
+        static AudioClip Cue()
+        {
+            const float seconds = 0.62f, gap = 0.16f;
+            var tape = new Tape("cue", seconds);
+            for (int i = 0; i < tape.Length; i++)
+            {
+                float t = i / (float)Rate, v = 0;
+                for (int k = 0; k < 2; k++)
+                {
+                    float at = t - k * gap; if (at < 0) continue;
+                    float f = k == 0 ? 1046.5f : 1568f;      // C6, then G6
+                    float ring = 0.6f * Mathf.Sin(2 * Mathf.PI * f * at) + 0.25f * Mathf.Sin(2 * Mathf.PI * f * 2.01f * at) + 0.12f * Mathf.Sin(2 * Mathf.PI * f * 3.03f * at);
+                    v += ring * Mathf.Exp(-(k == 0 ? 14f : 8f) * at) * Mathf.Min(1f, at * 400f);
+                }
+                tape.Samples[i] = 0.55f * v * (1f - Mathf.Pow(t / seconds, 4));
+            }
+            return Seal("cue", tape);
         }
 
         /// <summary>Struck iron: a short noise with three inharmonic partials ringing on.</summary>

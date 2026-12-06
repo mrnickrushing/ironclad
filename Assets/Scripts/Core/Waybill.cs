@@ -53,6 +53,46 @@ namespace Ironclad.Core
 
     public enum Stage { Rolling, Station, Over }
 
+    /// <summary>How a run went, in the numbers two tries are compared by.</summary>
+    [Serializable]
+    public sealed class RunMarks
+    {
+        public int mile;                    // the mile it ended on
+        public double hullAtBoss = -1;      // hull share when the first boss rode in (-1: never met one)
+        public double hullLeft;             // hull share at the end
+        public double bossLeft = -1;        // the boss's share of health left at the end (-1: no boss on the field; 0: beaten)
+        public int standing, wagons;        // wagons still in the fight at the end, of how many
+    }
+
+    /// <summary>
+    /// A boss mile that was lost, to fight again for practice: the train as it rolled into that mile (its wagons in
+    /// order, their field levels, the cards and the scrip), the hull it left the last station with, and the ground
+    /// the boss was met on. Empty (mile 0) when there is none. Pays nothing.
+    /// </summary>
+    [Serializable]
+    public sealed class Rematch
+    {
+        public int mile, route;
+        public string ground = ""; public int groundMiles;
+        public List<string> train = new List<string>();
+        public List<int> field = new List<int>();          // the engine's first, then each wagon's
+        public List<Pick> cards = new List<Pick>();
+        public double scrip, hull = 1;
+        public RunMarks lost = new RunMarks();              // how the real run went
+        public RunMarks last = new RunMarks();              // the last practice (mile 0: none yet)
+        public int tries;
+        public int swapA = -1, swapB = -1; public string swapWhy = "";      // the change the debrief suggested
+    }
+
+    /// <summary>A change to the train tried on the next run, and how the run before it went (on = false: none).</summary>
+    [Serializable]
+    public sealed class Experiment
+    {
+        public bool on;
+        public string what = "";
+        public RunMarks before = new RunMarks();
+    }
+
     /// <summary>A run in progress. It is part of the save, so closing the game mid-run loses nothing.</summary>
     [Serializable]
     public sealed class RunState
@@ -113,6 +153,12 @@ namespace Ironclad.Core
         public int chain;                   // perfect shovels in a row, full heads of steam and all (the fireman's board)
         public bool trial;                  // the week's trial: its own train, no steel, no workshop      // what a choice taken does to the next miles
         public double surge;                // seconds of Steam Recharge's faster fire left
+        public bool practice;               // a rematch of a lost boss mile: nothing paid, nothing counted
+        public double departHull = -1;      // hull share as the train left the last station (-1: it set off from the depot)
+        public double hullAtBoss = -1;      // hull share when the run's first boss rode in
+        public List<int> bossField = new List<int>(); public double bossScrip = -1;     // field levels and scrip on rolling into this boss's mile
+        public string bossGround = ""; public int bossGroundMiles;                        // and the ground it is fought on
+        public double freightLeft;          // the freight siding: real seconds left to raise full steam and haul the freight out
     }
 
     /// <summary>The save: plain fields and lists so JsonUtility can write it. Every class it holds is [Serializable].</summary>
@@ -178,6 +224,10 @@ namespace Ironclad.Core
         public List<string> serialsSeen = new List<string>();
         public List<OpenTicket> openTickets = new List<OpenTicket>();
 
+        // Trying again: a lost boss mile to practise, and a change being tried on the next run.
+        public Rematch rematch = new Rematch();
+        public Experiment experiment = new Experiment();
+
         public static Waybill New()
         {
             var s = new Waybill();
@@ -197,6 +247,10 @@ namespace Ironclad.Core
             if (holdings == null) holdings = new List<string>();
             if (serialsSeen == null) serialsSeen = new List<string>();
             if (openTickets == null) openTickets = new List<OpenTicket>();
+            if (rematch == null || rematch.train == null || rematch.field == null || rematch.cards == null) rematch = new Rematch();
+            if (rematch.lost == null) rematch.lost = new RunMarks();
+            if (rematch.last == null) rematch.last = new RunMarks();
+            if (experiment == null || experiment.before == null) experiment = new Experiment();
             if (honours == null) honours = new List<string>();
             if (noticed == null) noticed = new List<string>();
             if (orderBase == null) orderBase = new List<double>();
@@ -246,6 +300,8 @@ namespace Ironclad.Core
                 if (run.junction == null) run.junction = new List<string>();
                 if (run.leg == null) run.leg = new List<string>();
                 if (run.branchSteel == null) run.branchSteel = new List<Tally>();
+                if (run.bossField == null) run.bossField = new List<int>();
+                if (run.bossGround == null) run.bossGround = "";
                 if (run.branchScrip == null) run.branchScrip = new List<Tally>();
                 if (run.rode == null) run.rode = new List<Tally>();
                 if (Roster.Branch(run.boostKind) == null) { run.boostKind = ""; run.boostMiles = 0; }

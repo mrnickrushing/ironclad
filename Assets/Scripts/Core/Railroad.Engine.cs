@@ -117,6 +117,7 @@ namespace Ironclad.Core
                 {
                     int pct = Math.Max(1, (int)Math.Ceiling(r.bossLeft * 100));
                     var boss = Roster.Enemy(r.bossKind.Length > 0 ? r.bossKind : "boss");
+                    if (pct >= 100) return boss.Name + " was still to come on this mile";
                     return (pct <= 25 ? "So close: " : "") + boss.Name + " was down to " + pct + "%";
                 }
                 if (r.left <= 0) return null;
