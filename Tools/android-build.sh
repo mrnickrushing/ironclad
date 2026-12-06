@@ -12,12 +12,21 @@
 # Back both up: Play only takes bundles signed with that key (Play support can reset a lost upload key). The version
 # code is the commit count, so it grows with every merge; override with ANDROID_VERSION_CODE. Set UNITY_LOCK to a lock
 # file to wait for other batch Unity runs (flock). Exit status is 0 only when the bundle was built.
+# The bundle is always exactly a commit: the build refuses uncommitted changes to what Unity builds, and writes
+# android/ironclad.aab.json (commit, versionCode, sha256) beside the bundle. Check it before uploading to Play.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 KEYS="${ANDROID_KEY_PROPERTIES:-$HOME/.android-keys/ironclad-upload.properties}"
 [ -r "$KEYS" ] || { echo "no upload key properties at $KEYS"; exit 1; }
 if unity status 2>/dev/null | awk -v r="$ROOT" 'NF >= 5 && $3 == r' | grep -q .; then
   echo "an Editor has $ROOT open: close it (batch mode needs the project to itself)"; exit 1
+fi
+dirty="$(git -C "$ROOT" status --porcelain -- Assets ProjectSettings Packages | grep -vE 'Packages/(manifest|packages-lock)\.json$' || true)"
+if [ -n "$dirty" ]; then echo "uncommitted changes: commit them first, so the bundle is a known commit:"; echo "$dirty"; exit 1; fi
+COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
+git -C "$ROOT" fetch -q origin main 2>/dev/null || true
+if [ "$COMMIT" != "$(git -C "$ROOT" rev-parse -q --verify origin/main 2>/dev/null || true)" ]; then
+  echo "note: building $COMMIT, which is not origin/main ($(git -C "$ROOT" rev-parse --short origin/main 2>/dev/null || echo unknown))"
 fi
 UNITY="${UNITY:-$HOME/Unity/Hub/Editor/$(sed -n 's/^m_EditorVersion: //p' "$ROOT/ProjectSettings/ProjectVersion.txt")/Editor/Unity}"
 [ -x "$UNITY" ] || { echo "no Unity at $UNITY"; exit 1; }
@@ -44,4 +53,8 @@ grep -aE "error CS|BUILD FAILED|What went wrong" -A3 "$LOG" | head -20 || true
 [ "$code" -eq 0 ] || { echo "Unity exited $code (log: $LOG)"; exit "$code"; }
 [ -f "$BUNDLE" ] && [ "$(stat -c %Y "$BUNDLE")" -ge "$started" ] || { echo "no new $BUNDLE"; exit 1; }
 ls -lh "$BUNDLE"
-echo "versionCode $ANDROID_VERSION_CODE: upload it to a Play Console testing track"
+SUM="$(sha256sum "$BUNDLE" | cut -d' ' -f1)"
+printf '{\n "commit": "%s",\n "versionCode": %s,\n "sha256": "%s",\n "built": "%s"\n}\n' \
+  "$COMMIT" "$ANDROID_VERSION_CODE" "$SUM" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$BUNDLE.json"
+cat "$BUNDLE.json"
+echo "versionCode $ANDROID_VERSION_CODE of commit $COMMIT: upload it to a Play Console testing track"

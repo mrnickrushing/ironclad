@@ -341,7 +341,9 @@ namespace Ironclad.Tests
             int from = e.Run.startMile;
             Assert.AreEqual(e.ExpressMile, from);
             Assert.Greater(from, 1);
-            var hand = e.Run.cards.Select(c => c.card + c.rarity).ToList(); var wave = new List<string>(e.Run.queue);
+            // Say a station on the way dealt Wanted Posters: the skipped miles before it paid without them.
+            e.Run.cards.Add(new Pick { card = "scrip", rarity = 2 }); e.Run.startCards.Add(new Pick { card = "scrip", rarity = 2 });
+            var hand = e.Run.cards.Select(c => c.card + c.rarity).ToList(); var wave = new List<string>(e.Run.queue); double scrip = e.Run.scrip;
             Assert.IsNotEmpty(hand); Assert.IsNotEmpty(wave);
             e.Run.queue.Clear(); e.Run.spawnGap = 1e9;
             e.Run.firstOut = 4; e.Run.firstOutType = "armour"; e.Run.cars[3].platingMax = 9999;
@@ -351,6 +353,7 @@ namespace Ironclad.Tests
             Assert.AreEqual(from, e.Run.mile);
             CollectionAssert.AreEqual(hand, e.Run.cards.Select(c => c.card + c.rarity).ToList(), "the same cards in hand");
             CollectionAssert.AreEqual(wave, e.Run.queue, "and the same raiders on the first mile");
+            Assert.AreEqual(scrip, e.Run.scrip, 1e-9, "and the same scrip in hand");
         }
 
         [Test]

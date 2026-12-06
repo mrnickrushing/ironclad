@@ -13,9 +13,29 @@ build:
         name: Download the exported Xcode project
         command: |
           set -euo pipefail
-          curl -fL --retry 3 -o /tmp/ios-xcode.zip "https://github.com/mrnickrushing/ironclad/releases/download/ios-latest/ios-xcode.zip"
+          base="https://github.com/mrnickrushing/ironclad/releases/download/ios-latest"
+          curl -fL --retry 3 -o /tmp/ios-xcode.zip "$base/ios-xcode.zip"
+          curl -fL --retry 3 -o /tmp/ios-export.json "$base/ios-export.json"
+          # ios-latest is overwritten by every export: build only the export of the commit this build was started from
+          # (Tools/yard.py ship records it), and only the zip it recorded.
           rm -rf ios && unzip -q /tmp/ios-xcode.zip -d .
           test -d ios/Unity-iPhone.xcodeproj || { echo "the export has no ios/Unity-iPhone.xcodeproj"; exit 1; }
+          EXPECT="${EAS_BUILD_GIT_COMMIT_HASH:-}" python3 - <<'PY'
+          import hashlib, json, os, sys
+          card = json.load(open("/tmp/ios-export.json"))
+          inside = json.load(open("ios/EXPORT.json")) if os.path.exists("ios/EXPORT.json") else {}
+          h = hashlib.sha256(open("/tmp/ios-xcode.zip", "rb").read()).hexdigest()
+          want = os.environ["EXPECT"]
+          print("export: commit %s, version %s, exported %s" % (card.get("commit"), card.get("version"), card.get("exported")))
+          print("this build: commit %s" % (want or "(unknown)"))
+          problems = []
+          if h != card.get("sha256"): problems.append("the zip's sha256 %s is not the recorded %s" % (h, card.get("sha256")))
+          if inside.get("commit") != card.get("commit"): problems.append("the zip says commit %s, its record %s" % (inside.get("commit"), card.get("commit")))
+          if not want: problems.append("EAS gave no commit for this build: start it from the git checkout")
+          elif card.get("commit") != want: problems.append("the export is of commit %s, this build is of %s: run Tools/yard.py ship on this commit first" % (card.get("commit"), want))
+          if problems:
+              print("REFUSED:\n  " + "\n  ".join(problems)); sys.exit(1)
+          PY
           # EAS signs the target named after the app (app.json name without spaces: Ironclad); Unity
           # calls its app target Unity-iPhone. Rename the target (and the scheme, below).
           python3 - <<'PY'
