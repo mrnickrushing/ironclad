@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Ironclad's app icon, Assets/Icon/icon.png (1024x1024, opaque): the armoured engine and a gun wagon on a moonlit
+"""Superseded by Tools/art/key_art.py (2026-12-06): running this overwrites the painted art. Kept as the reference render.
+
+Ironclad's app icon, Assets/Icon/icon.png (1024x1024, opaque): the armoured engine and a gun wagon on a moonlit
 line, the headlamp throwing its beam down the track and the cannon firing. The train is the game's own Kenney
 train-kit and tower-defence models (CC0), recoloured to the game's navy engine and rendered in Blender by
 Tools/blender/studio_shot.py; the night around it is painted here.

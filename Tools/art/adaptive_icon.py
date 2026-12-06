@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Android's adaptive app icon layers from the app icon (Assets/Icon/icon.png, Tools/art/app_icon.py): launchers mask
+"""Android's adaptive app icon layers from the app icon (Assets/Icon/icon.png, Tools/art/key_art.py): launchers mask
 the background layer into their own shape and show only its centre two thirds, which would cut off the engine's stack
 and headlamp. So the background is the icon art at 85% over a blurred, darkened fill of itself (the edges fade into
 the night instead of a hard frame), and the foreground layer is fully transparent. Free; Shipyard.ReadyForPlay
