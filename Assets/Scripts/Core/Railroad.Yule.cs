@@ -15,8 +15,9 @@ namespace Ironclad.Core
     /// Christmas on the line, 1 to 26 December by the player's own date (the phone's clock and time zone):
     /// <list type="bullet">
     /// <item>the country lies under snow (the world reads <see cref="Railroad.YuleSeason"/>);</item>
-    /// <item>the Twelve Days of the Line: the first run of each day carries a present on the engine, delivered at
-    /// mile <see cref="Railroad.PresentMile"/>; twelve over the season, the last one the Holly &amp; Ivy livery. Presents
+    /// <item>the Twelve Days of the Line: the first run to set off each day carries a present on the engine, delivered
+    /// at mile <see cref="Railroad.PresentMile"/>; twelve over the season, the last one the Holly &amp; Ivy livery. The present
+    /// belongs to the departure, not the clock: a run that rolls past midnight carries one present, not two. Presents
     /// delivered can be opened until the 31st;</item>
     /// <item>the Snowbound Pass, a winter branch offered at junctions;</item>
     /// <item>the weekly trial wears Christmas rules in December;</item>
@@ -78,41 +79,67 @@ namespace Ironclad.Core
 
         public int YuleDaysLeft { get { var d = LocalDate; return InSeason(d) ? 27 - d.Day : 0; } }
 
-        /// <summary>A new season (or the first): the presents start again; the liveries are kept.</summary>
+        /// <summary>A new season (or the first): the presents start again; the liveries are kept, and so is the Stocking
+        /// (it carries the season it was bought in, and may have been bought before the board was first opened).</summary>
         void RollYule()
         {
             var d = LocalDate;
             if (d.Month != 12 || State.yule.year == d.Year) return;
-            State.yule = new Yule { year = d.Year };
+            State.yule = new Yule { year = d.Year, stocking = State.yule.stocking };
         }
 
         // ---- the Twelve Days of the Line ----
 
         public int PresentsDelivered { get { RollYule(); return State.yule.delivered; } }
         public int PresentsOpened { get { RollYule(); return State.yule.opened; } }
-        public int PresentsWaiting { get { RollYule(); return Math.Max(0, State.yule.delivered - State.yule.opened); } }
+        /// <summary>Presents delivered and not yet opened. They can be opened until the 31st of their December, no later.</summary>
+        public int PresentsWaiting
+        {
+            get
+            {
+                RollYule();
+                var d = LocalDate;
+                if (d.Month != 12 || d.Year != State.yule.year) return 0;
+                return Math.Max(0, State.yule.delivered - State.yule.opened);
+            }
+        }
 
-        /// <summary>Today's present is on the engine: the season, a present still to come, none delivered today.</summary>
-        public bool PresentAboard
+        /// <summary>A run setting off now would carry today's present: the season, a present still to come, none
+        /// delivered for today and none riding.</summary>
+        bool PresentDue
         {
             get
             {
                 if (!YuleActive) return false;
                 RollYule();
-                var r = State.run;
-                if (r != null && (r.trial || r.practice)) return false;
                 return State.yule.delivered < Presents.Length && State.yule.day != Today;
+            }
+        }
+
+        /// <summary>A present is on the engine: the run under way set off with one, or the next run would.</summary>
+        public bool PresentAboard
+        {
+            get
+            {
+                var r = State.run;
+                if (r == null) return PresentDue;
+                return r.presentDay >= 0 && State.yule.delivered < Presents.Length;
             }
         }
 
         /// <summary>A present was carried to mile <see cref="PresentMile"/>: which one (1-12).</summary>
         public event Action<int> PresentDelivered;
 
-        /// <summary>Called as a mile ends: the first run of the day past mile 5 delivers its present.</summary>
+        /// <summary>Called as a mile ends: a run that set off with a present delivers it at mile 5 (once, whatever the clock
+        /// says by then; it counts for the day the run set off).</summary>
         void CarryPresent(int mileDone)
         {
-            if (mileDone < PresentMile || !PresentAboard) return;
-            State.yule.delivered++; State.yule.day = Today;
+            var r = State.run;
+            if (mileDone < PresentMile || r == null || r.presentDay < 0) return;
+            long day = r.presentDay; r.presentDay = -1;
+            RollYule();
+            if (State.yule.delivered >= Presents.Length || State.yule.day == day) return;
+            State.yule.delivered++; State.yule.day = day;
             PresentDelivered?.Invoke(State.yule.delivered);
             Stir();
         }
@@ -161,6 +188,23 @@ namespace Ironclad.Core
         }
 
         public bool StockingBought { get { return State.yule.stocking == LocalDate.Year; } }
+
+        /// <summary>The Christmas season an order placed at this real time belongs to: its December's year (0: none).</summary>
+        public int SeasonOf(double at)
+        {
+            var d = new DateTime(1970, 1, 1).AddDays(Math.Floor((at + UtcOffset) / 86400));
+            return d.Month == 12 ? d.Year : d.Month == 1 ? d.Year - 1 : d.Year;
+        }
+
+        /// <summary>Whether a product can be bought now, checked again when its button is tapped (a card drawn before
+        /// another purchase landed may still show it): a one-time product not owned, a seasonal one in its season, the
+        /// Stocking once a season.</summary>
+        public bool Buyable(WareDef w)
+        {
+            if (w == null) return false;
+            if (w.OneOff && Holds(w.Id)) return false;
+            return OnSale(w);
+        }
 
         // ---- the Christmas trial ----
 

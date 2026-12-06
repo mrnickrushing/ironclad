@@ -171,6 +171,94 @@ namespace Ironclad.Tests
         }
 
         [Test]
+        public void AStockingBoughtBeforeTheBoardFirstOpensStaysBought()
+        {
+            // The shop sells it before the Christmas board has ever been read (a fresh save has no season yet).
+            var t = new[] { At(12, 3) }; var s = Player(t);
+            var stocking = Railroad.WareOf(Railroad.StockingWare);
+            s.OpenSale(Railroad.StockingWare);
+            Assert.IsTrue(s.Fulfil(Railroad.StockingWare, "s1"));
+            Assert.IsTrue(s.StockingBought);
+            Assert.AreEqual(0, s.PresentsDelivered);        // reading the board starts the season...
+            Assert.IsTrue(s.StockingBought, "...and the purchase is still on the books");
+            Assert.IsFalse(s.OnSale(stocking)); Assert.IsFalse(s.Buyable(stocking));
+            Assert.IsTrue(s.Buyable(Railroad.WareOf(Railroad.LiveryWare)));
+            Assert.IsTrue(s.Fulfil(Railroad.LiveryWare, "l1"));
+            Assert.IsFalse(s.Buyable(Railroad.WareOf(Railroad.LiveryWare)), "owned");
+            t[0] = At(12, 4, 12, 2027);
+            Assert.IsTrue(s.Buyable(stocking), "next Christmas, another");
+        }
+
+        [Test]
+        public void ALateStockingCountsForTheChristmasItWasOrderedIn()
+        {
+            // Ordered on the 20th, the receipt only found on New Year's Day.
+            var t = new[] { At(12, 20) }; var s = Player(t);
+            s.OpenSale(Railroad.StockingWare);
+            t[0] = At(1, 1, 12, 2027);
+            var paid = s.SquareBooks(new[] { new PaidSlip(Railroad.StockingWare, "late", At(12, 20, 12) + 30) });
+            Assert.AreEqual(1, paid.Count);
+            t[0] = At(12, 2, 12, 2027);
+            Assert.IsFalse(s.StockingBought, "it was last Christmas's");
+            Assert.IsTrue(s.OnSale(Railroad.WareOf(Railroad.StockingWare)));
+
+            // Paid straight back with no receipt time: the pending order's time decides.
+            var u = new[] { At(12, 26, 23) }; var o = Player(u);
+            o.OpenSale(Railroad.StockingWare);
+            u[0] = At(1, 2, 12, 2027);
+            Assert.IsTrue(o.Fulfil(Railroad.StockingWare, "late2"));
+            u[0] = At(12, 2, 12, 2027);
+            Assert.IsFalse(o.StockingBought);
+        }
+
+        [Test]
+        public void APresentBelongsToTheDepartureNotTheClock()
+        {
+            // Delivered at mile 5, then the run rolls on past midnight: no second present at mile 6.
+            var t = new[] { At(12, 5, 23) }; var s = Player(t);
+            s.StartRun(); RollTo(s, Railroad.PresentMile);
+            Assert.AreEqual(1, s.PresentsDelivered);
+            t[0] = At(12, 6, 0) + 600;
+            Assert.IsFalse(s.PresentAboard);
+            RollTo(s, Railroad.PresentMile + 2);
+            Assert.AreEqual(1, s.PresentsDelivered, "one present a departure");
+            s.Run.hull = 0; Call(s, "EndRun"); s.CloseRun();
+            Assert.IsTrue(s.PresentAboard, "the 6th's first departure carries the 6th's");
+
+            // Set off before midnight, mile 5 after it: that counts for the day it set off, so the new day still has one.
+            var u = new[] { At(12, 8, 23) + 3000 }; var o = Player(u);
+            o.StartRun(); Assert.IsTrue(o.PresentAboard);
+            u[0] = At(12, 9, 0) + 600;
+            RollTo(o, Railroad.PresentMile);
+            Assert.AreEqual(1, o.PresentsDelivered);
+            o.Run.hull = 0; Call(o, "EndRun"); o.CloseRun();
+            o.StartRun(); RollTo(o, Railroad.PresentMile);
+            Assert.AreEqual(2, o.PresentsDelivered, "the 9th's own present");
+
+            // A run that sets off with no present never picks one up on the way.
+            var v = new[] { At(12, 10, 23) }; var q = Player(v);
+            q.StartRun(); RollTo(q, Railroad.PresentMile); q.Run.hull = 0; Call(q, "EndRun"); q.CloseRun();
+            q.StartRun(); Assert.IsFalse(q.PresentAboard);
+            v[0] = At(12, 11, 0) + 600;
+            Assert.IsFalse(q.PresentAboard, "it left yesterday without one");
+            RollTo(q, Railroad.PresentMile);
+            Assert.AreEqual(1, q.PresentsDelivered);
+        }
+
+        [Test]
+        public void PresentsCanNoLongerBeOpenedAfterTheThirtyFirst()
+        {
+            var t = new[] { At(12, 26) }; var s = Player(t);
+            s.StartRun(); RollTo(s, Railroad.PresentMile); s.Run.hull = 0; Call(s, "EndRun"); s.CloseRun();
+            t[0] = At(12, 31, 23); Assert.AreEqual(1, s.PresentsWaiting);
+            t[0] = At(1, 1, 0, 2027) + 60;
+            Assert.AreEqual(0, s.PresentsWaiting); Assert.IsFalse(s.YuleOpen);
+            int gems = s.State.gems; double steel = s.State.steel;
+            Assert.IsNull(s.OpenPresent(), "the board has closed");
+            Assert.AreEqual(gems, s.State.gems); Assert.AreEqual(steel, s.State.steel);
+        }
+
+        [Test]
         public void AnOldSaveWithoutChristmasLoadsClean()
         {
             var w = Waybill.New(); w.yule = null; w.holdings.Add(Railroad.LiveryWare);

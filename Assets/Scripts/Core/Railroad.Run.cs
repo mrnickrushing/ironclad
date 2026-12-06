@@ -31,7 +31,9 @@ namespace Ironclad.Core
 
         /// <summary>Sets off from a given mile: 0 the usual (an express start when it is on), 1 the first mile, above 1
         /// an express start from there (a retry sets off where the run it is compared with did).</summary>
-        bool StartRun(int from)
+        /// <paramref name="like"/>: a run to set off just as (Swap &amp; Retry): the same cards in hand and the same raiders
+        /// on the first mile, so only the formation differs.
+        bool StartRun(int from, RunState like = null)
         {
             if (State.run != null) return false;
             if (!RouteOpen(State.route)) State.route = 0;
@@ -42,9 +44,14 @@ namespace Ironclad.Core
             r.hullMax = HullMax; r.hull = r.hullMax;
             r.scrip = StartScrip;
             r.whistleIn = 0;
+            bool same = like != null && like.startSeed != 0;
             if (from == 0) from = State.express ? ExpressMile : 1;
-            if (from > 1) Express(from);
+            if (from > 1) Express(from, same ? like.startCards : null);
             r.startMile = r.mile;
+            foreach (var c in r.cards) r.startCards.Add(new Pick { card = c.card, rarity = c.rarity });
+            if (same) State.seed = like.startSeed;
+            r.startSeed = State.seed;
+            if (PresentDue) r.presentDay = Today;      // Christmas: the first departure of the day carries the present
             FillQueue();
             Stir();
             return true;
@@ -65,13 +72,15 @@ namespace Ironclad.Core
             }
         }
 
-        void Express(int from)
+        /// <summary><paramref name="hand"/>: the cards to arrive holding instead of drawing them (a retry's).</summary>
+        void Express(int from, List<Pick> hand = null)
         {
             var r = State.run;
+            if (hand != null) foreach (var c in hand) r.cards.Add(new Pick { card = c.card, rarity = c.rarity });
             for (int m = 1; m < from; m++)
             {
                 r.scrip += (5 + 1.5 * m) * Math.Pow(Roster.BountyPerMile, m - 1) * ScripMult * 0.6;
-                if (m % Roster.StationEvery != 0) continue;
+                if (hand != null || m % Roster.StationEvery != 0) continue;
                 DealCards();
                 int best = 0;
                 for (int i = 1; i < r.offer.Count; i++) if (r.offer[i].rarity > r.offer[best].rarity) best = i;

@@ -132,6 +132,9 @@ namespace Ironclad.Core
         public bool rerolled;               // this station's free deal of other cards has been used
         public long trialWeek = -1;         // a weekly trial: the week it set off in (its rules hold to the end, even past Monday)
         public bool bossDown;               // this mile's boss has been beaten (a revive doesn't bring it back)
+        public long presentDay = -1;        // Christmas: the day whose present this run set off with (-1: none aboard)
+        public uint startSeed;              // the luck its first mile was dealt with (0: an old save): a retry meets the same raiders
+        public List<Pick> startCards = new List<Pick>();    // the cards it set off holding (an express start's)
         public bool retired;                // the player ended it (no "so close" on the last card)
         public int left;                    // raiders still riding or still to come when the hull went
         public double bossLeft = -1;        // the Baron's carriage's share of health left then (-1: not on the field)

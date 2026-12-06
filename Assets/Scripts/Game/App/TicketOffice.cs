@@ -84,6 +84,7 @@ namespace Ironclad.Game
             if (!Staffed) { done(false, "The shop can't reach " + StoreName + " right now. Check your connection and try again."); return; }
             if (_selling) { done(false, "A purchase is already under way"); return; }
             if (product.OneOff && sim.Holds(product.Id)) { done(false, "You already own this"); return; }
+            if (!sim.Buyable(product)) { done(false, product.Id == Railroad.StockingWare && sim.StockingBought ? "You've had your Stocking this Christmas" : "Not on sale right now"); return; }
 
             _selling = true;
             sim.OpenSale(product.Id);
