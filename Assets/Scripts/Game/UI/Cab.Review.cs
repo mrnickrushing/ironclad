@@ -49,7 +49,7 @@ namespace Ironclad.Game
             var shade = Plates.Swatch("Review", _root, new Color(0.08f, 0.06f, 0.04f, 0.62f));
             shade.raycastTarget = true;
             _reviewPlate = shade.rectTransform;
-            _reviewPlate.Spread();
+            _reviewPlate.Flood();
 
             var plate = Plates.Painted("Plate", _reviewPlate, "panel", Color.white, 60).rectTransform;
             plate.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(940, 500));

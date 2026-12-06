@@ -112,7 +112,9 @@ namespace Ironclad.Game
 
             // A chip for every car, in the order they stand on screen: the engine on the right.
             // They keep to the lane between the firebox (bottom left) and the whistle (bottom right).
-            int n = r.cars.Count; float w = Mathf.Min(184, ChipLane / n), x0 = ChipMid - (n - 1) * w / 2;
+            _chipsFaceW = _face.rect.width;
+            int n = r.cars.Count; float w = Mathf.Min(184, ChipLane(_chipsFaceW) / n), x0 = ChipMid - (n - 1) * w / 2;
+            _chipsTight = w < 150;      // a long train on a notched phone: the level loses its "Lv" so the name keeps its room
             var gifts = S.TrainGifts();
             for (int i = 0; i < n; i++)
             {
@@ -121,7 +123,7 @@ namespace Ironclad.Game
                 chip.Back = Plates.Painted("Chip", _face, "card", Color.white, 26);
                 chip.Back.rectTransform.Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(x0 + (n - 1 - i) * w, 12), new Vector2(w - 8, 146));
                 var pic = CarPicture(chip.Back.transform, c.type); pic.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 46), new Vector2(Mathf.Min(w - 24, 100), Mathf.Min(w - 24, 100)));
-                float rungW = w * 0.3f, nameW = (w - 8) - 24 - rungW - 4;     // name and level side by side inside the chip, never over each other
+                float rungW = _chipsTight ? 30 : w * 0.3f, nameW = (w - 8) - 24 - rungW - 4;     // name and level side by side inside the chip, never over each other
                 var name = Plates.Lettering("N", chip.Back.transform, Short(c.type), 22, Plates.Ink); name.rectTransform.Pin(new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -40), new Vector2(nameW, 26)); name.alignment = TextAnchor.MiddleLeft;
                 name.resizeTextForBestFit = true; name.resizeTextMinSize = 14; name.resizeTextMaxSize = 22;
                 chip.Rung = Plates.Lettering("L", chip.Back.transform, "", 22, Plates.Dim, TextAnchor.MiddleRight); chip.Rung.rectTransform.Pin(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-12, -40), new Vector2(rungW, 26));
@@ -173,8 +175,12 @@ namespace Ironclad.Game
             UpdateRun();
         }
 
-        // The canvas is never narrower than 1920: the firebox takes 16 + 262 at the left, the whistle 184 + 20 at the right.
-        const float ChipLane = 1920 - 16 - 262 - 20 - 184 - 40, ChipMid = (16 + 262 - 184 - 20) / 2f;
+        // The firebox takes 16 + 262 at the left, the whistle 184 + 20 at the right; the chips have what is left of the
+        // face. The canvas is never narrower than 1920, but the face is: it stays inside the safe area, so a notched phone
+        // has about 1750 (measured, not assumed: a full train used to run under the firebox and the whistle there).
+        static float ChipLane(float faceWidth) { return Mathf.Max(600, (faceWidth > 0 ? faceWidth : 1920) - 16 - 262 - 20 - 184 - 40); }
+        const float ChipMid = (16 + 262 - 184 - 20) / 2f;
+        float _chipsFaceW; bool _chipsTight;
 
         void BuyField(int car)
         {
@@ -259,6 +265,7 @@ namespace Ironclad.Game
             // A new player's first junction: the fight slows right down until the switch is thrown (or the train is there).
             SlowMo.Hold = rollingFace && s.Junction != null && s.State.junctions == 0 && s.State.runs < 2 && r.switchTo == 0 && !r.trial ? 0.4f : 1;
             UpdateStrip();
+            if (Mathf.Abs(_face.rect.width - _chipsFaceW) > 1) _dirty = true;      // the screen's shape changed: lay the chips out again
             UpdateFirebox();
             _scripText.text = Readout.Count(r.scrip);
             _steelText.text = Readout.Count(r.steel);
@@ -271,7 +278,7 @@ namespace Ironclad.Game
                 double cost = s.FieldCost(c.Car); bool can = r.scrip >= cost;
                 c.Cost.text = (car.Out ? "FIX " : "") + Readout.Count(cost);
                 c.BuyImg.color = can ? (car.Out ? Plates.Gold : Plates.Green) : Plates.Off;
-                c.Rung.text = car.Out ? "<color=#C8321E>OUT</color>" : "Lv " + (car.field + 1);
+                c.Rung.text = car.Out ? "<color=#C8321E>OUT</color>" : (_chipsTight ? "" : "Lv ") + (car.field + 1);
                 if (car.platingMax > 0) { float p = Mathf.Clamp01((float)(car.plating / car.platingMax)); c.Plate.rectTransform.anchorMax = new Vector2(Mathf.Max(0.03f, p), 1); c.Plate.color = car.Out ? Plates.Coral : Plates.Blue; }
                 c.Back.color = car.Out ? new Color(1f, 0.7f, 0.66f) : Color.white;
             }
@@ -403,6 +410,7 @@ namespace Ironclad.Game
             // The card is taken: recouple the wagons if wanted, then roll on.
             var help = Plates.Lettering("S", p, _shuntFrom >= 0 ? "Now tap where it should go: under each wagon is what the move would change." : "Tap a wagon, then where it should go. Under each: what its neighbours give it. Raiders from behind reach the last wagon first.", 26, Plates.Dim, TextAnchor.MiddleCenter, false);
             help.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -66), new Vector2(1400, 40));
+            help.resizeTextForBestFit = true; help.resizeTextMinSize = 18; help.resizeTextMaxSize = 26; help.verticalOverflow = VerticalWrapMode.Truncate;      // one line: a second would land on the wagons
             TrainRow(p, new Vector2(0, -110), true);
             SpareRow(p, new Vector2(0, -352));
             FormationButtons(p, new Vector2(-560, 44));
@@ -482,8 +490,7 @@ namespace Ironclad.Game
         void BuildOver()
         {
             var s = S; var r = s.Run;
-            var dim = Plates.Swatch("Dim", _face, new Color(0.14f, 0.07f, 0.04f, 0.5f)); dim.raycastTarget = true; dim.rectTransform.Spread();
-            dim.rectTransform.offsetMin = new Vector2(-600, -600); dim.rectTransform.offsetMax = new Vector2(600, 600);   // past the safe area, to the screen's edges
+            var dim = Plates.Swatch("Dim", _face, new Color(0.14f, 0.07f, 0.04f, 0.5f)); dim.raycastTarget = true; dim.rectTransform.Flood();   // past the safe area, to the screen's edges
             // The card is 900 tall and its ribbon rises 50 above it: on a phone, once the home bar's inset is taken off, that
             // is more than the screen. A holder scales the whole card to fit and the card sits centred, ribbon and all.
             var fit = Plates.Rect("Fit", _face); fit.Spread(); fit.gameObject.AddComponent<FitsInside>().Need = new Vector2(1040, 950);

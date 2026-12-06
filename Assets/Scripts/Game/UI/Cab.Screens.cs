@@ -56,7 +56,7 @@ namespace Ironclad.Game
         static readonly Dictionary<string, string> About = new Dictionary<string, string>
         {
             { "WORKSHOP", "Steel buys these for good. Seals, further down, buy rarer things." },
-            { "THE TRAIN", "Build wagons, raise their levels, and choose the order they are coupled in." },
+            { "THE TRAIN", "Build wagons, raise their levels and choose their order." },
             { "TODAY", "A gift every day, three tasks and the expedition. A missed day loses nothing." },
             { "AWARDS", "Gems for what you've done on the line. Tap a green one to take it." },
             { "SHOP", "Gems speed things up. Everything here is optional: the whole game can be played free." },
@@ -69,7 +69,7 @@ namespace Ironclad.Game
         {
             if (_list != null) _listY = _list.anchoredPosition.y;
             Plates.Clear(_screenRoot);
-            var dim = Plates.Swatch("Dim", _screenRoot, new Color(0.14f, 0.07f, 0.04f, 0.62f)); dim.raycastTarget = true; dim.rectTransform.Spread();
+            var dim = Plates.Swatch("Dim", _screenRoot, new Color(0.14f, 0.07f, 0.04f, 0.62f)); dim.raycastTarget = true; dim.rectTransform.Flood();
             dim.gameObject.AddComponent<Button>().onClick.AddListener(CloseScreen);
             var panel = Plates.Painted("Panel", _screenRoot, "panel", Color.white, 60); panel.raycastTarget = true;
             var p = panel.rectTransform; p.anchorMin = new Vector2(0.5f, 0); p.anchorMax = new Vector2(0.5f, 1); p.pivot = new Vector2(0.5f, 0.5f); p.offsetMin = new Vector2(-760, 24); p.offsetMax = new Vector2(760, -70);
@@ -83,6 +83,7 @@ namespace Ironclad.Game
             {
                 var ab = Plates.Lettering("About", p, about, 28, Plates.Dim, TextAnchor.MiddleCenter, false);
                 ab.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(120, -listTop + 8), new Vector2(1100, 40));
+                ab.resizeTextForBestFit = true; ab.resizeTextMinSize = 18; ab.resizeTextMaxSize = 28; ab.verticalOverflow = VerticalWrapMode.Truncate;      // one line: a second would run into the list
                 listTop += 44;
             }
             var view = Plates.Rect("View", p); view.Spread(); view.offsetMin = new Vector2(34, 44); view.offsetMax = new Vector2(-34, -listTop);
@@ -98,11 +99,13 @@ namespace Ironclad.Game
         /// <summary>A row: a picture, a name and what it is, and a button (or a word where the button would be).</summary>
         float Entry(float y, Sprite icon, Color iconTint, string name, string blurb, string button, Color colour, Action tap, string status = null, bool lit = false)
         {
-            const float H = 122;
+            float H = 122;
             var row = Plates.Painted("Row", _list, "card", lit ? new Color(0.76f, 0.93f, 0.72f) : Plates.Card, 26); row.rectTransform.Strip(true, y, H - 10);
             if (icon != null) { var ic = Plates.Swatch("I", row.transform, iconTint); ic.sprite = icon; ic.preserveAspect = true; ic.rectTransform.Pin(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(84, 84)); }
             var n = Plates.Lettering("N", row.transform, name, 34, Plates.Ink, TextAnchor.UpperLeft); n.rectTransform.Spread(); n.rectTransform.offsetMin = new Vector2(124, 0); float right = button != null ? -330 : status != null ? -200 : -24; n.rectTransform.offsetMax = new Vector2(right, -12);
             var b = Plates.Lettering("B", row.transform, blurb, 25, Plates.Dim, TextAnchor.LowerLeft, false); b.rectTransform.Spread(); b.rectTransform.offsetMin = new Vector2(124, 12); b.rectTransform.offsetMax = new Vector2(right, -50);
+            // A description that needs a second line gets a taller row; in one line's room it was shrunk to very small print.
+            if (b.rectTransform.rect.width > 100 && b.preferredHeight > 42) { H = 152; row.rectTransform.Strip(true, y, H - 10); }
             b.resizeTextForBestFit = true; b.resizeTextMinSize = 17; b.resizeTextMaxSize = 25; b.verticalOverflow = VerticalWrapMode.Truncate;
             if (button != null)
             {
@@ -208,9 +211,9 @@ namespace Ironclad.Game
                 if (!on && s.Run == null)
                 {
                     var row = _list.GetChild(_list.childCount - 1);
-                    foreach (var t in row.GetComponentsInChildren<Text>()) if (t.transform.parent == row) t.rectTransform.offsetMax = new Vector2(Mathf.Min(t.rectTransform.offsetMax.x, -500), t.rectTransform.offsetMax.y);
+                    foreach (var t in row.GetComponentsInChildren<Text>()) if (t.transform.parent == row) t.rectTransform.offsetMax = new Vector2(Mathf.Min(t.rectTransform.offsetMax.x, t.name == "S" ? -190 : -500), t.rectTransform.offsetMax.y);
                     var see = Plates.Button("See", row, "SEE IT", Plates.Blue, () => PreviewTheme(id), 28);
-                    ((RectTransform)see.transform).Pin(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(button != null ? -324 : status != null ? -210 : -14, 2), new Vector2(160, 88));
+                    ((RectTransform)see.transform).Pin(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(button != null ? -324 : -14, 2), new Vector2(160, 88));
                 }
             }
             return y;

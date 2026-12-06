@@ -215,7 +215,7 @@ namespace Ironclad.Game
         {
             if (_wire != null) { if (_wireAge < 1.6f) _wireHeld = _wireText; Destroy(_wire.gameObject); _wire = null; }
             Plates.Clear(_modal);
-            var dim = Plates.Swatch("Dim", _modal, new Color(0.14f, 0.07f, 0.04f, 0.62f)); dim.raycastTarget = true; dim.rectTransform.Spread();
+            var dim = Plates.Swatch("Dim", _modal, new Color(0.14f, 0.07f, 0.04f, 0.62f)); dim.raycastTarget = true; dim.rectTransform.Flood();
             var card = Plates.Painted("Card", _modal, "panel", Color.white, 60);
             card.raycastTarget = true;
             // A tall card (the debrief, the credits) must still fit a wide phone, where the canvas is 940 tall less the
@@ -236,8 +236,10 @@ namespace Ironclad.Game
         /// <summary>A card with two buttons asking for a yes or a no.</summary>
         void Confirm(string title, string body, string yes, Color yesColour, Action onYes, string no = "CANCEL")
         {
-            var card = Placard(880, 500, title);
-            var b = Plates.Lettering("B", card, body, 32, Plates.Ink, TextAnchor.UpperCenter, false); b.rectTransform.Strip(true, -96, 220, 50);
+            // The card grows with its text, so a long warning never runs under the buttons.
+            float tall = Mathf.Max(220, Mathf.Ceil(Plates.Tall(_modal, body, 32, 780)) + 12);
+            var card = Placard(880, 280 + tall, title);
+            var b = Plates.Lettering("B", card, body, 32, Plates.Ink, TextAnchor.UpperCenter, false); b.rectTransform.Strip(true, -96, tall, 50);
             var y = Plates.Button("Yes", card, yes, yesColour, () => { CloseCard(); onYes(); }, 40); ((RectTransform)y.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(205, 44), new Vector2(380, 110));
             var n = Plates.Button("No", card, no, Plates.Off, CloseCard, 40); ((RectTransform)n.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-205, 44), new Vector2(380, 110));
         }
@@ -314,7 +316,7 @@ namespace Ironclad.Game
             var cloud = IroncladGame.Instance.CloudOffer; var meta = IroncladGame.Instance.PendingStamp;
             if (cloud == null || _cloud != null) return;
             _cloud = Plates.Swatch("Cloud", _root, new Color(0.14f, 0.07f, 0.04f, 0.7f)).rectTransform;
-            _cloud.Spread(); _cloud.GetComponent<Image>().raycastTarget = true;
+            _cloud.Flood(); _cloud.GetComponent<Image>().raycastTarget = true;
             var box = Plates.Painted("Box", _cloud, "panel", Color.white, 60).rectTransform;
             box.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(940, 640));
             bool play = PlayCloud.Supported;

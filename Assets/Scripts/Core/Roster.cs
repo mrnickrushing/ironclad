@@ -135,6 +135,7 @@ namespace Ironclad.Core
         public const int Pack = 3;                  // outriders ride in together, up to this many
         public const int MaxRaiders = 120;         // on the field at once: more wait their turn (and the mile waits for them)
         public const double SpawnRing = 30;         // how far out raiders appear
+        public const double BossDwell = 4;          // seconds a boss strikes at one car before it moves along the train
         public const double ReviveHull = 0.5;
         public const double StationHull = 0.3;      // share of the hull a station puts back
         public const double DepotHours = 8;         // the depot's patrols earn for this long unattended

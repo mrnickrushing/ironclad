@@ -32,6 +32,9 @@ namespace Ironclad.Core
         public double windup;               // the Long Gun is aiming (seconds left)
         public int aimCar;                  // at this car
         public double burn;                 // the Furnace Car set it alight (seconds left)
+        public int lane;                    // a boss working its way along the train: the car it is at, plus one (0: not there yet)
+        public int sweep;                   // which way it moves next: -1 up to the engine, +1 back down the train
+        public double dwell;                // seconds it has struck at that car
     }
 
     [Serializable]

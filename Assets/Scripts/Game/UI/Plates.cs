@@ -85,6 +85,27 @@ namespace Ironclad.Game
             return rt;
         }
 
+        /// <summary>Stretches over the whole parent and well past it. The interface lives inside the screen's safe area, so a
+        /// backdrop that only spread over its parent would stop short of the notch and the home bar.</summary>
+        public static RectTransform Flood(this RectTransform rt)
+        {
+            rt.Spread();
+            rt.offsetMin = new Vector2(-600, -600);
+            rt.offsetMax = new Vector2(600, 600);
+            return rt;
+        }
+
+        /// <summary>How tall <paramref name="text"/> stands when wrapped to <paramref name="width"/>, measured on the canvas
+        /// <paramref name="under"/> belongs to (where a line breaks depends on the canvas scale).</summary>
+        public static float Tall(Transform under, string text, int size, float width, bool bold = false)
+        {
+            var t = Lettering("Measure", under, text, size, Color.clear, TextAnchor.UpperCenter, bold);
+            t.rectTransform.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, 10));
+            float h = t.preferredHeight;
+            UnityEngine.Object.DestroyImmediate(t.gameObject);
+            return h;
+        }
+
         /// <summary>A full-width strip of a given height at the top or bottom of the parent.</summary>
         public static RectTransform Strip(this RectTransform rt, bool top, float y, float height, float margin = 0)
         {

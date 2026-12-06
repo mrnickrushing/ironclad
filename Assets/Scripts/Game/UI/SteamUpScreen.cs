@@ -25,7 +25,7 @@ namespace Ironclad.Game
             "Every tenth mile there's a station, and a card that lasts the run.",
             "Patrols bring steel back to the depot while you're away.",
             "Throw the switch before the junction: each branch fights differently.",
-            "Shovel when the needle is in the green. Five in a row is full steam.",
+            "Shovel when the needle is on the gold mark. Five in a row is full steam.",
         };
 
         const float MinSeconds = 2.2f, NeedleFrom = 120f, NeedleTo = -120f;
