@@ -124,7 +124,20 @@ namespace Ironclad.Core
 
         /// <summary>Monday-to-Monday weeks (local time), counted from 1970.</summary>
         public long Week { get { return (Today + 3) / 7; } }
-        public TrialDef TrialNow { get { return Trials[(int)(Week % Trials.Count)]; } }
+        public TrialDef TrialNow { get { return TrialOf(Week); } }
+        static TrialDef TrialOf(long week) { return Trials[(int)(week % Trials.Count)]; }
+        /// <summary>The trial being run: the one of the week it set off in, whatever day it is now (a run that crosses
+        /// Monday keeps its train, its levels and its week). Out of a trial run, this week's.</summary>
+        public TrialDef TrialRunning
+        {
+            get
+            {
+                var r = State.run;
+                if (r == null || !r.trial) return TrialNow;
+                if (r.trialWeek < 0) r.trialWeek = Week;      // a trial saved before runs kept their week
+                return TrialOf(r.trialWeek);
+            }
+        }
         public const int TrialOpensAt = 20;
         public bool TrialOpen { get { return BestMile >= TrialOpensAt; } }
         public bool Trial { get { return State.run != null && State.run.trial; } }
@@ -139,7 +152,7 @@ namespace Ironclad.Core
             var t = TrialNow;
             if (State.trialWeek != Week) { State.trialWeek = Week; State.trialBest = 0; }
             State.trialRuns++;
-            var r = new RunState { route = 0, trial = true, startBest = State.trialBest };
+            var r = new RunState { route = 0, trial = true, startBest = State.trialBest, trialWeek = Week };
             State.run = r;
             State.seed = (uint)(Week * 2654435761L % 4294967291L) | 1u;     // the same luck for everyone this week
             r.cars.Add(NewCar("engine"));
@@ -157,8 +170,10 @@ namespace Ironclad.Core
         void CloseTrial(RunState r)
         {
             int reached = r.mile - 1;
-            if (State.trialWeek != Week) { State.trialWeek = Week; State.trialBest = 0; }
-            State.trialBest = Math.Max(State.trialBest, reached);
+            long week = r.trialWeek >= 0 ? r.trialWeek : Week;
+            // It counts for the week it was run in: a run that crossed Monday doesn't set the new week's best.
+            if (week > State.trialWeek) { State.trialWeek = week; State.trialBest = 0; }
+            if (week == State.trialWeek) State.trialBest = Math.Max(State.trialBest, reached);
             State.trialBestEver = Math.Max(State.trialBestEver, reached);
             for (int i = 0; i < TrialMarks.Length; i++)
                 if (reached >= TrialMarks[i])

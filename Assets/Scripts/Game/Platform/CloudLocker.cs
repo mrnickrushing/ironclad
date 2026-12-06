@@ -62,8 +62,16 @@ namespace Ironclad.Game
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-        static CloudLocker() { PlayCloud.Changed += Recheck; }
+        static CloudLocker() { PlayCloud.Changed += Recheck; PlayCloud.Written += Confirmed; }
 #endif
+
+        /// <summary>A save of this device's is safely in the cloud: only now is it the newest this device has synced.
+        /// (Moving LastSynced when the write was only queued let a rejected write hide another device's newer save.)</summary>
+        static void Confirmed(double writtenAt)
+        {
+            if (writtenAt > LastSynced) LastSynced = writtenAt;
+            WriteTime(SentPref, writtenAt);
+        }
 
         /// <summary>When this device last sent its save up (0 = never), for Settings.</summary>
         public static double LastSent { get { return ReadTime(SentPref); } }
@@ -105,9 +113,8 @@ namespace Ironclad.Game
                 }
                 Native.Put(BodyKey, Compress(JsonUtility.ToJson(state)));
                 Native.Put(StampKey, new SyncStamp { WrittenAt = state.writtenAt, Progress = progress, Writer = DeviceId }.Encode());
-                Native.Commit(progress + " miles", false);
-                LastSynced = state.writtenAt;
-                WriteTime(SentPref, state.writtenAt);
+                Native.Commit(progress + " miles", false, state.writtenAt);
+                if (Native.ConfirmsAtOnce) Confirmed(state.writtenAt);      // iCloud's store takes it there and then; Play Games answers later
             }
             catch (Exception e) { Debug.LogWarning("[Ironclad] iCloud upload failed: " + e.Message); }
         }
@@ -167,21 +174,24 @@ namespace Ironclad.Game
             public static string Get(string k) { return ironclad_locker_get(k); }
             public static void Drop(string k) { ironclad_locker_drop(k); }
             public static void Refresh() { ironclad_locker_refresh(); }
-            public static void Commit(string note, bool force) { }
+            public static void Commit(string note, bool force, double tag = 0) { }
+            public static bool ConfirmsAtOnce { get { return true; } }
 #elif UNITY_ANDROID && !UNITY_EDITOR
             public static bool Ready() { return PlayCloud.Ready; }
             public static void Put(string k, string v) { PlayCloud.Set(k, v); }
             public static string Get(string k) { return PlayCloud.Get(k); }
             public static void Drop(string k) { PlayCloud.Remove(k); }
             public static void Refresh() { }
-            public static void Commit(string note, bool force) { PlayCloud.Commit(note, force); }
+            public static void Commit(string note, bool force, double tag = 0) { PlayCloud.Commit(note, force, tag); }
+            public static bool ConfirmsAtOnce { get { return false; } }
 #else
             public static bool Ready() { return false; }
             public static void Put(string k, string v) { }
             public static string Get(string k) { return null; }
             public static void Drop(string k) { }
             public static void Refresh() { }
-            public static void Commit(string note, bool force) { }
+            public static void Commit(string note, bool force, double tag = 0) { }
+            public static bool ConfirmsAtOnce { get { return true; } }
 #endif
         }
     }

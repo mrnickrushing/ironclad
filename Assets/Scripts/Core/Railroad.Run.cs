@@ -108,7 +108,7 @@ namespace Ironclad.Core
             }
             r.spawnGap = Roster.SpawnSeconds / Math.Max(1, r.queue.Count);
             r.spawnIn = 1.5;
-            r.bossOut = false;
+            r.bossOut = false; r.bossDown = false;
         }
 
         static double Weight(EnemyDef e) { return e.Threat == 1 ? 3 : e.Threat >= 10 ? 0.5 : 1; }
@@ -532,6 +532,8 @@ namespace Ironclad.Core
             if (_from >= 0 && _from < r.cars.Count) Add(State.carKills, r.cars[_from].type, 1);
             if (d.Boss)
             {
+                if (r.bossDown) { if (r.mark == e.id) r.mark = 0; Fell?.Invoke(e, scrip); return; }      // never paid twice on one mile
+                r.bossDown = true;
                 State.bosses++; AddExp(5);
                 int more = Arena != null ? Arena.Seals : 0;
                 if (!r.trial) { State.seals += 1 + more; r.seals += 1 + more; double boss = Roster.BossSteel * MileSteel(Route, r.mile) / Roster.SteelPerMileBase * SteelMult * BranchSteel; r.steel += boss; BranchPaid(r.branchSteel, boss, BranchSteel); }
@@ -659,6 +661,7 @@ namespace Ironclad.Core
         {
             var r = State.run;
             if (!AtStation || r.offer.Count == 0) return false;
+            if (r.rerolled && r.trial) return false;       // a trial: one free deal a station for everyone, none for gems
             if (r.rerolled)
             {
                 if (State.gems < RerollGems) return false;
@@ -762,9 +765,12 @@ namespace Ironclad.Core
             r.phase = (int)Stage.Rolling;
             r.hull = r.hullMax * Math.Min(1, Roster.ReviveHull + 0.1 * PerkLevel("wind"));
             foreach (var c in r.cars) { c.plating = c.platingMax; c.down = false; }
+            // A boss already beaten on this mile stays beaten; one still riding when the engine went rides in again.
+            bool bossBeaten = r.bossDown || r.bossOut && !r.enemies.Exists(e => e.hp > 0 && Roster.Enemy(e.kind).Boss);
             r.enemies.Clear(); r.mark = 0;
             r.mileTime = 0;
             FillQueue();
+            r.bossOut = bossBeaten; r.bossDown = bossBeaten;
             Stir();
             return true;
         }

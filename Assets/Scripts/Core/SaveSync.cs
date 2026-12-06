@@ -55,4 +55,27 @@ namespace Ironclad.Core
             return someoneElse && remote.WrittenAt - lastSynced > 1 ? SyncMove.AskFirst : SyncMove.Push;
         }
     }
+
+    /// <summary>
+    /// Which save a cloud write that answers later (Google Play Games) actually put there. A save counts as synced
+    /// only once its write is confirmed: a write turned away because another device saved first confirms nothing, so
+    /// that device's save still has to be offered (<see cref="SaveSync.Choose"/> compares against the last confirmed one).
+    /// Tags are the saves' WrittenAt. One write is out at a time; later commits ride with the next one.
+    /// </summary>
+    public sealed class WriteAck
+    {
+        double _waiting, _flying;      // committed and not yet sent / sent and not yet answered
+
+        /// <summary>A save was handed over to be written.</summary>
+        public void Committed(double tag) { _waiting = Math.Max(_waiting, tag); }
+        /// <summary>A write went out carrying everything committed so far (and anything an unanswered write carried).</summary>
+        public void Sent() { _flying = Math.Max(_flying, _waiting); _waiting = 0; }
+        /// <summary>The write is in the cloud: the save it confirms (0: none).</summary>
+        public double Saved() { double t = _flying; _flying = 0; return t; }
+        /// <summary>Another device's newer copy was there: nothing of ours was written or will be.</summary>
+        public void Rejected() { _flying = 0; _waiting = 0; }
+        /// <summary>The write didn't go through: it goes again with the next one.</summary>
+        public void Failed() { _waiting = Math.Max(_waiting, _flying); _flying = 0; }
+        public void Clear() { _flying = 0; _waiting = 0; }
+    }
 }

@@ -10,7 +10,7 @@ namespace Ironclad.Core
     /// the mark is a perfect one. The boiler's pressure makes every gun fire faster (up to +22% at full) and the whistle
     /// build steam sooner; five perfect shovels in a row give a full head of steam (every gun 30% faster for 8 s). Past
     /// full the safety valve lifts and dumps the steam, so the fire is kept high, not crammed. Left alone the fire is
-    /// banked and nothing is lost: the guns fire as they always did. With AUTO on the fireman keeps a working fire.
+    /// banked and nothing is lost: the guns fire as they always did. With AUTO on the fireman keeps a working fire (not in a weekly trial, which is the same for everyone).
     /// The gauge runs on real time, so it plays the same at any running speed.
     /// </summary>
     public sealed partial class Railroad
@@ -40,7 +40,7 @@ namespace Ironclad.Core
             double drain = Roster.BoilerDrain * (On("grade") ? 2 : 1);
             if (r.pressure > Roster.BoilerFloor) r.pressure = Math.Max(Roster.BoilerFloor, r.pressure - drain * dt);
             // AUTO: the fireman keeps a working fire, never a hot one.
-            if (State.auto && r.pressure < Roster.BoilerHot && r.shovelIn <= 0)
+            if (State.auto && !r.trial && r.pressure < Roster.BoilerHot && r.shovelIn <= 0)       // a trial: no fireman, the same for everyone
             {
                 r.pressure += Roster.ShovelGood * 0.6;
                 r.shovelIn = 1.2;

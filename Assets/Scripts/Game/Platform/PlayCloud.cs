@@ -38,6 +38,11 @@ namespace Ironclad.Game
         /// <summary>Signed in or out, or the saved game was read and isn't what it was (first read, or another device wrote).</summary>
         public static event Action Changed;
 
+        /// <summary>Play Games has confirmed a write: the tag is the largest one committed with it (the save's WrittenAt,
+        /// see <see cref="CloudLocker"/>). A write turned away because another device saved first never fires it.</summary>
+        public static event Action<double> Written;
+        static readonly WriteAck Ack = new WriteAck();
+
         /// <summary>Call once at launch: starts Play Games and finds out whether the player is signed in.</summary>
         public static void Begin()
         {
@@ -92,11 +97,12 @@ namespace Ironclad.Game
 
         /// <summary>Sends what <see cref="Set"/> and <see cref="Remove"/> changed. <paramref name="note"/> is what Play
         /// Games shows beside the saved game; <paramref name="force"/> writes even over another device's newer copy.</summary>
-        public static void Commit(string note = "", bool force = false)
+        public static void Commit(string note = "", bool force = false, double tag = 0)
         {
             if (!Ready) return;
             _note = note ?? "";
             _force |= force;
+            if (tag > 0) Ack.Committed(tag);
             Flush();
         }
 
@@ -120,6 +126,7 @@ namespace Ironclad.Game
             if (!_dirty || Busy(ref _saving) || Busy(ref _loading)) return;
             _dirty = false;
             _saving = Time.unscaledTime;
+            Ack.Sent();
             Call("save", SavedGame, Encode(CloudBox.Write(Box)), _remote ?? "", _force, _note);
             _force = false;
         }
@@ -157,7 +164,7 @@ namespace Ironclad.Game
             PlayerName = "";
             _remote = null;
             Box.Clear();
-            _dirty = false;
+            _dirty = false; Ack.Clear();
             Answer(false);
             if (was && Changed != null) Changed();
         }
@@ -186,6 +193,8 @@ namespace Ironclad.Game
         {
             _saving = -1;
             _remote = data ?? "";
+            double tag = Ack.Saved();
+            if (tag > 0 && Written != null) Written(tag);
             if (_dirty) Flush();
         }
 
@@ -193,6 +202,7 @@ namespace Ironclad.Game
         {
             _saving = -1;
             _dirty = false;   // ours was not written: another device's copy is newer
+            Ack.Rejected();      // and so is not confirmed: the player is asked which to keep (CloudLocker.Recheck)
             Take(data);
         }
 
@@ -200,6 +210,7 @@ namespace Ironclad.Game
         {
             _saving = -1;
             _dirty = true;    // goes out with the next Commit
+            Ack.Failed();
             Debug.LogWarning("[PlayCloud] saved game not written: " + why);
         }
 

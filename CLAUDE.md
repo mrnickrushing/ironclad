@@ -19,7 +19,7 @@ class and method names in the binary, so pick names of this game's own (railroad
 - `Assets/Scripts/Core` (no Unity dependency): `Roster` (wagons, raiders, lines, workshop upgrades, cards, tuning),
   `Waybill` (the save, including the run in progress), `Railroad` (tick in fixed 0.05 s steps at the running speed),
   `Railroad.Run` (miles, spawning, raiders striking, cars firing, shells, mending, stations and cards, whistle, mark,
-  revive, closing a run), `Railroad.Workshop` (steel, upgrades, building and coupling wagons, the multipliers a run is
+  revive (a boss already beaten on the mile stays beaten, `RunState.bossDown`), closing a run), `Railroad.Workshop` (steel, upgrades, building and coupling wagons, the multipliers a run is
   fought with, field levels), `Railroad.Depot` (steel while away), `Railroad.Daily` (gift, tasks), `Railroad.Awards`,
   `Railroad.Rewards` (rewarded only: revive, double the run, double the depot), `Railroad.Shop`, `Railroad.Reminders`.
   Car 0 is the engine at x = 0; wagons trail at `Railroad.CarX(i)`; z is across the track. Raiders strike the nearest car
@@ -97,8 +97,9 @@ class and method names in the binary, so pick names of this game's own (railroad
   (`State.titles`, worn one under the depot's sub line, `UseTitle`) and three themes. Builds that work (`Railroad.Builds`,
   `UseBuild`, couple a tested order in one tap). The weekly trial (`Railroad.Trials`, `Week`, opens at mile 20,
   `StartTrial`): a fixed train at `TrialDef.Level`, the same seed for everyone that week, no workshop, steel, revive,
-  bests or plans; marks at miles 10/25/40 give two titles and the Proving Ground theme. The depot grows (`Railroad.Depot`:
-  sidings, parked old engines, trophy flags, workers). The expedition (`Railroad.Steps`, 30 free steps a 28-day season,
+  bests or plans, one free redeal a station and none for gems, no AUTO fireman; a run keeps the week it set off in
+  (`RunState.trialWeek`, `TrialRunning`) even past Monday, and its best counts for that week; marks at miles 10/25/40 give two
+  titles and the Proving Ground theme. The depot grows (`Railroad.Depot`: sidings, parked old engines, trophy flags, workers). The expedition (`Railroad.Steps`, 30 free steps a 28-day season,
   `AddExp` one a mile and five a boss; steel, gems, seals, a title and the Pathfinder theme) is on TODAY. Telemetry:
   Theme.previewed/bought, Mastery.claimed, Title.worn, Build.used, Trial.started/finished, Expedition.claimed.
 - `Game/Debug/Hostler.cs` (editor only) plays through the real HUD methods: `Hostler.Begin(10)`, `Hostler.Report()`.
@@ -122,7 +123,9 @@ class and method names in the binary, so pick names of this game's own (railroad
   Editor). On Android, Settings has no Sign in with Apple, iCloud or Game Center rows.
   The cloud save on Android is a Google Play Games saved game (`Platform/PlayCloud.cs` + `Plugins/Android/PlayCloud.java`
   behind `CloudLocker.Native`; README "Google Play Games"). It arrives after launch, so a game begun before it was seen
-  is `CloudLocker.Fresh` and never replaces it: the player is asked.
+  is `CloudLocker.Fresh` and never replaces it: the player is asked. `LastSynced` moves only when Play Games confirms the
+  write (`PlayCloud.Written`, bookkeeping in `Core/SaveSync.cs` `WriteAck`); a write turned away as a conflict confirms
+  nothing, so the other device's save is still offered.
 
 ## Verify every change
 
