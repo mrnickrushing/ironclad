@@ -293,13 +293,14 @@ namespace Ironclad.Core
             var sw = ExperimentSwap;
             if (sw == null) return false;
             var before = MarksOf(State.run);
+            var was = State.run;
             int from = Math.Max(1, State.run.startMile);
             bool auto = State.auto; State.auto = false;
             CloseRun();
             State.auto = auto;
             if (!SwapPlaces(sw.A, sw.B)) return false;
             State.experiment = new Experiment { on = true, what = sw.Short, before = before, from = from };
-            return StartRun(from);      // from where the run before set off, so the two compare the formation alone
+            return StartRun(from, was);     // from where the run before set off, with its cards and its first raiders: only the formation differs
         }
 
         /// <summary>The experiment's run has ended: how it went against the run before. Null when there is none.</summary>

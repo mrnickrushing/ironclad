@@ -124,7 +124,8 @@ the needle is close.
   a support wagon wasted beside another moved between guns, the toughest wagon to the back when the last went first),
   the tip becomes that swap and SWAP & RETRY makes it and starts a new run at once. That run's end shows YOUR EXPERIMENT:
   miles reached, hull when the first boss rode in (when either met one) and wagons still fighting, before and now. The
-  retry sets off from the mile the run before did (`RunState.startMile`), so an express start can't skew it.
+  retry sets off from the mile the run before did (`RunState.startMile`), holding the same cards (`startCards`) and
+  meeting the same raiders on its first mile (`startSeed`), so only the formation differs.
 
 ## Boss tells
 While the Long Gun aims, a red line runs from it to the marked wagon, that wagon and its neighbours swell in time and
@@ -167,16 +168,19 @@ through the gulch, `State.gulchMiles`). With AUTO on a finished run collects its
 
 ## Christmas (1 to 26 December, `Core/Railroad.Yule.cs`)
 By the phone's own date. From the second run on (past the first lesson):
-- **The Twelve Days of the Line.** The first run each day carries a present on the engine; it is delivered at mile 5
-  (not in trials or practice). Twelve over the season: steel, gems and seals, and the twelfth is the Holly & Ivy livery.
-  Presents can be opened until the 31st.
+- **The Twelve Days of the Line.** The first run to set off each day carries a present on the engine; it is delivered at
+  mile 5 (not in trials or practice). The present belongs to the departure (`RunState.presentDay`): a run that rolls past
+  midnight delivers one, not two, and counts for the day it set off. Twelve over the season: steel, gems and seals, and
+  the twelfth is the Holly & Ivy livery. Presents can be opened until the 31st, and not after.
 - **Snowbound Pass:** a winter branch at junctions (double steel, more raiders, the drifts slow them), once a leg, never
   the boss's ground.
 - **Christmas trials:** weeks whose Thursday falls in December up to the 28th run The Christmas Mail or Silent Night.
 - **The look:** snow on every line (the High Pass already has it), snowfall, string lights on every wagon, Christmas
   music, the Christmas loading art with days left.
 - **For sale, in season only:** the Candlelight Express livery ($2.99, kept for good, with 150 gems, lanterns on every
-  wagon) and the Christmas Stocking ($0.99, once each Christmas: 120 gems and 3,000 steel or six depot hours).
+  wagon) and the Christmas Stocking ($0.99, once each Christmas: 120 gems and 3,000 steel or six depot hours). The Stocking
+  counts for the Christmas it was ordered in (a receipt found in January is last season's), its record survives the
+  season starting, and `Buyable` is checked again when a buy button is tapped.
 - A card on every launch in the season (days left, the presents, what's on, the two things for sale), a Christmas tile
   at the depot, and Christmas first in the shop.
 

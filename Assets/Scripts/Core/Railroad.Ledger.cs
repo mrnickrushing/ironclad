@@ -45,8 +45,10 @@ namespace Ironclad.Core
         /// Pays out a purchase. False when nothing was given: an unknown product, a transaction already paid, or a
         /// one-time product already owned. A <paramref name="restored"/> purchase brings back what is kept for good
         /// but not a pack's gems or steel, which came with the original purchase (so erase-and-restore mints nothing).
+        /// <paramref name="at"/>: the real time the order was placed, when known (a receipt found later); otherwise the
+        /// pending entry's time. The Stocking counts for the Christmas the order was placed in, not the day it lands.
         /// </summary>
-        public bool Fulfil(string product, string transaction, bool restored = false)
+        public bool Fulfil(string product, string transaction, bool restored = false, double at = -1)
         {
             var def = WareOf(product);
             if (def == null) return false;
@@ -57,7 +59,7 @@ namespace Ironclad.Core
             if (hasTransaction) State.serialsSeen.Add(transaction);
             if (def.OneOff) State.holdings.Add(product);
             if (product == LiveryWare && !State.skins.Contains("candle")) { State.skins.Add("candle"); if (!restored) State.skin = "candle"; }
-            if (product == StockingWare) State.yule.stocking = LocalDate.Year;
+            if (product == StockingWare) State.yule.stocking = Math.Max(State.yule.stocking, SeasonOf(at >= 0 ? at : Opened(product)));
             if (!restored) PayOut(def);
             CloseSale(product);
             Stir();
@@ -75,6 +77,13 @@ namespace Ironclad.Core
         public void OpenSale(string product)
         {
             if (WareOf(product) != null) State.openTickets.Add(new OpenTicket { item = product, opened = WallClock() });
+        }
+
+        /// <summary>When the oldest pending entry for this product was started (now, if none is pending).</summary>
+        double Opened(string product)
+        {
+            foreach (var t in State.openTickets) if (t.item == product) return t.opened;
+            return WallClock();
         }
 
         /// <summary>Cancelled or paid: the oldest pending entry for this product is closed.</summary>
@@ -103,7 +112,7 @@ namespace Ironclad.Core
                                                   && !State.serialsSeen.Contains(r.Serial) && r.At >= p.opened - ClockGrace);
                 if (match < 0) continue;
                 var receipt = byTime[match];
-                if (Fulfil(receipt.Ware, receipt.Serial)) paid.Add(WareOf(receipt.Ware).Name);
+                if (Fulfil(receipt.Ware, receipt.Serial, at: receipt.At)) paid.Add(WareOf(receipt.Ware).Name);
                 else CloseSale(receipt.Ware);   // already owned: nothing more to give
             }
 

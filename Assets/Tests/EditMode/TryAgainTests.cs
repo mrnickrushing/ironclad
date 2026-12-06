@@ -341,12 +341,16 @@ namespace Ironclad.Tests
             int from = e.Run.startMile;
             Assert.AreEqual(e.ExpressMile, from);
             Assert.Greater(from, 1);
+            var hand = e.Run.cards.Select(c => c.card + c.rarity).ToList(); var wave = new List<string>(e.Run.queue);
+            Assert.IsNotEmpty(hand); Assert.IsNotEmpty(wave);
             e.Run.queue.Clear(); e.Run.spawnGap = 1e9;
             e.Run.firstOut = 4; e.Run.firstOutType = "armour"; e.Run.cars[3].platingMax = 9999;
             e.State.best[0] = 200;          // the express mile is further on now
             e.Run.hull = 0; Call(e, "EndRun");
             Assert.IsTrue(e.TryExperiment());
             Assert.AreEqual(from, e.Run.mile);
+            CollectionAssert.AreEqual(hand, e.Run.cards.Select(c => c.card + c.rarity).ToList(), "the same cards in hand");
+            CollectionAssert.AreEqual(wave, e.Run.queue, "and the same raiders on the first mile");
         }
 
         [Test]
