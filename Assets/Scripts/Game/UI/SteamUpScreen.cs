@@ -93,11 +93,15 @@ namespace Ironclad.Game
             else Plates.Lettering("Studio name", studio, "RUSHING\nTECHNOLOGIES", 30, Color.white).rectTransform.Spread();
         }
 
+        const float GaugeY = 404;
+
         /// <summary>A round brass pressure gauge with a red needle, and the reading under it.</summary>
         void BuildGauge(RectTransform root)
         {
             var face = Plates.Swatch("Gauge", root, new Color(0.78f, 0.6f, 0.28f), true).rectTransform;
-            face.Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(-150, 366), new Vector2(176, 176));      // between the line plate and the tip, the reading beside it
+            // Centred between the tip banner (its top 218 + 84 = 302 up) and the RAIL DEFENCE plate (its bottom 940 - 434 = 506 up on
+            // a wide phone, where the canvas is 940 tall): 316 to 492, clear of both. At 366 the banner cut off its bottom.
+            face.Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(-150, GaugeY), new Vector2(176, 176));      // the reading beside it
             var dial = Plates.Swatch("Dial", face, new Color(0.97f, 0.93f, 0.84f), true).rectTransform;
             dial.Spread(14);
             for (int i = 0; i <= 8; i++)
@@ -119,7 +123,7 @@ namespace Ironclad.Game
             hub.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(24, 24));
 
             _reading = Plates.Lettering("Reading", root, "", 40, Color.white, TextAnchor.MiddleLeft);
-            _reading.rectTransform.Pin(new Vector2(0.5f, 0), new Vector2(0, 0.5f), new Vector2(-40, 366), new Vector2(520, 52));
+            _reading.rectTransform.Pin(new Vector2(0.5f, 0), new Vector2(0, 0.5f), new Vector2(-40, GaugeY), new Vector2(520, 52));
             _reading.Inked(2.5f);
         }
 
