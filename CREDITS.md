@@ -35,5 +35,6 @@ Phosphor Icons by Helena Zhang and Tobias Fried (phosphoricons.com), MIT licence
 "Mpumalanga Veld Puresky" from Poly Haven (polyhaven.com), CC0.
 
 ## Pictures
-The app icon, the loading picture and the Game Center plates are rendered for this game from the models above
-(`Tools/art/app_icon.py`, `Tools/art/loading_art.py`, `Tools/art/gc_plates.py`).
+The Game Center plates are rendered for this game from the models above (`Tools/art/gc_plates.py`). The app icon and
+the loading picture were painted for this game with an image model (Higgsfield), from a render of the game's own train
+(`Tools/art/key_art.py`).

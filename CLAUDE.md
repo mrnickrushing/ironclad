@@ -50,8 +50,9 @@ class and method names in the binary, so pick names of this game's own (railroad
   poly.pizza models into `art-src/free` (ignored by git), `Tools/blender/lineside_shapes.py` builds grass, pole and
   hammer, `Tools/art/models.py [id...]` converts to `Assets/Resources/Models/<id>.fbx`. Menu glyphs `Tools/art/icons.py`
   (Phosphor), plates and gems `Tools/art/plates_art.py`, sky `Tools/art/sky.py`, music `Tools/art/score.py`, interface
-  sounds `Tools/art/ui_sounds.py`, app icon `Tools/art/app_icon.py` and loading picture `Tools/art/loading_art.py`
-  (both night scenes from `Tools/art/night.py`, rendered by `Tools/blender/studio_shot.py`).
+  sounds `Tools/art/ui_sounds.py`, app icon and loading picture `Tools/art/key_art.py` (painted with Higgsfield from the game's own train, prompts in
+  the script, originals in `art-src/key/`; then `Tools/art/adaptive_icon.py`). The older Blender renders
+  (`Tools/art/app_icon.py`, `Tools/art/loading_art.py`, from `Tools/art/night.py`) would overwrite them.
   Keep `CREDITS.md` and `Cab.Screens.CreditsText` in step with what ships.
 - App Store: `docs/appstore/listing.json`, `gamecenter.json` (+ pictures from `Tools/art/gc_plates.py`),
   `Tools/appstore/iap.py` (the same products as `Railroad.Wares`); all the store scripts share `Tools/appstore/connect.py`

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""The loading screen's picture, Assets/Resources/UI/Loading/hero.jpg (1920x1080): the armoured train running
+"""Superseded by Tools/art/key_art.py (2026-12-06): running this overwrites the painted art. Kept as the reference render.
+
+The loading screen's picture, Assets/Resources/UI/Loading/hero.jpg (1920x1080): the armoured train running
 through the night with its guns firing, painted the same way as the app icon (Tools/art/night.py).
 
     python3 -I Tools/art/loading_art.py          (DRAFT=1 for a quick small trial)
