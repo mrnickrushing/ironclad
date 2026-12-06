@@ -145,25 +145,45 @@ namespace Ironclad.Tests
         public void ACloudWriteCountsOnlyOnceItIsConfirmed()
         {
             var a = new WriteAck();
-            a.Committed(100); a.Sent();
-            a.Committed(160);                      // saved again while the first write is out
-            Assert.AreEqual(100, a.Saved(), "the first write confirms the first save");
-            a.Sent();
-            Assert.AreEqual(160, a.Saved());
-            Assert.AreEqual(0, a.Saved(), "nothing more");
+            a.Committed(100); int w1 = a.Sent();
+            Assert.AreEqual(100, a.Saved(w1), "the write confirms the save it carried");
+            Assert.AreEqual(0, a.Saved(w1), "nothing more");
+            a.Committed(160); int w2 = a.Sent();
+            Assert.AreEqual(160, a.Saved(w2));
 
             // Another device saved first: ours is turned away and confirms nothing.
-            a.Committed(300); a.Sent(); a.Rejected();
-            Assert.AreEqual(0, a.Saved());
+            a.Committed(300); int w3 = a.Sent(); a.Rejected(w3);
+            Assert.AreEqual(0, a.Saved(w3));
             // So the other device's save (written at 250) is still newer than the last one this phone synced (160).
             var other = new SyncStamp { WrittenAt = 250, Progress = 40, Writer = "tablet" };
             Assert.AreEqual(SyncMove.AskFirst, SaveSync.Choose(true, other, "phone", 160));
             Assert.AreEqual(SyncMove.Push, SaveSync.Choose(true, other, "phone", 300), "what moving the mark at once used to do");
 
             // A write that failed goes again with the next one.
-            a.Committed(400); a.Sent(); a.Failed();
-            a.Committed(420); a.Sent();
-            Assert.AreEqual(420, a.Saved());
+            a.Committed(400); int w4 = a.Sent(); a.Failed(w4);
+            a.Committed(420); int w5 = a.Sent();
+            Assert.AreEqual(420, a.Saved(w5));
+        }
+
+        [Test]
+        public void ALateAnswerToAWriteGivenUpOnConfirmsNothing()
+        {
+            var a = new WriteAck();
+            a.Committed(100); int old = a.Sent();          // write 100 goes out and is given up on (no answer in time)
+            a.Committed(300); int now = a.Sent();          // the next write carries both
+            Assert.AreNotEqual(old, now);
+            Assert.IsFalse(a.Current(old));
+            Assert.AreEqual(0, a.Saved(old), "the late answer for write 100 confirms nothing");
+            a.Rejected(old); a.Failed(old);               // nor do late refusals or failures touch the write in flight
+            Assert.IsTrue(a.Current(now));
+            // Meanwhile another device saved at 200: with nothing confirmed the phone still asks before writing over it.
+            var other = new SyncStamp { WrittenAt = 200, Progress = 40, Writer = "tablet" };
+            Assert.AreEqual(SyncMove.AskFirst, SaveSync.Choose(true, other, "phone", 0));
+            Assert.AreEqual(300, a.Saved(now), "the write in flight confirms what it carried");
+
+            string rest;
+            Assert.AreEqual(7, WriteAck.Split("7\nabc", out rest)); Assert.AreEqual("abc", rest);
+            Assert.AreEqual(0, WriteAck.Split("no id", out rest)); Assert.AreEqual("no id", rest);
         }
     }
 }

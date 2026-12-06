@@ -65,17 +65,29 @@ namespace Ironclad.Core
     public sealed class WriteAck
     {
         double _waiting, _flying;      // committed and not yet sent / sent and not yet answered
+        int _next, _flyingId;           // each write's own number; the one whose answer counts
 
         /// <summary>A save was handed over to be written.</summary>
         public void Committed(double tag) { _waiting = Math.Max(_waiting, tag); }
-        /// <summary>A write went out carrying everything committed so far (and anything an unanswered write carried).</summary>
-        public void Sent() { _flying = Math.Max(_flying, _waiting); _waiting = 0; }
-        /// <summary>The write is in the cloud: the save it confirms (0: none).</summary>
-        public double Saved() { double t = _flying; _flying = 0; return t; }
+        /// <summary>A write goes out carrying everything committed so far (and anything an unanswered write carried, which
+        /// it supersedes: a late answer to that one counts for nothing). Returns the write's number, sent with it.</summary>
+        public int Sent() { _flying = Math.Max(_flying, _waiting); _waiting = 0; _flyingId = ++_next; return _flyingId; }
+        /// <summary>An answer for this write still counts (it is the latest sent and not yet answered).</summary>
+        public bool Current(int id) { return id > 0 && id == _flyingId; }
+        /// <summary>Write <paramref name="id"/> is in the cloud: the save it confirms (0: none, or a superseded write).</summary>
+        public double Saved(int id) { if (!Current(id)) return 0; double t = _flying; _flying = 0; _flyingId = 0; return t; }
         /// <summary>Another device's newer copy was there: nothing of ours was written or will be.</summary>
-        public void Rejected() { _flying = 0; _waiting = 0; }
+        public void Rejected(int id) { if (!Current(id)) return; _flying = 0; _waiting = 0; _flyingId = 0; }
         /// <summary>The write didn't go through: it goes again with the next one.</summary>
-        public void Failed() { _waiting = Math.Max(_waiting, _flying); _flying = 0; }
-        public void Clear() { _flying = 0; _waiting = 0; }
+        public void Failed(int id) { if (!Current(id)) return; _waiting = Math.Max(_waiting, _flying); _flying = 0; _flyingId = 0; }
+        public void Clear() { _flying = 0; _waiting = 0; _flyingId = 0; }
+
+        /// <summary>Splits a native answer, "id\npayload", into the write's number and the rest (id 0: none given).</summary>
+        public static int Split(string answer, out string rest)
+        {
+            answer = answer ?? ""; int cut = answer.IndexOf('\n'); int id;
+            if (cut > 0 && int.TryParse(answer.Substring(0, cut), out id)) { rest = answer.Substring(cut + 1); return id; }
+            rest = answer; return 0;
+        }
     }
 }

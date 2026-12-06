@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Ironclad.Core
 {
@@ -64,6 +65,7 @@ namespace Ironclad.Core
             foreach (var p in r.cards) m.cards.Add(new Pick { card = p.card, rarity = p.rarity });
             var sw = SuggestSwap(true);
             if (sw != null) { m.swapA = sw.A; m.swapB = sw.B; m.swapWhy = sw.Why; }
+            m.home = new List<string>(State.train);
             bool auto = State.auto; State.auto = false;
             CloseRun();
             State.auto = auto;
@@ -76,9 +78,51 @@ namespace Ironclad.Core
         {
             var r = State.run;
             if (!RunEnded || !r.practice || State.rematch.mile <= 0) return false;
-            State.rematch.last = MarksOf(r);
+            var m = State.rematch;
+            m.last = MarksOf(r);
+            // The practice train goes again in the order the player left it, each wagon with the field levels it began
+            // the practice with (what was bought during the try is not carried over: every try starts the same).
+            if (r.cars.Count == m.train.Count + 1 && r.cars.TrueForAll(c => c.type == "engine" || (c.slot >= 0 && c.slot < m.train.Count)))
+            {
+                var train = new List<string>(); var field = new List<int> { m.field[0] };
+                int a = -1, b = -1;
+                for (int i = 1; i < r.cars.Count; i++)
+                {
+                    int was = r.cars[i].slot;
+                    train.Add(m.train[was]); field.Add(m.field[was + 1]);
+                    if (was == m.swapA) a = i - 1;
+                    if (was == m.swapB) b = i - 1;
+                }
+                m.train = train; m.field = field;
+                if (m.swapA >= 0) { m.swapA = a; m.swapB = b; }       // a suggestion not yet taken follows its wagons
+            }
             State.run = null;
             return BeginRematch();
+        }
+
+        /// <summary>The practice train is in a different order from the campaign train.</summary>
+        public bool RematchReordered
+        {
+            get
+            {
+                var m = State.rematch;
+                return Practice && m.home.Count >= State.train.Count && !State.train.SequenceEqual(m.home.Take(State.train.Count));
+            }
+        }
+
+        /// <summary>Makes the practice train's order the campaign train's (the player's explicit choice).</summary>
+        public bool KeepRematchFormation()
+        {
+            if (!RematchReordered) return false;
+            var m = State.rematch;
+            // The practice train is the campaign train cut to the slots it ran with: keep any wagons beyond it at the back.
+            var kept = new List<string>(State.train);
+            var rest = new List<string>(m.home);
+            foreach (var id in kept) rest.Remove(id);
+            kept.AddRange(rest);
+            m.home = kept;
+            Stir();
+            return true;
         }
 
         bool BeginRematch()
@@ -90,7 +134,7 @@ namespace Ironclad.Core
             State.train = new List<string>(m.train);
             r.cars.Add(NewCar("engine"));
             foreach (var id in m.train) r.cars.Add(NewCar(id));
-            for (int i = 0; i < r.cars.Count; i++) r.cars[i].field = m.field[i];
+            for (int i = 0; i < r.cars.Count; i++) { r.cars[i].field = m.field[i]; r.cars[i].slot = i - 1; }
             foreach (var p in m.cards) r.cards.Add(new Pick { card = p.card, rarity = p.rarity });
             RefreshPlating();
             r.hullMax = HullMax; r.hull = r.hullMax * Math.Max(0.05, Math.Min(1, m.hull));
@@ -105,6 +149,7 @@ namespace Ironclad.Core
         /// <summary>The practice is over: back to the depot.</summary>
         void CloseRematch()
         {
+            if (State.rematch.home.Count > 0) State.train = new List<string>(State.rematch.home);      // the campaign train as it was (or as kept)
             State.rematch = new Rematch();
             State.run = null;
             Stir();
@@ -248,12 +293,13 @@ namespace Ironclad.Core
             var sw = ExperimentSwap;
             if (sw == null) return false;
             var before = MarksOf(State.run);
+            int from = Math.Max(1, State.run.startMile);
             bool auto = State.auto; State.auto = false;
             CloseRun();
             State.auto = auto;
             if (!SwapPlaces(sw.A, sw.B)) return false;
-            State.experiment = new Experiment { on = true, what = sw.Short, before = before };
-            return StartRun();
+            State.experiment = new Experiment { on = true, what = sw.Short, before = before, from = from };
+            return StartRun(from);      // from where the run before set off, so the two compare the formation alone
         }
 
         /// <summary>The experiment's run has ended: how it went against the run before. Null when there is none.</summary>

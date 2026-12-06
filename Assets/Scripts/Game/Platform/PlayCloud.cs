@@ -126,8 +126,8 @@ namespace Ironclad.Game
             if (!_dirty || Busy(ref _saving) || Busy(ref _loading)) return;
             _dirty = false;
             _saving = Time.unscaledTime;
-            Ack.Sent();
-            Call("save", SavedGame, Encode(CloudBox.Write(Box)), _remote ?? "", _force, _note);
+            int id = Ack.Sent();      // its own number: the answer names it, and an answer to an older write is ignored
+            Call("save", SavedGame, Encode(CloudBox.Write(Box)), _remote ?? "", _force, _note, id);
             _force = false;
         }
 
@@ -189,28 +189,36 @@ namespace Ironclad.Game
             Debug.LogWarning("[PlayCloud] saved game not read: " + why);
         }
 
-        void OnSaved(string data)
+        // Every save answer is "id\npayload". A write given up on (GiveUp) is superseded by the next: a late answer to it
+        // must not confirm, reject or fail the write now in flight, so it is ignored.
+        void OnSaved(string answer)
         {
+            string data; int id = WriteAck.Split(answer, out data);
+            if (!Ack.Current(id)) { Debug.Log("[PlayCloud] late answer for write " + id + " ignored"); return; }
             _saving = -1;
-            _remote = data ?? "";
-            double tag = Ack.Saved();
+            _remote = data;
+            double tag = Ack.Saved(id);
             if (tag > 0 && Written != null) Written(tag);
             if (_dirty) Flush();
         }
 
-        void OnChanged(string data)
+        void OnChanged(string answer)
         {
+            string data; int id = WriteAck.Split(answer, out data);
+            if (!Ack.Current(id)) return;
             _saving = -1;
             _dirty = false;   // ours was not written: another device's copy is newer
-            Ack.Rejected();      // and so is not confirmed: the player is asked which to keep (CloudLocker.Recheck)
+            Ack.Rejected(id);      // and so is not confirmed: the player is asked which to keep (CloudLocker.Recheck)
             Take(data);
         }
 
-        void OnSaveFailed(string why)
+        void OnSaveFailed(string answer)
         {
+            string why; int id = WriteAck.Split(answer, out why);
+            if (!Ack.Current(id)) return;
             _saving = -1;
             _dirty = true;    // goes out with the next Commit
-            Ack.Failed();
+            Ack.Failed(id);
             Debug.LogWarning("[PlayCloud] saved game not written: " + why);
         }
 

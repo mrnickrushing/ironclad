@@ -52,6 +52,7 @@ namespace Ironclad.Core
         void HaulFreight()
         {
             var r = State.run;
+            if (r.freightLeft <= 0) return;
             r.freightLeft = 0;
             foreach (var c in r.cars) if (!Roster.Car(c.type).Support) c.field++;
             RefreshPlating();
@@ -60,6 +61,15 @@ namespace Ironclad.Core
 
         /// <summary>The freight siding's goal ended: true when the freight was hauled out, false when the raiders cut it off.</summary>
         public event Action<bool> Freight;
+
+        /// <summary>The train left the freight siding with the freight still waiting: the raiders have it.</summary>
+        void LoseFreight()
+        {
+            var r = State.run;
+            if (r.freightLeft <= 0) return;
+            r.freightLeft = 0;
+            Freight?.Invoke(false);
+        }
 
         /// <summary>Real seconds left to haul the freight out (0: no freight waiting).</summary>
         public double FreightLeft { get { var r = State.run; return r == null ? 0 : r.freightLeft; } }
@@ -78,14 +88,14 @@ namespace Ironclad.Core
             {
                 case Shovel.Perfect:
                     r.pressure += Roster.ShovelPerfect;
-                    r.perfects++; State.perfects++;
+                    r.perfects++; if (Counted) State.perfects++;
                     r.streak++; r.chain++;
-                    if (r.chain > State.bestChain) State.bestChain = r.chain;
+                    if (r.chain > State.bestChain && Counted) State.bestChain = r.chain;
                     r.sweet = 0.2 + Roll() * 0.65;      // the mark moves after every perfect shovel
                     if (r.streak >= Roster.SteamStreak)
                     {
                         r.streak = 0; steam = true;
-                        r.steamLeft = Roster.SteamSeconds; State.steams++;
+                        r.steamLeft = Roster.SteamSeconds; if (Counted) State.steams++;
                         if (r.freightLeft > 0) HaulFreight();
                     }
                     break;

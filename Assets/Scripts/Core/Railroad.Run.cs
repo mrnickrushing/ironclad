@@ -27,7 +27,11 @@ namespace Ironclad.Core
         }
 
         /// <summary>Sets off on the chosen line. False if a run is already under way.</summary>
-        public bool StartRun()
+        public bool StartRun() { return StartRun(0); }
+
+        /// <summary>Sets off from a given mile: 0 the usual (an express start when it is on), 1 the first mile, above 1
+        /// an express start from there (a retry sets off where the run it is compared with did).</summary>
+        bool StartRun(int from)
         {
             if (State.run != null) return false;
             if (!RouteOpen(State.route)) State.route = 0;
@@ -38,7 +42,9 @@ namespace Ironclad.Core
             r.hullMax = HullMax; r.hull = r.hullMax;
             r.scrip = StartScrip;
             r.whistleIn = 0;
-            if (State.express && ExpressMile > 1) Express(ExpressMile);
+            if (from == 0) from = State.express ? ExpressMile : 1;
+            if (from > 1) Express(from);
+            r.startMile = r.mile;
             FillQueue();
             Stir();
             return true;
@@ -76,6 +82,10 @@ namespace Ironclad.Core
             r.hullMax = HullMax; r.hull = r.hullMax;
             foreach (var c in r.cars) if (c.platingMax > 0) { c.platingMax = PlateOf(c); c.plating = c.platingMax; }
         }
+
+        /// <summary>The run counts toward the lifetime totals (a practice doesn't: its whistles, shovels and crits are the
+        /// lesson's, not the campaign's).</summary>
+        bool Counted { get { return State.run != null && !State.run.practice; } }
 
         double MileHp(int mile) { return Math.Pow(Roster.HpPerMile, mile - 1) * Route.Hp; }
         double MileDamage(int mile) { return Math.Pow(Roster.DamagePerMile, mile - 1) * Route.Damage; }
@@ -450,7 +460,7 @@ namespace Ironclad.Core
                 bool any = false;
                 foreach (var e in r.enemies)
                     if (e.hp > 0 && Reach(e.x, e.z, index) <= range) { e.burn = 2; Hurt(e, damage, crit); any = true; }
-                if (any) { Fired?.Invoke(index, cx, 0, crit); if (crit) State.crits++; }
+                if (any) { Fired?.Invoke(index, cx, 0, crit); if (crit && Counted) State.crits++; }
                 return any;
             }
 
@@ -468,7 +478,7 @@ namespace Ironclad.Core
             }
             if (target == null) return false;
             Fired?.Invoke(index, target.x, target.z, crit);
-            if (crit) State.crits++;
+            if (crit && Counted) State.crits++;
 
             if (def.Flight > 0)
             {
@@ -648,7 +658,7 @@ namespace Ironclad.Core
             var p = r.offer[index];
             r.offer.Clear();
             r.cards.Add(p);
-            State.cardsTaken++;
+            if (Counted) State.cardsTaken++;
             if (p.card == "hull") { r.hullMax = HullMax; r.hull = r.hullMax; }
             if (p.card == "glass") { r.hullMax = HullMax; r.hull = Math.Min(r.hull, r.hullMax); }
             if (p.card == "plate") foreach (var c in r.cars) if (c.platingMax > 0) { c.platingMax = PlateOf(c); c.plating = c.platingMax; }
@@ -749,7 +759,7 @@ namespace Ironclad.Core
                 e.x += dx / len * Roster.WhistlePush; e.z += dz / len * Roster.WhistlePush;
             }
             r.whistleIn = WhistleEvery;
-            State.whistles++;
+            if (Counted) State.whistles++;
             if (CardSum("recharge") > 0) { foreach (var c in r.cars) c.cooldown = 0; r.surge = 5; }
             Stir();
             return true;

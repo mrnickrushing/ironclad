@@ -110,6 +110,7 @@ namespace Ironclad.Core
                     break;
                 case "freight":
                     r.freightLeft = Roster.FreightSeconds;
+                    if (r.steamLeft > 0) HaulFreight();      // full steam already up: the freight is hauled out at once
                     break;
                 case "spur":
                     {
@@ -251,6 +252,7 @@ namespace Ironclad.Core
         /// <summary>A branch has been crossed: a wagon knocked out on the trestle can come back now.</summary>
         void LeaveBranch(string id)
         {
+            if (id == "freight") LoseFreight();      // the siding is behind: the freight goal ends with it
             if (id != "trestle") return;
             foreach (var c in State.run.cars) if (c.down && c.platingMax > 0 && c.plating >= c.platingMax * 0.25) { c.down = false; Stir(); }
         }

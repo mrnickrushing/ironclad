@@ -236,7 +236,7 @@ namespace Ironclad.Core
             if (r.scrip < cost) return false;
             r.scrip -= cost;
             var c = r.cars[car];
-            c.field++; State.fieldBuys++;
+            c.field++; if (Counted) State.fieldBuys++;
             if (c.platingMax > 0) { c.platingMax = PlateOf(c); c.plating = c.platingMax; c.down = false; RefreshPlating(); }      // and it is back in the fight
             Stir();
             return true;

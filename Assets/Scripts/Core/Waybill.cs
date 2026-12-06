@@ -12,6 +12,7 @@ namespace Ironclad.Core
         public string type;
         public double plating, platingMax;  // the engine has none: blows on it go to the hull
         public int field;                   // levels bought with scrip on this run
+        public int slot = -1;               // a practice: its place in the rematch's train when the practice began
         public double cooldown;
         public double downFor;              // seconds it has been out (Spare Plating brings it back)
         public bool down;                   // plating gone: it stops firing and raiders pass it by until a quarter is back
@@ -82,6 +83,8 @@ namespace Ironclad.Core
         public RunMarks last = new RunMarks();              // the last practice (mile 0: none yet)
         public int tries;
         public int swapA = -1, swapB = -1; public string swapWhy = "";      // the change the debrief suggested
+        public List<string> home = new List<string>();      // the campaign train, given back when the practice is over
+                                                            // (practice changes stay in the practice unless the player keeps them)
     }
 
     /// <summary>A change to the train tried on the next run, and how the run before it went (on = false: none).</summary>
@@ -91,6 +94,7 @@ namespace Ironclad.Core
         public bool on;
         public string what = "";
         public RunMarks before = new RunMarks();
+        public int from = 1;                                // the mile the run before set off from: the retry does too
     }
 
     /// <summary>A run in progress. It is part of the save, so closing the game mid-run loses nothing.</summary>
@@ -99,6 +103,7 @@ namespace Ironclad.Core
     {
         public int route;
         public int mile = 1;                // the mile being rolled
+        public int startMile = 1;           // the mile it set off from (above 1: an express start)
         public double mileTime;             // seconds into it
         public int phase;                   // Phase
         public double hull, hullMax;
@@ -249,6 +254,7 @@ namespace Ironclad.Core
             if (openTickets == null) openTickets = new List<OpenTicket>();
             if (rematch == null || rematch.train == null || rematch.field == null || rematch.cards == null) rematch = new Rematch();
             if (rematch.lost == null) rematch.lost = new RunMarks();
+            if (rematch.home == null) rematch.home = new List<string>();
             if (rematch.last == null) rematch.last = new RunMarks();
             if (experiment == null || experiment.before == null) experiment = new Experiment();
             if (honours == null) honours = new List<string>();
