@@ -130,7 +130,7 @@ namespace Ironclad.Core
             }
             else if (d.Rail || cutting)
             {
-                bool ahead = Roll() < 0.5;
+                bool ahead = d.Boss || Roll() < 0.5;      // a boss from ahead: the engine's own gun always reaches it there
                 e.x = ahead ? Roster.SpawnRing : back - Roster.SpawnRing;
                 e.z = (Roll() - 0.5) * 1.2;
             }
@@ -157,6 +157,43 @@ namespace Ironclad.Core
         }
 
         const double Body = 1.2;        // a car's half width: melee reach is measured from its side
+
+        // A boss doesn't park beside one car. Once it has struck the car it came to for a while it moves up the train to
+        // the engine, then back down, so every gun gets its turn at it. Before, it stopped by the car nearest where it rode
+        // in, usually the last, where only the last gun or two could reach it: a train with its guns at the front could
+        // never bring it down, and the mile waits for the boss. Its escort rides with it. Between rock walls everybody
+        // keeps to the track, so there it comes from ahead, where the engine's own gun always is, and stays put.
+
+        /// <summary>The car a boss (or its escort) is working on, or -1 to go for the nearest like any raider.</summary>
+        int Lane(EnemyState e, EnemyDef d)
+        {
+            var r = State.run;
+            if (Walled) return -1;
+            var boss = d.Boss ? e : e.escort ? r.enemies.Find(o => o.hp > 0 && Roster.Enemy(o.kind).Boss) : null;
+            if (boss == null || boss.lane <= 0) return -1;
+            int at = Math.Min(boss.lane - 1, r.cars.Count - 1);
+            return r.cars[at].Out ? -1 : at;
+        }
+
+        /// <summary>A boss striking at <paramref name="car"/>: after a while it moves on to the next car along.</summary>
+        void Dwell(EnemyState e, int car, double dt)
+        {
+            var r = State.run;
+            if (Walled || r.cars.Count < 2) return;
+            if (e.lane <= 0) { e.lane = car + 1; e.sweep = -1; e.dwell = 0; }
+            e.dwell += dt;
+            if (e.dwell < Roster.BossDwell) return;
+            e.dwell = 0;
+            int at = e.lane - 1;
+            for (int tries = 0; tries < 2 * r.cars.Count; tries++)
+            {
+                int next = at + e.sweep;
+                if (next < 0 || next >= r.cars.Count) { e.sweep = -e.sweep; continue; }
+                at = next;
+                if (!r.cars[at].Out) break;
+            }
+            e.lane = at + 1;
+        }
 
         void StepRun(double dt)
         {
@@ -224,11 +261,22 @@ namespace Ironclad.Core
                     if (dist < best) { best = dist; target = c; }
                 }
                 if (decoy && target == last) best += 6;
-                e.striking = best <= d.Range + Body;
+                // A boss on the move (and its escort) rides alongside the car it is working on, on its own side of
+                // the track, just inside its reach; the escort a little to either side of it, not on top of it.
+                int lane = Lane(e, d); double hx = 0, hz = 0;
+                if (lane >= 0)
+                {
+                    target = lane;
+                    hx = CarX(lane) + (e.escort ? (e.id % 3 - 1) * 3.5 : 0);
+                    hz = (e.z < 0 ? -1 : 1) * Math.Max(Body + 1, d.Range + Body - 1.5);
+                    e.striking = Math.Sqrt(Sq(hx - e.x, hz - e.z)) <= 1.2;
+                }
+                else e.striking = best <= d.Range + Body;
+                if (e.striking && d.Boss) Dwell(e, target, dt);
                 if (!e.striking)
                 {
-                    double tx = Math.Max(CarX(target) - 2.5, Math.Min(CarX(target) + 2.5, e.x));
-                    double dx = tx - e.x, dz = -e.z, len = Math.Sqrt(dx * dx + dz * dz);
+                    double tx = lane >= 0 ? hx : Math.Max(CarX(target) - 2.5, Math.Min(CarX(target) + 2.5, e.x));
+                    double dx = tx - e.x, dz = (lane >= 0 ? hz : 0) - e.z, len = Math.Sqrt(dx * dx + dz * dz);
                     if (len > 1e-6)
                     {
                         double move = Math.Min(d.Speed * slow * dt, len);
