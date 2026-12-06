@@ -87,7 +87,7 @@ namespace Ironclad.Game
             if (!sim.Buyable(product)) { done(false, product.Id == Railroad.StockingWare && sim.StockingBought ? "You've had your Stocking this Christmas" : "Not on sale right now"); return; }
 
             _selling = true;
-            sim.OpenSale(product.Id);
+            int ticket = sim.OpenSale(product.Id);      // this attempt: its answer closes this entry, never an earlier one
             IroncladGame.Instance.Save();
             Counter.Sell(product.Id, (result, detail) =>
             {
@@ -97,7 +97,7 @@ namespace Ironclad.Game
                 string message = detail;
                 if (result == SaleResult.Paid)
                 {
-                    granted = now.Fulfil(product.Id, detail);
+                    granted = now.Fulfil(product.Id, detail, ticket: ticket);
                     if (granted)
                     {
                         PlayStats.Jot("Purchase.completed", ("Purchase.product", product.Id));
@@ -105,11 +105,11 @@ namespace Ironclad.Game
                     }
                     else
                     {
-                        now.CloseSale(product.Id);
+                        now.CloseSale(ticket);
                         message = "Already delivered";
                     }
                 }
-                else if (result == SaleResult.Cancelled) now.CloseSale(product.Id);
+                else if (result == SaleResult.Cancelled) now.CloseSale(ticket);
                 else Settle();   // the App Store may have charged anyway (dropped connection, Ask to Buy): keep it pending
                 IroncladGame.Instance.Save();
                 done(granted, message);

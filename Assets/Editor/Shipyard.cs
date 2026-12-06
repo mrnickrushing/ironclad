@@ -24,30 +24,40 @@ namespace Ironclad.EditorTools
         /// only, in ios/BUILD_RUN, so an older export or an older report can't pass for this one.</param>
         public static string ExportXcode(string run = "")
         {
+            string tag = " (run " + run + ")";      // every report of this export carries its id, failures too: the wrapper stops waiting at once
 #if !UNITY_IOS
-            const string wrongTarget = "[Ironclad] iOS build Failed: the Editor is not on the iOS platform (Tools/yard.py ship switches it), so the Xcode project would miss its entitlements and AdMob id";
+            string wrongTarget = "[Ironclad] iOS build Failed: the Editor is not on the iOS platform (Tools/yard.py ship switches it), so the Xcode project would miss its entitlements and AdMob id" + tag;
             Debug.LogError(wrongTarget);
             return wrongTarget;
 #else
-            Time.timeScale = 1f;
-            Debug.Log("[Ironclad] " + AddOcclusion());
-            KeepShaders();
-            var scenes = new List<string>();
-            foreach (var scene in EditorBuildSettings.scenes) if (scene.enabled) scenes.Add(scene.path);
-            if (scenes.Count == 0) scenes.Add("Assets/Scenes/SampleScene.unity");
-            var options = new BuildPlayerOptions
+            try
             {
-                scenes = scenes.ToArray(),
-                locationPathName = "ios",
-                target = BuildTarget.iOS,
-                targetGroup = BuildTargetGroup.iOS,
-            };
-            BuildSummary summary = BuildPipeline.BuildPlayer(options).summary;
-            string line = string.Format("[Ironclad] iOS build {0} in {1}, {2} errors, {3} MB (run {4})",
-                summary.result, summary.totalTime, summary.totalErrors, summary.totalSize / (1024 * 1024), run);
-            if (summary.result == BuildResult.Succeeded && !string.IsNullOrEmpty(run)) System.IO.File.WriteAllText("ios/BUILD_RUN", run);
-            Debug.Log(line);
-            return line;
+                Time.timeScale = 1f;
+                Debug.Log("[Ironclad] " + AddOcclusion());
+                KeepShaders();
+                var scenes = new List<string>();
+                foreach (var scene in EditorBuildSettings.scenes) if (scene.enabled) scenes.Add(scene.path);
+                if (scenes.Count == 0) scenes.Add("Assets/Scenes/SampleScene.unity");
+                var options = new BuildPlayerOptions
+                {
+                    scenes = scenes.ToArray(),
+                    locationPathName = "ios",
+                    target = BuildTarget.iOS,
+                    targetGroup = BuildTargetGroup.iOS,
+                };
+                BuildSummary summary = BuildPipeline.BuildPlayer(options).summary;
+                string line = string.Format("[Ironclad] iOS build {0} in {1}, {2} errors, {3} MB",
+                    summary.result, summary.totalTime, summary.totalErrors, summary.totalSize / (1024 * 1024)) + tag;
+                if (summary.result == BuildResult.Succeeded && !string.IsNullOrEmpty(run)) File.WriteAllText("ios/BUILD_RUN", run);
+                Debug.Log(line);
+                return line;
+            }
+            catch (System.Exception e)
+            {
+                string failed = "[Ironclad] iOS build Failed: " + e.GetType().Name + ": " + e.Message.Replace("\n", " ") + tag;
+                Debug.LogError(failed);
+                return failed;
+            }
 #endif
         }
 
