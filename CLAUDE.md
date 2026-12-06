@@ -112,8 +112,10 @@ class and method names in the binary, so pick names of this game's own (railroad
 - `Game/Debug/Hostler.cs` (editor only) plays through the real HUD methods: `Hostler.Begin(10)`, `Hostler.Report()`.
 - `Tools/yard.py` is the workbench: `core`, `compile`, `tests`, `look <out.png> [warm] [C#]`, `storeshot`, `ship`.
   `ship` switches the Editor to iOS, recompiles, builds, refuses an export without the AdMob id or the entitlements,
-  and uploads the Xcode project to the GitHub release `ios-latest` with `ios-export.json` (commit, version, sha256). It
-  refuses uncommitted changes in Assets/ProjectSettings/Packages. The EAS build (`.eas/build/ios-unity.yml`, `eas build -p
+  and uploads the Xcode project to the GitHub release `ios-latest` with `ios-export.json` (commit, run id, version,
+  sha256). It refuses uncommitted changes in Assets/ProjectSettings/Packages, empties `ios/` first and gives the export
+  a run id: only Unity's report carrying that id counts, and `Shipyard.ExportXcode(run)` writes it to `ios/BUILD_RUN` on
+  success only, so a stale export or an old report can't be stamped as this commit. The EAS build (`.eas/build/ios-unity.yml`, `eas build -p
   ios --profile production`, from the same commit) refuses an export whose sha256 or commit doesn't match
   (`EAS_BUILD_GIT_COMMIT_HASH`): `ios-latest` is overwritten by every export. Codemagic's `ironclad-testflight` is the
   costly fallback and doesn't check.

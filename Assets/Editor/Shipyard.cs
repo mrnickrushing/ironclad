@@ -20,7 +20,9 @@ namespace Ironclad.EditorTools
         /// <summary>Small shaders only: an always-included shader is compiled in all of its variants.</summary>
         static readonly string[] NamedShaders = { "Ironclad/Frontier", "Ironclad/FxAdd", "Ironclad/FxAlpha", "Skybox/Cubemap" };
 
-        public static string ExportXcode()
+        /// <param name="run">The exporter's id for this export (Tools/yard.py ship): it is in the report line and, on success
+        /// only, in ios/BUILD_RUN, so an older export or an older report can't pass for this one.</param>
+        public static string ExportXcode(string run = "")
         {
 #if !UNITY_IOS
             const string wrongTarget = "[Ironclad] iOS build Failed: the Editor is not on the iOS platform (Tools/yard.py ship switches it), so the Xcode project would miss its entitlements and AdMob id";
@@ -41,8 +43,9 @@ namespace Ironclad.EditorTools
                 targetGroup = BuildTargetGroup.iOS,
             };
             BuildSummary summary = BuildPipeline.BuildPlayer(options).summary;
-            string line = string.Format("[Ironclad] iOS build {0} in {1}, {2} errors, {3} MB",
-                summary.result, summary.totalTime, summary.totalErrors, summary.totalSize / (1024 * 1024));
+            string line = string.Format("[Ironclad] iOS build {0} in {1}, {2} errors, {3} MB (run {4})",
+                summary.result, summary.totalTime, summary.totalErrors, summary.totalSize / (1024 * 1024), run);
+            if (summary.result == BuildResult.Succeeded && !string.IsNullOrEmpty(run)) System.IO.File.WriteAllText("ios/BUILD_RUN", run);
             Debug.Log(line);
             return line;
 #endif

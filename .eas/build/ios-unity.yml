@@ -31,6 +31,9 @@ build:
           problems = []
           if h != card.get("sha256"): problems.append("the zip's sha256 %s is not the recorded %s" % (h, card.get("sha256")))
           if inside.get("commit") != card.get("commit"): problems.append("the zip says commit %s, its record %s" % (inside.get("commit"), card.get("commit")))
+          ran = open("ios/BUILD_RUN").read().strip() if os.path.exists("ios/BUILD_RUN") else None
+          if not card.get("run") or inside.get("run") != card.get("run") or ran != card.get("run"):
+              problems.append("the export's run id (BUILD_RUN %s, stamp %s, record %s) doesn't match: not a fresh, finished export" % (ran, inside.get("run"), card.get("run")))
           if not want: problems.append("EAS gave no commit for this build: start it from the git checkout")
           elif card.get("commit") != want: problems.append("the export is of commit %s, this build is of %s: run Tools/yard.py ship on this commit first" % (card.get("commit"), want))
           if problems:
