@@ -268,5 +268,138 @@ namespace Ironclad.Tests
             Assert.IsNotNull(w.rematch); Assert.AreEqual(0, w.rematch.mile);
             Assert.IsNotNull(w.experiment); Assert.IsFalse(w.experiment.on);
         }
+            static void PerfectStreak(Railroad s, int n)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                s.Run.pressure = 0.5;
+                s.Run.needleAt = s.Run.sweet / 2 * Roster.NeedlePeriod; s.Run.shovelIn = 0;
+                Assert.AreEqual(Shovel.Perfect, s.Stoke());
+            }
+        }
+
+        [Test]
+        public void PracticeChangesToTheTrainStayInThePracticeUnlessKept()
+        {
+            var s = LostToTheBoss();
+            var home = new List<string>(s.State.train);
+            Assert.IsTrue(s.StartRematch());
+            Assert.IsTrue(s.TakeRematchSwap());
+            Assert.AreEqual("cannon", s.State.train[0]);
+            Assert.IsTrue(s.RematchReordered);
+            int cannonField = s.Run.cars[1].field;
+            Assert.IsTrue(s.Depart());
+            s.Run.hull = 0; Call(s, "EndRun");
+
+            // AGAIN keeps the practice order (the swap stays made), each wagon with its own field levels.
+            Assert.IsTrue(s.RematchAgain());
+            Assert.AreEqual("cannon", s.State.train[0], "the practice order, not the original");
+            Assert.AreEqual("cannon", s.Run.cars[1].type);
+            Assert.AreEqual(cannonField, s.Run.cars[1].field);
+            Assert.IsNull(s.RematchSwap, "the swap is made, so it isn't offered again");
+            Assert.IsTrue(s.Depart());
+            s.Run.hull = 0; Call(s, "EndRun");
+
+            // DONE: the campaign train is as it was.
+            Assert.IsTrue(s.CloseRun());
+            CollectionAssert.AreEqual(home, s.State.train, "a practice doesn't change the campaign formation by itself");
+
+            // Unless the player keeps it.
+            var k = LostToTheBoss();
+            Assert.IsTrue(k.StartRematch());
+            Assert.IsFalse(k.KeepRematchFormation(), "nothing changed yet");
+            Assert.IsTrue(k.TakeRematchSwap());
+            var practice = new List<string>(k.State.train);
+            Assert.IsTrue(k.Depart());
+            k.Run.hull = 0; Call(k, "EndRun");
+            Assert.IsTrue(k.KeepRematchFormation());
+            Assert.IsFalse(k.RematchReordered);
+            Assert.IsTrue(k.CloseRun());
+            CollectionAssert.AreEqual(practice, k.State.train, "USE THIS ORDER makes it the campaign formation");
+        }
+
+        [Test]
+        public void TheSwapIsRetriedFromTheMileTheRunBeforeSetOffFrom()
+        {
+            // Express on, but the run set off from mile 1: the retry does too.
+            var s = Quiet("gatling", "supply", "cannon", "armour");
+            s.State.best[0] = 60; s.State.express = true;
+            Assert.Greater(s.ExpressMile, 1);
+            Assert.AreEqual(1, s.Run.startMile, "this run was started before express was on");
+            for (int i = 0; i < 3; i++) NextMile(s);
+            s.Run.firstOut = 4; s.Run.firstOutType = "armour"; s.Run.cars[3].platingMax = 9999;
+            s.Run.hull = 0; Call(s, "EndRun");
+            Assert.IsTrue(s.TryExperiment());
+            Assert.AreEqual(1, s.Run.mile, "not an express start ten miles on");
+            Assert.AreEqual(1, s.Run.startMile);
+
+            // An express run's retry sets off from the same express mile, even if the best has moved since.
+            var e = Quiet("gatling", "supply", "cannon", "armour");
+            e.State.best[0] = 60; e.State.express = true;
+            e.Run.hull = 0; Call(e, "EndRun"); e.CloseRun();
+            Assert.IsTrue(e.StartRun());
+            int from = e.Run.startMile;
+            Assert.AreEqual(e.ExpressMile, from);
+            Assert.Greater(from, 1);
+            e.Run.queue.Clear(); e.Run.spawnGap = 1e9;
+            e.Run.firstOut = 4; e.Run.firstOutType = "armour"; e.Run.cars[3].platingMax = 9999;
+            e.State.best[0] = 200;          // the express mile is further on now
+            e.Run.hull = 0; Call(e, "EndRun");
+            Assert.IsTrue(e.TryExperiment());
+            Assert.AreEqual(from, e.Run.mile);
+        }
+
+        [Test]
+        public void FullSteamAlreadyUpHaulsTheFreightAtOnceAndLeavingTheSidingEndsIt()
+        {
+            var s = Quiet("gatling", "supply", "cannon");
+            NextMile(s);
+            s.Run.junction = new List<string> { Roster.MainLine, "freight" }; s.Throw(1);
+            s.Run.steamLeft = Roster.SteamSeconds;          // full steam up as the train runs onto the siding
+            bool? hauled = null; s.Freight += ok => hauled = ok;
+            int gun = s.Run.cars[1].field;
+            NextMile(s);
+            Assert.AreEqual(true, hauled, "hauled on arrival");
+            Assert.AreEqual(0, s.FreightLeft);
+            Assert.AreEqual(gun + 1, s.Run.cars[1].field);
+
+            // Off the siding with the freight still waiting: the goal ends there, and full steam later pays nothing.
+            var t = Quiet("gatling", "supply");
+            NextMile(t);
+            t.Run.junction = new List<string> { Roster.MainLine, "freight" }; t.Throw(1); NextMile(t);
+            Assert.Greater(t.FreightLeft, 0);
+            bool? result = null; t.Freight += ok => result = ok;
+            for (int i = 0; i < 6 && t.Run.boostMiles > 0; i++) NextMile(t);
+            Assert.AreEqual(0, t.Run.boostMiles, "back on the main line");
+            Assert.AreEqual(false, result, "the freight is lost with the siding");
+            Assert.AreEqual(0, t.FreightLeft);
+            int field = t.Run.cars[1].field;
+            PerfectStreak(t, Roster.SteamStreak);
+            Assert.IsTrue(t.FullSteam);
+            Assert.AreEqual(field, t.Run.cars[1].field, "no field level on the main line");
+        }
+
+        [Test]
+        public void APracticeLeavesTheLifetimeCountersAlone()
+        {
+            var s = LostToTheBoss();
+            Assert.IsTrue(s.StartRematch());
+            Assert.IsTrue(s.Depart());
+            var whistles = s.State.whistles; var perfects = s.State.perfects; var steams = s.State.steams;
+            s.Run.whistleIn = 0;
+            Assert.IsTrue(s.Whistle());
+            s.State.bestChain = 0;
+            PerfectStreak(s, Roster.SteamStreak);
+            Assert.AreEqual(whistles, s.State.whistles);
+            Assert.AreEqual(perfects, s.State.perfects);
+            Assert.AreEqual(steams, s.State.steams);
+            Assert.AreEqual(0, s.State.bestChain);
+            Assert.AreEqual(Roster.SteamStreak, s.Run.perfects, "the practice keeps its own count");
+
+            var o = Quiet("gatling");
+            var w = o.State.whistles; o.Run.whistleIn = 0;
+            Assert.IsTrue(o.Whistle());
+            Assert.AreEqual(w + 1, o.State.whistles, "a real run still counts");
+        }
     }
 }

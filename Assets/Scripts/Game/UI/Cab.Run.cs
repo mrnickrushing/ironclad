@@ -719,13 +719,26 @@ namespace Ironclad.Game
                 var b = Plates.Lettering("Be", w, row.Before, 28, Plates.Dim); b.rectTransform.Pin(new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(560, y), new Vector2(220, 44)); b.resizeTextForBestFit = true; b.resizeTextMinSize = 16; b.resizeTextMaxSize = 28;
                 var n = Plates.Lettering("No", w, row.Now, 28, row.Better > 0 ? new Color(0.18f, 0.49f, 0.2f) : row.Better < 0 ? Plates.Red : Plates.Ink); n.rectTransform.Pin(new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(770, y), new Vector2(220, 44)); n.resizeTextForBestFit = true; n.resizeTextMinSize = 16; n.resizeTextMaxSize = 28;
             }
-            string lesson = won ? "That worked. Your train stays coupled the way you fought it, ready for the real run." : "Change one thing and go again: the order of the wagons, or the ground the boss is met on.";
+            bool moved = s.RematchReordered;
+            string lesson = won ? (moved ? "That worked. USE THIS ORDER couples your train this way for the real run; DONE leaves it as it was." : "That worked. Your train is ready for the real run.")
+                                : moved ? "Change one thing and go again. Practice changes stay in the practice unless you tap USE THIS ORDER."
+                                        : "Change one thing and go again: the order of the wagons, or the ground the boss is met on.";
             var ll = Plates.Lettering("Lesson", p, lesson, 26, Plates.Ink, TextAnchor.MiddleCenter, false); ll.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -470), new Vector2(940, 70));
             ll.resizeTextForBestFit = true; ll.resizeTextMinSize = 18; ll.resizeTextMaxSize = 26;
             var again = Plates.Button("Again", p, "AGAIN", Plates.Blue, () => { if (S.RematchAgain()) { Calliope.Play("dispatch", 0.8f); Footplate.Thud(); } }, 40);
-            ((RectTransform)again.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-250, 50), new Vector2(440, 120));
             var done = Plates.Button("Done", p, "DONE", Plates.Green, () => { if (S.CloseRun()) { Calliope.Play("claim", 0.7f); IroncladGame.Instance.Save(true); } }, 44);
-            ((RectTransform)done.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(250, 50), new Vector2(440, 120));
+            if (moved)
+            {
+                ((RectTransform)again.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-320, 50), new Vector2(300, 120));
+                var keep = Plates.Button("Keep", p, "USE THIS ORDER", Plates.Gold, () => { if (S.KeepRematchFormation()) { Calliope.Play("build", 0.7f); Footplate.Thud(); PlayStats.Jot("Rematch.kept"); _dirty = true; } }, 30);
+                ((RectTransform)keep.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(300, 120));
+                ((RectTransform)done.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(320, 50), new Vector2(300, 120));
+            }
+            else
+            {
+                ((RectTransform)again.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-250, 50), new Vector2(440, 120));
+                ((RectTransform)done.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(250, 50), new Vector2(440, 120));
+            }
         }
 
         /// <summary>The breakdown of the run: each gun's share, what went first, the worst raiders and the tip.</summary>
