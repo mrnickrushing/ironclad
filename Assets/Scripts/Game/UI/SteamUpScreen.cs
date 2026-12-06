@@ -76,7 +76,7 @@ namespace Ironclad.Game
             BuildGauge(root);
 
             var tipBoard = Plates.Painted("Tip", root, "plate", new Color(0.16f, 0.12f, 0.1f, 0.92f), 36).rectTransform;
-            tipBoard.Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 218), new Vector2(1240, 84));
+            tipBoard.Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 56), new Vector2(1240, 84));      // at the bottom, just above an iPhone's home bar (about 50 units)
             var tip = Plates.Lettering("Tip text", tipBoard, FootplateTips[Random.Range(0, FootplateTips.Length)], 32, new Color(0.95f, 0.9f, 0.8f), TextAnchor.MiddleCenter, false);
             tip.rectTransform.Spread(10);
 
@@ -99,8 +99,7 @@ namespace Ironclad.Game
         void BuildGauge(RectTransform root)
         {
             var face = Plates.Swatch("Gauge", root, new Color(0.78f, 0.6f, 0.28f), true).rectTransform;
-            // Centred between the tip banner (its top 218 + 84 = 302 up) and the RAIL DEFENCE plate (its bottom 940 - 434 = 506 up on
-            // a wide phone, where the canvas is 940 tall): 316 to 492, clear of both. At 366 the banner cut off its bottom.
+            // Under the RAIL DEFENCE plate (its bottom 940 - 434 = 506 up on a wide phone, where the canvas is 940 tall): 316 to 492.
             face.Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(-150, GaugeY), new Vector2(176, 176));      // the reading beside it
             var dial = Plates.Swatch("Dial", face, new Color(0.97f, 0.93f, 0.84f), true).rectTransform;
             dial.Spread(14);
