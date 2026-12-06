@@ -189,13 +189,13 @@ namespace Ironclad.Game
                 var pic = CarPicture(card, type); pic.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((i - (n - 1) * 0.5f) * w, -206), new Vector2(130, 130));
             }
             var c = Roster.Card(t.Cards[0]);
-            string rules = "Every wagon at level " + t.Rung + ", starting with " + c.Name + ". The same train and the same luck for everyone this week. Nothing from your workshop, and no steel: just how far you get.";
+            string rules = "Every wagon at level " + t.Rung + ", starting with " + c.Name + ". The same train and luck for everyone this week: nothing from your workshop, one free new deal a station, no AUTO fireman and no steel.";
             var rl = Plates.Lettering("R", card, rules, 26, Plates.Ink, TextAnchor.MiddleCenter, false); rl.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -350), new Vector2(1040, 80)); rl.resizeTextForBestFit = true; rl.resizeTextMinSize = 18; rl.resizeTextMaxSize = 26;
             string marks = "Mile 10: the title Trial Runner  ·  Mile 25: Proving Ground Regular  ·  Mile 40: the Proving Ground theme";
-            var ml = Plates.Lettering("M", card, marks, 24, new Color(0.45f, 0.3f, 0.65f), TextAnchor.MiddleCenter, false); ml.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -436), new Vector2(1040, 60)); ml.resizeTextForBestFit = true; ml.resizeTextMinSize = 16; ml.resizeTextMaxSize = 24;
+            var ml = Plates.Lettering("M", card, marks, 24, new Color(0.45f, 0.3f, 0.65f), TextAnchor.MiddleCenter, false); ml.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -462), new Vector2(1040, 60)); ml.resizeTextForBestFit = true; ml.resizeTextMinSize = 16; ml.resizeTextMaxSize = 24;
             int days = (int)(7 - (s.Today + 3) % 7);
             Plates.Lettering("W", card, (s.TrialBest > 0 ? "Your best this week: mile " + s.TrialBest : "No run yet this week") + "  ·  a new trial in " + days + (days == 1 ? " day" : " days"), 28, Plates.Dim, TextAnchor.MiddleCenter, false)
-                .rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -510), new Vector2(1040, 44));
+                .rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -532), new Vector2(1040, 44));
             var go = Plates.Button("Go", card, "START TRIAL", Plates.Grape, () =>
             {
                 if (!S.StartTrial()) return;

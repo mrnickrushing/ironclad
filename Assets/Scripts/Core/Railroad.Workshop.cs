@@ -7,7 +7,7 @@ namespace Ironclad.Core
     public sealed partial class Railroad
     {
         public int UpgradeLevel(string id) { if (Trial) return 0; var u = State.upgrades.Find(x => x.id == id); return u == null ? 0 : u.level; }
-        public int CarLevel(string id) { if (Trial) return id == "engine" ? 1 : TrialNow.Rung; var c = State.cars.Find(x => x.id == id); return c == null ? 0 : c.level; }
+        public int CarLevel(string id) { if (Trial) return id == "engine" ? 1 : TrialRunning.Rung; var c = State.cars.Find(x => x.id == id); return c == null ? 0 : c.level; }
         public bool Built(string id) { return CarLevel(id) > 0; }
 
         public double UpgradeCost(string id)

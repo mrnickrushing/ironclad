@@ -254,7 +254,7 @@ namespace Ironclad.Game
             if (_lineText.gameObject.activeSelf != say) _lineText.gameObject.SetActive(say);
             if (_mileFill.transform.parent.gameObject.activeSelf != rollingFace) _mileFill.transform.parent.gameObject.SetActive(rollingFace);
             _hint.anchoredPosition = new Vector2(0, say ? -188 : -154);
-            if (r.trial) _lineText.text = "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialNow.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "") + (s.BossMile ? "  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "");
+            if (r.trial) _lineText.text = "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "") + (s.BossMile ? "  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "");
             else
             {
                 var br = s.OnBranch;
@@ -288,7 +288,14 @@ namespace Ironclad.Game
             if (_hint.gameObject.activeSelf != (hint != null)) _hint.gameObject.SetActive(hint != null);
             if (hint != null) _hintText.text = hint;
             // Left alone at a station with AUTO on, the train takes the rarest card and rolls on.
-            if (_shown == Face.Station && s.State.auto) { _stationIdle += Time.unscaledDeltaTime; if (_stationIdle > 12) { _stationIdle = 0; s.PassStation(); } }
+            // The wait starts again at every touch and stands still while a wagon is being moved.
+            if (_shown == Face.Station && s.State.auto)
+            {
+                var pointer = UnityEngine.InputSystem.Pointer.current;
+                if (_shuntFrom >= 0 || pointer != null && pointer.press.isPressed) _stationIdle = 0;
+                else _stationIdle += Time.unscaledDeltaTime;
+                if (_stationIdle > 12) { _stationIdle = 0; s.PassStation(); }
+            }
         }
 
         /// <summary>A card on the station table: rarity band and glow, its picture, name, what it does, which wagons it
@@ -396,8 +403,10 @@ namespace Ironclad.Game
                     CardFace(p, pick, new Vector2((i - (nc - 1) * 0.5f) * gap, -54), cw, () => { if (S.TakeCard(k)) { Calliope.Play("claim", 0.8f); Footplate.Cheer(); if (Roster.Card(pick.card).Behaviour) PlayStats.Jot("Card.tactic", ("Card.id", pick.card)); } });
                 }
                 // The first deal of other cards at each station is free; after that it costs gems.
-                bool free = s.FreeReroll, canRoll = free || s.State.gems >= Railroad.RerollGems;
-                var roll = Plates.Button("Roll", p, s.State.run.offer.Count + " OTHER CARDS  ·  " + (free ? "FREE" : Railroad.RerollGems + " gems"), free ? Plates.Green : canRoll ? Plates.Grape : Plates.Off,
+                // A weekly trial deals once more free and no more, so every attempt is played on the same terms.
+                bool trialDone = s.Trial && !s.FreeReroll;
+                bool free = s.FreeReroll, canRoll = free || !trialDone && s.State.gems >= Railroad.RerollGems;
+                var roll = Plates.Button("Roll", p, trialDone ? "NO MORE DEALS IN A TRIAL" : s.State.run.offer.Count + " OTHER CARDS  ·  " + (free ? "FREE" : Railroad.RerollGems + " gems"), free ? Plates.Green : canRoll ? Plates.Grape : Plates.Off,
                     canRoll ? (Action)(() => { if (S.RerollCards()) { Calliope.Play("open", 0.7f); _stationShownFor = -1; } }) : null, 26);
                 ((RectTransform)roll.transform).Pin(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-30, -20), new Vector2(330, 62));
                 var co = s.CardOdds;
@@ -501,7 +510,7 @@ namespace Ironclad.Game
             var t = Plates.Lettering("T", ribbon.transform, "END OF THE LINE", 50, Color.white); t.rectTransform.Spread(); t.rectTransform.offsetMin = new Vector2(40, 24); t.rectTransform.offsetMax = new Vector2(-40, 0); t.Inked(2.5f);
             bool best = r.mile - 1 >= s.State.best[r.route] && r.mile > 1;
             Plates.Lettering("M", p, "MILE " + r.mile, 88, Plates.Ink).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -74), new Vector2(900, 100));
-            if (r.trial) Plates.Lettering("L", p, "<color=#7A3FB0>WEEKLY TRIAL</color>  ·  " + s.TrialNow.Name, 30, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -172), new Vector2(900, 38));
+            if (r.trial) Plates.Lettering("L", p, "<color=#7A3FB0>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name, 30, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -172), new Vector2(900, 38));
             else Plates.Lettering("L", p, s.Route.Name + (best ? "  ·  <color=#C8501E>your furthest yet</color>" : "  ·  best " + s.State.best[r.route]), 30, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -172), new Vector2(900, 38));
             // How close it came: the thing that makes the next run feel winnable.
             var miss = s.NearMiss;
@@ -578,7 +587,7 @@ namespace Ironclad.Game
             var c = Plates.Button("Collect", p, "COLLECT", Plates.Green, () =>
             {
                 int mile = S.Run.mile; bool trial = S.Run.trial;
-                if (trial) PlayStats.Jot("Trial.finished", ("Trial.name", S.TrialNow.Name), ("Trial.mile", (mile - 1).ToString()));
+                if (trial) PlayStats.Jot("Trial.finished", ("Trial.name", S.TrialRunning.Name), ("Trial.mile", (mile - 1).ToString()));
                 if (S.CloseRun()) { Calliope.Play("claim", 0.9f); Footplate.Cheer(); IroncladGame.Instance.Save(true); if (mile >= 20) RateSoon(); AfterRun(); }
             }, 44);
             ((RectTransform)c.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(dbl ? 250 : 0, 44), new Vector2(470, 120));
