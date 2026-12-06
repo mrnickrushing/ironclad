@@ -25,7 +25,10 @@ namespace Ironclad.Game
             var s = S; var j = s.Junction;
             if (j == null) return;
             const float W = 460, RowH = 64;
-            float h = 50 + j.Count * (RowH + 5) + 12;
+            // What the thrown branch puts at stake, under the rows: the wagons at risk there (their chips glow too) or what it can win.
+            var look = s.OutlookOf(s.SwitchedTo);
+            string note = look == null ? null : look.Note ?? (look.AtRisk.Count > 0 ? "At risk: " + string.Join(", ", look.AtRisk.ConvertAll(k => "the " + Roster.Car(s.Run.cars[k].type).Name).ToArray()) : null);
+            float h = 50 + j.Count * (RowH + 5) + 12 + (note != null ? 36 : 0);
             var box = Plates.Painted("Junction", _face, "panel", Color.white, 32); box.raycastTarget = true;
             box.rectTransform.Pin(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-16, 156), new Vector2(W, h));      // lower right, over the whistle, clear of the train
             string key = s.Run.mile + "|" + string.Join(",", j);
@@ -66,6 +69,12 @@ namespace Ironclad.Game
                 var ll = Plates.Lettering("L", lever.transform, on ? "THROWN" : "THROW", 18, on ? Color.white : Plates.Dim); ll.rectTransform.Spread(4); if (on) ll.Inked(1.5f);
                 if (i == 1) _firstLever = lever.rectTransform;      // where the first-run hand points
             }
+            if (note != null)
+            {
+                var nl = Plates.Lettering("Note", b, note, 18, new Color(0.62f, 0.16f, 0.1f), TextAnchor.MiddleCenter, false);
+                nl.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -44 - j.Count * (RowH + 5)), new Vector2(W - 40, 32));
+                nl.resizeTextForBestFit = true; nl.resizeTextMinSize = 12; nl.resizeTextMaxSize = 18;
+            }
         }
 
         void UpdateJunction()
@@ -74,6 +83,13 @@ namespace Ironclad.Game
             if (_junctionTime == null || s.Junction == null) return;
             _junctionTime.text = Mathf.CeilToInt((float)s.JunctionIn) + "";
             _junctionFill.fillAmount = Mathf.Clamp01((float)(s.JunctionIn / Math.Max(1, s.MileLength)));
+        }
+
+        void OnFreight(bool hauled)
+        {
+            if (hauled) { Wire("Freight hauled aboard: +1 level for every gun"); Calliope.Play("claim", 0.8f); Footplate.Cheer(); }
+            else { Wire("Too slow: the raiders cut the freight off"); Calliope.Play("error", 0.5f); }
+            PlayStats.Jot("Freight.finished", ("Freight.hauled", hauled ? "1" : "0"));
         }
 
         void OnBranchTaken(BranchDef b)
@@ -404,7 +420,7 @@ namespace Ironclad.Game
             _tubeFill.color = p >= 0.9f ? Color.Lerp(Plates.Gold, Plates.Red, Mathf.PingPong(Time.unscaledTime * 4, 1)) : p >= Roster.BoilerHot ? Plates.Gold : Plates.Blue;
             _psi.text = Mathf.RoundToInt(p * 200) + " psi";
             int gain = Mathf.RoundToInt((float)((s.BoilerRate - 1) * 100));
-            _fireLabel.text = s.FullSteam ? "<color=#C8321E>FULL STEAM  " + Mathf.CeilToInt((float)r.steamLeft) + "s</color>" : gain > 0 ? "<color=#2E7D32>GUNS +" + gain + "% FASTER</color>" : "STOKE = FASTER GUNS";
+            _fireLabel.text = r.freightLeft > 0 && !s.FullSteam ? "<color=#C8321E>FREIGHT: FULL STEAM IN " + Mathf.CeilToInt((float)r.freightLeft) + "s</color>" : s.FullSteam ? "<color=#C8321E>FULL STEAM  " + Mathf.CeilToInt((float)r.steamLeft) + "s</color>" : gain > 0 ? "<color=#2E7D32>GUNS +" + gain + "% FASTER</color>" : "STOKE = FASTER GUNS";
             // The mark and the needle.
             float w = _needleTrack.rect.width;
             float sw = (float)r.sweet;

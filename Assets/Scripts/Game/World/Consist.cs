@@ -850,6 +850,8 @@ namespace Ironclad.Game
                 Cinders.Tint(tl.Spread, new Color(1f, 0.15f, 0.1f, 0.35f + 0.4f * k));
             }
 
+            TellBosses(r, rolling);
+
             // The train.
             float rock = Mathf.Clamp01(_speed / Cruise);
             for (int i = 0; i < _cars.Count; i++)
@@ -1112,6 +1114,43 @@ namespace Ironclad.Game
             _teles.Add(tl);
             Calliope.Play("clang", 0.5f, 0.55f);
             if (Cab.Instance != null && _cars.Count > car) Cab.Instance.Pop(_cars[car].Root.position + Vector3.up * 5, "INCOMING!", new Color(1f, 0.35f, 0.25f), 36);
+        }
+
+        /// <summary>
+        /// What a boss is about to do, drawn plainly: while the Long Gun aims, a red line runs from it to the wagon it has
+        /// marked and that wagon and the two beside it (the shot lands on all three) swell and shrink in time; while the
+        /// Convoy's escort rides, a gold tether runs from each war wagon to the boss (that is what shields it).
+        /// </summary>
+        void TellBosses(RunState r, bool rolling)
+        {
+            int aimAt = -1; float pulse = 0;
+            if (r != null && rolling)
+                foreach (var e in r.enemies)
+                {
+                    if (e.hp <= 0) continue;
+                    FoeView v;
+                    if (e.windup > 0 && e.aimCar >= 0 && e.aimCar < _cars.Count && _foeViews.TryGetValue(e.id, out v))
+                    {
+                        aimAt = e.aimCar;
+                        float beat = 0.5f + 0.5f * Mathf.Sin(Time.time * 14);
+                        pulse = beat;
+                        var from = v.At + Vector3.up * (v.Height * 0.7f + 0.8f);
+                        var to = _cars[aimAt].Root.position + Vector3.up * 1.6f;
+                        Cinders.Tracer(from, to, 0.18f + 0.12f * beat, new Color(1f, 0.2f, 0.1f, 0.7f + 0.3f * beat), Time.deltaTime * 1.6f);
+                    }
+                    else if (e.escort)
+                    {
+                        var boss = r.enemies.Find(o => o.hp > 0 && Roster.Enemy(o.kind).Boss);
+                        FoeView bv;
+                        if (boss != null && _foeViews.TryGetValue(e.id, out v) && _foeViews.TryGetValue(boss.id, out bv))
+                            Cinders.Tracer(v.At + Vector3.up * 1.4f, bv.At + Vector3.up * 1.8f, 0.05f, new Color(1f, 0.8f, 0.3f, 0.55f), Time.deltaTime * 1.6f);
+                    }
+                }
+            for (int i = 0; i < _cars.Count; i++)
+            {
+                float want = aimAt >= 0 && Mathf.Abs(i - aimAt) <= 1 ? 1 + 0.06f * pulse : 1;
+                _cars[i].Root.localScale = Vector3.one * want;
+            }
         }
 
         void OnSpoiled(EnemyState e)

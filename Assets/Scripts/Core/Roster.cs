@@ -197,8 +197,9 @@ namespace Ironclad.Core
             new BranchDef { Id = "grade", Tag = "SLOW CLIMB · x2 STEEL", Name = "THE GRADE", Body = "A long climb: miles take a third longer, 40% more raiders catch up and the boiler drains twice as fast. Keep the steam up to climb faster. Double steel.", Icon = "climb", Steel = 2, Threat = 1.4, Length = 1.35 },
             new BranchDef { Id = "water", Tag = "MENDS ALL · AMBUSH", Name = "WATER STOP", Body = "The tank fills the boiler, the hull gets a quarter back and the plating is made good. Raiders lie in wait there: an ambush.", Icon = "drop", Miles = 1, Threat = 1.3 },
             new BranchDef { Id = "telegraph", Tag = "+60% SCRIP · MORE CHOICE", Name = "TELEGRAPH OFFICE", Body = "Bounties on the wire: +60% scrip for two miles, and the next junction offers one branch more.", Icon = "tower", Scrip = 1.6 },
-            new BranchDef { Id = "freight", Tag = "MORE RAIDERS · +60% STEEL", Name = "FREIGHT SIDING", Body = "Stranded freight, raiders closing in. Half as many raiders again, and +60% steel.", Icon = "crates", Steel = 1.6, Threat = 1.5 },
+            new BranchDef { Id = "freight", Tag = "FULL STEAM: +1 LEVEL ALL GUNS", Name = "FREIGHT SIDING", Body = "Stranded freight, raiders closing in on the back of the train. Raise a full head of steam within " + FreightSeconds + " seconds and the freight comes away with you: a field level for every gun. Half as many raiders again, and +60% steel.", Icon = "crates", Steel = 1.6, Threat = 1.5 },
             new BranchDef { Id = "gulch", Tag = "x2 PAY · HIT HARDER", Name = "THE GULCH", Body = "A short cut: double steel and scrip, but the raiders there hit 30% harder.", Icon = "coins", Steel = 2, Scrip = 2, Hit = 1.3 },
+            new BranchDef { Id = "spur", Tag = "FEWER RAIDERS · MENDS A WAGON", Name = "THE REPAIR SPUR", Body = "A quiet spur with a fitters' crane: your most battered wagon is mended at once, and half as many raiders find you there. It pays three quarters.", Icon = "wrench", Steel = 0.75, Scrip = 0.75, Threat = 0.5, Miles = 1 },
             new BranchDef { Id = "camp", Tag = "+2 FIELD LEVELS", Name = "FITTERS' CAMP", Body = "Stopping costs six seconds, and the fitters work on two of your guns: a field level each.", Icon = "camp", Miles = 1 },
             // The boss's ground, chosen on the mile before every station.
             new BranchDef { Id = "boxcanyon", Arena = true, Miles = 1, Tag = "ONE WAY IN · BOSS TAKES +40%", Name = "THE BOX CANYON", Body = "Sheer walls: the boss and its riders can only come along the track, and pinned there it takes 40% more from every gun. The mortar can't lob out of it.", Icon = "crosshairs", BossHurt = 1.4 },
@@ -214,6 +215,7 @@ namespace Ironclad.Core
         public const double BoilerRate = 0.22;
         public const double ShovelPerfect = 0.16, ShovelGood = 0.09, ShovelClinker = 0.06;
         public const double PerfectHalf = 0.06, GoodHalf = 0.17;    // how close to the mark the needle must be
+        public const double FreightSeconds = 25;                    // the freight siding: real seconds to raise full steam
         public const double NeedlePeriod = 1.4;                     // seconds for the needle to sweep there and back
         public const double ShovelGap = 0.3;                        // a fireman needs this long between shovels
         public const double ValveAt = 1.0, ValveTo = 0.7;           // past full the safety valve lifts and dumps steam
@@ -225,11 +227,11 @@ namespace Ironclad.Core
 
         public static readonly List<RouteDef> Routes = new List<RouteDef>
         {
-            new RouteDef { Id = "prairie", Name = "The Prairie Line", Blurb = "Open grass and a long way between towns.", Hp = 1, Damage = 1, Steel = 1, Branches = new[] { "freight", "water", "telegraph", "camp", "grade" } },
-            new RouteDef { Id = "badlands", Name = "Badlands Cut", Blurb = "Red rock, dry gulches, and more of them.", Hp = 12, Damage = 5, Steel = 6, Opens = 90, Branches = new[] { "freight", "gulch", "trestle", "cutting", "water", "telegraph", "camp" } },
-            new RouteDef { Id = "pass", Name = "The High Pass", Blurb = "Snow on the sleepers and raiders in the pines.", Hp = 160, Damage = 28, Steel = 40, Opens = 120, Branches = new[] { "grade", "cutting", "trestle", "water", "camp", "telegraph", "freight" } },
-            new RouteDef { Id = "salt", Name = "Salt Flats Run", Blurb = "Nowhere to hide, for anybody.", Hp = 2400, Damage = 170, Steel = 280, Opens = 150, Branches = new[] { "freight", "water", "telegraph", "gulch", "grade", "camp" } },
-            new RouteDef { Id = "canyon", Name = "Black Canyon", Blurb = "The Baron's own country.", Hp = 40000, Damage = 1100, Steel = 2000, Opens = 180, Branches = new[] { "cutting", "trestle", "grade", "water", "telegraph", "freight", "gulch", "camp" } },
+            new RouteDef { Id = "prairie", Name = "The Prairie Line", Blurb = "Open grass and a long way between towns.", Hp = 1, Damage = 1, Steel = 1, Branches = new[] { "freight", "water", "telegraph", "camp", "grade", "spur" } },
+            new RouteDef { Id = "badlands", Name = "Badlands Cut", Blurb = "Red rock, dry gulches, and more of them.", Hp = 12, Damage = 5, Steel = 6, Opens = 90, Branches = new[] { "freight", "gulch", "trestle", "cutting", "water", "telegraph", "camp", "spur" } },
+            new RouteDef { Id = "pass", Name = "The High Pass", Blurb = "Snow on the sleepers and raiders in the pines.", Hp = 160, Damage = 28, Steel = 40, Opens = 120, Branches = new[] { "grade", "cutting", "trestle", "water", "camp", "telegraph", "freight", "spur" } },
+            new RouteDef { Id = "salt", Name = "Salt Flats Run", Blurb = "Nowhere to hide, for anybody.", Hp = 2400, Damage = 170, Steel = 280, Opens = 150, Branches = new[] { "freight", "water", "telegraph", "gulch", "grade", "camp", "spur" } },
+            new RouteDef { Id = "canyon", Name = "Black Canyon", Blurb = "The Baron's own country.", Hp = 40000, Damage = 1100, Steel = 2000, Opens = 180, Branches = new[] { "cutting", "trestle", "grade", "water", "telegraph", "freight", "gulch", "camp", "spur" } },
         };
 
         public static readonly List<UpgradeDef> Upgrades = new List<UpgradeDef>

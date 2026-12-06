@@ -234,7 +234,7 @@ namespace Ironclad.Core
         public bool StepClaimed(int tier) { return State.expSeason == Season && State.expClaimed.Contains(tier); }
         public int StepsReady { get { int n = 0; for (int t = 1; t <= ExpTier; t++) if (!StepClaimed(t)) n++; return n; } }
 
-        void AddExp(double points) { SeasonTurn(); State.expPoints += points; }
+        void AddExp(double points) { if (State.run != null && State.run.practice) return; SeasonTurn(); State.expPoints += points; }
 
         /// <summary>Steel a step gives: a couple of hours of the depot's patrols, never less than a run's worth early on.</summary>
         public double StepSteel(StepDef st) { return Math.Floor(Math.Max(200, DepotRate * st.Amount)); }

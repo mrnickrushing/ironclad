@@ -42,13 +42,13 @@ namespace Ironclad.Game
             _screenRoot = Plates.Rect("Screen", _root); _screenRoot.Spread();
             _modal = Plates.Rect("Modal", _root); _modal.Spread();
             _sim = S;
-            _sim.Stirred += OnStirred; _sim.Plans += OnPlans; _sim.FirstStation += OnFirstStation; _sim.Stoked += OnStoked; _sim.BranchTaken += OnBranchTaken;
+            _sim.Stirred += OnStirred; _sim.Plans += OnPlans; _sim.FirstStation += OnFirstStation; _sim.Stoked += OnStoked; _sim.BranchTaken += OnBranchTaken; _sim.Freight += OnFreight;
             if (IroncladGame.Instance.CloudOffer != null) AskCloudPick();
         }
 
         void OnDestroy()
         {
-            if (_sim != null) { _sim.Stirred -= OnStirred; _sim.Plans -= OnPlans; _sim.FirstStation -= OnFirstStation; _sim.Stoked -= OnStoked; _sim.BranchTaken -= OnBranchTaken; }
+            if (_sim != null) { _sim.Stirred -= OnStirred; _sim.Plans -= OnPlans; _sim.FirstStation -= OnFirstStation; _sim.Stoked -= OnStoked; _sim.BranchTaken -= OnBranchTaken; _sim.Freight -= OnFreight; }
             if (Instance == this) Instance = null;
         }
 

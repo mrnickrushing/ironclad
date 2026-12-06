@@ -3,6 +3,13 @@ using System.Collections.Generic;
 
 namespace Ironclad.Core
 {
+    /// <summary>What a branch puts at stake: the wagons most at risk there (car indices) and a line about it.</summary>
+    public sealed class Outlook
+    {
+        public List<int> AtRisk = new List<int>();
+        public string Note;
+    }
+
     /// <summary>
     /// Laying the line. Twice on every leg the track splits at a junction (Content.JunctionMiles), and once more on the mile before the station for the boss's ground (Content.ArenaMile): while the train rolls
     /// up to it the player throws the switch, and the branch taken changes how the next miles are fought: rock walls
@@ -101,6 +108,15 @@ namespace Ironclad.Core
                 case "telegraph":
                     r.wired = true;
                     break;
+                case "freight":
+                    r.freightLeft = Roster.FreightSeconds;
+                    break;
+                case "spur":
+                    {
+                        int k = Battered();
+                        if (k > 0) { var c = r.cars[k]; c.plating = c.platingMax; c.down = false; }
+                    }
+                    break;
             }
             BranchTaken?.Invoke(b);
         }
@@ -170,6 +186,7 @@ namespace Ironclad.Core
                     {
                         if (t.id == "water") what.Add("mended the train");
                         else if (t.id == "camp") what.Add("+" + 2 * times + " field levels");
+                        else if (t.id == "spur") what.Add("mended a wagon");
                         else if (b.Arena) what.Add("fought the boss there");
                         else what.Add("rode it");
                     }
@@ -177,6 +194,58 @@ namespace Ironclad.Core
                 }
                 return parts.Count == 0 ? null : string.Join("  ·  ", parts);
             }
+        }
+
+        // ---- what a branch puts at stake ----
+
+        /// <summary>The wagon with the least of its plating left (car index; the rearmost of equals), or -1 with no wagons.</summary>
+        int Battered()
+        {
+            var r = State.run; int at = -1; double worst = 2;
+            for (int i = 1; i < r.cars.Count; i++)
+            {
+                var c = r.cars[i]; if (c.platingMax <= 0) continue;
+                double share = c.Out ? -1 : c.plating / c.platingMax;
+                if (share <= worst) { worst = share; at = i; }
+            }
+            return at;
+        }
+
+        /// <summary>
+        /// What a branch on offer puts at stake, shown on its switch before it is thrown: the wagons most at risk there
+        /// (car indices) and one line about them or about what can be won. Null outside a run.
+        /// </summary>
+        public Outlook OutlookOf(string id)
+        {
+            var r = State.run; var b = Roster.Branch(id);
+            if (r == null || b == null) return null;
+            var o = new Outlook();
+            int last = r.cars.Count - 1, weak = Battered();
+            string Name(int car) { return Roster.Car(r.cars[car].type).Name; }
+            switch (id)
+            {
+                case "freight":
+                    if (last >= 1) o.AtRisk.Add(last);
+                    if (last >= 2) o.AtRisk.Insert(0, last - 1);
+                    o.Note = "Full steam in " + Roster.FreightSeconds + " s hauls the freight: +1 level, every gun";
+                    break;
+                case "spur":
+                    o.Note = weak > 0 && r.cars[weak].plating < r.cars[weak].platingMax ? "The crane mends the " + Name(weak) : "Every wagon is sound: nothing to mend";
+                    break;
+                case "cutting":
+                    if (last >= 1) { o.AtRisk.Add(1); if (last > 1) o.AtRisk.Add(last); }
+                    o.Note = "Raiders come along the track, at both ends";
+                    break;
+                case "boxcanyon":
+                    if (last >= 1) o.AtRisk.Add(1);
+                    o.Note = "The boss comes from ahead, at the front wagon";
+                    break;
+                case "trestle": case "grade": case "gulch": case "ford":
+                    if (weak > 0) o.AtRisk.Add(weak);
+                    if (weak > 0) o.Note = "Most at risk: the " + Name(weak) + (id == "trestle" ? ", and knocked out up there it stays out" : "");
+                    break;
+            }
+            return o;
         }
 
         /// <summary>A branch has been crossed: a wagon knocked out on the trestle can come back now.</summary>

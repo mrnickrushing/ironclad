@@ -36,7 +36,7 @@ namespace Ironclad.Game
         }
         readonly List<Chip> _chips = new List<Chip>();
         Image _hullFill, _mileFill, _whistleFill; Text _hullText, _mileText, _scripText, _steelText, _gemText, _speedText, _hintText, _lineText;
-        RectTransform _hullBar, _hint; Button _whistle;
+        RectTransform _hullBar, _hint; Button _whistle; bool _whistleCalled; Color _whistleTint = Color.white;
         float _hullFlash;
 
         public void HullHit()
@@ -51,13 +51,13 @@ namespace Ironclad.Game
         void AfterRun() { if (S.State.runs >= 2) LineNotices.AskLeave(); }
 
         const float AutoCollectAfter = 12;
-        Text _collectLabel; float _overAuto;
+        Text _collectLabel; float _overAuto; double _triedJotted = -1;
 
         /// <summary>With AUTO on, a finished run collects itself after a few seconds and the train sets off again.</summary>
         void UpdateOver()
         {
             var s = S;
-            if (!s.State.auto || !s.RunEnded || CardUp) return;
+            if (!s.State.auto || !s.RunEnded || CardUp || s.Practice) return;
             var p = UnityEngine.InputSystem.Pointer.current;
             if (p != null && p.press.isPressed) _overAuto = AutoCollectAfter;      // someone is here: let them choose
             _overAuto -= Time.unscaledDeltaTime;
@@ -156,7 +156,7 @@ namespace Ironclad.Game
             }
 
             // The whistle, bottom right.
-            _whistle = Plates.Button("Whistle", _face, "WHISTLE", Plates.Gold, SoundWhistle, 30);
+            _whistle = Plates.Button("Whistle", _face, "WHISTLE", Plates.Gold, SoundWhistle, 30); _whistleTint = _whistle.image.color;
             ((RectTransform)_whistle.transform).Pin(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 14), new Vector2(184, 128));
             _whistleFill = Plates.Swatch("Cool", _whistle.transform, new Color(0.1f, 0.06f, 0.04f, 0.6f), true); _whistleFill.rectTransform.Spread(6);
             _whistleFill.type = Image.Type.Filled; _whistleFill.fillMethod = Image.FillMethod.Vertical; _whistleFill.sprite = Plates.Rounded;
@@ -250,11 +250,12 @@ namespace Ironclad.Game
             _mileFill.color = boss != null ? Plates.Coral : Plates.Gold;
             bool rollingFace = _shown == Face.Run;
             var onBranch = s.OnBranch;
-            bool say = rollingFace && (r.trial || s.BossMile || (onBranch != null && onBranch.Id != Roster.MainLine));
+            bool say = rollingFace && (r.trial || r.practice || s.BossMile || (onBranch != null && onBranch.Id != Roster.MainLine));
             if (_lineText.gameObject.activeSelf != say) _lineText.gameObject.SetActive(say);
             if (_mileFill.transform.parent.gameObject.activeSelf != rollingFace) _mileFill.transform.parent.gameObject.SetActive(rollingFace);
             _hint.anchoredPosition = new Vector2(0, say ? -188 : -154);
-            if (r.trial) _lineText.text = "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "") + (s.BossMile ? "  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "");
+            if (r.practice) _lineText.text = "<color=#9FE3FF>REMATCH  ·  PRACTICE</color>  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>";
+            else if (r.trial) _lineText.text = "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "") + (s.BossMile ? "  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "");
             else
             {
                 var br = s.OnBranch;
@@ -271,6 +272,12 @@ namespace Ironclad.Game
             _steelText.text = Readout.Count(r.steel);
             _gemText.text = s.State.gems.ToString();
             _speedText.text = "x" + s.Speed.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            // Wagons in danger glow on their chips: the ones a branch on the thrown switch puts at risk, and the three the
+            // Long Gun's shot will land on while it aims.
+            var risk = rollingFace && s.Junction != null ? s.OutlookOf(s.SwitchedTo) : null;
+            int aimAt = -1;
+            foreach (var e in r.enemies) if (e.hp > 0 && e.windup > 0) { aimAt = e.aimCar; break; }
+            float glow = 0.35f + 0.35f * Mathf.PingPong(Time.unscaledTime * 3, 1);
             foreach (var c in _chips)
             {
                 if (c.Car >= r.cars.Count) continue;
@@ -281,6 +288,16 @@ namespace Ironclad.Game
                 c.Rung.text = car.Out ? "<color=#C8321E>OUT</color>" : (_chipsTight ? "" : "Lv ") + (car.field + 1);
                 if (car.platingMax > 0) { float p = Mathf.Clamp01((float)(car.plating / car.platingMax)); c.Plate.rectTransform.anchorMax = new Vector2(Mathf.Max(0.03f, p), 1); c.Plate.color = car.Out ? Plates.Coral : Plates.Blue; }
                 c.Back.color = car.Out ? new Color(1f, 0.7f, 0.66f) : Color.white;
+                if ((aimAt >= 0 && Mathf.Abs(c.Car - aimAt) <= 1) || (risk != null && risk.AtRisk.Contains(c.Car))) c.Back.color = Color.Lerp(Color.white, Plates.Coral, glow);
+            }
+            // The Long Gun is aiming and the whistle is ready: the whistle calls for it, with its own sound.
+            bool call = rollingFace && aimAt >= 0 && s.WhistleReady;
+            if (call && !_whistleCalled) { Calliope.Play("cue", 0.9f); Footplate.Alarm(); }
+            _whistleCalled = call;
+            if (_whistle != null)
+            {
+                _whistle.transform.localScale = Vector3.one * (call ? 1 + 0.09f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 7)) : 1);
+                _whistle.image.color = call ? Color.Lerp(_whistleTint, Plates.Coral, Mathf.PingPong(Time.unscaledTime * 4, 1)) : _whistleTint;
             }
             float cool = s.WhistleEvery > 0 ? Mathf.Clamp01((float)(r.whistleIn / s.WhistleEvery)) : 0;
             _whistleFill.fillAmount = cool;
@@ -289,7 +306,7 @@ namespace Ironclad.Game
             if (hint != null) _hintText.text = hint;
             // Left alone at a station with AUTO on, the train takes the rarest card and rolls on.
             // The wait starts again at every touch and stands still while a wagon is being moved.
-            if (_shown == Face.Station && s.State.auto)
+            if (_shown == Face.Station && s.State.auto && !r.practice)
             {
                 var pointer = UnityEngine.InputSystem.Pointer.current;
                 if (_shuntFrom >= 0 || pointer != null && pointer.press.isPressed) _stationIdle = 0;
@@ -390,7 +407,7 @@ namespace Ironclad.Game
             if (_stationShownFor != r.mile * 2 + (r.offer.Count > 0 ? 1 : 0)) { _stationShownFor = r.mile * 2 + (r.offer.Count > 0 ? 1 : 0); panel.gameObject.AddComponent<SpringIn>(); }
             var p = panel.rectTransform;
             var ribbon = Plates.Nameboard("R", p, Plates.Gold); ribbon.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -6), new Vector2(760, 110));
-            var t = Plates.Lettering("T", ribbon.transform, "STATION  ·  MILE " + r.mile, 46, Color.white); t.rectTransform.Spread(); t.rectTransform.offsetMin = new Vector2(40, 24); t.rectTransform.offsetMax = new Vector2(-40, 0); t.Inked(2.5f);
+            var t = Plates.Lettering("T", ribbon.transform, r.practice ? "REMATCH  ·  MILE " + (r.mile + 1) : "STATION  ·  MILE " + r.mile, 46, Color.white); t.rectTransform.Spread(); t.rectTransform.offsetMin = new Vector2(40, 24); t.rectTransform.offsetMax = new Vector2(-40, 0); t.Inked(2.5f);
 
             if (r.offer.Count > 0)
             {
@@ -417,14 +434,45 @@ namespace Ironclad.Game
             }
 
             // The card is taken: recouple the wagons if wanted, then roll on.
-            var help = Plates.Lettering("S", p, _shuntFrom >= 0 ? "Now tap where it should go: under each wagon is what the move would change." : "Tap a wagon, then where it should go. Under each: what its neighbours give it. Raiders from behind reach the last wagon first.", 26, Plates.Dim, TextAnchor.MiddleCenter, false);
+            var help = Plates.Lettering("S", p, _shuntFrom >= 0 ? "Now tap where it should go: under each wagon is what the move would change." : r.practice ? "Practice, for nothing: the boss's mile again, with your train as it rolled in. Change something, then fight it." : "Tap a wagon, then where it should go. Under each: what its neighbours give it. Raiders from behind reach the last wagon first.", 26, Plates.Dim, TextAnchor.MiddleCenter, false);
             help.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -66), new Vector2(1400, 40));
             help.resizeTextForBestFit = true; help.resizeTextMinSize = 18; help.resizeTextMaxSize = 26; help.verticalOverflow = VerticalWrapMode.Truncate;      // one line: a second would land on the wagons
             TrainRow(p, new Vector2(0, -110), true);
-            SpareRow(p, new Vector2(0, -352));
+            if (r.practice) RematchPlan(p, -310); else SpareRow(p, new Vector2(0, -352));
             FormationButtons(p, new Vector2(-560, 44));
-            var go = Plates.Button("Go", p, "DEPART", Plates.Green, () => { if (S.Depart()) { Calliope.Play("dispatch", 0.8f); Footplate.Thud(); } }, 48);
+            var go = Plates.Button("Go", p, r.practice ? "FIGHT THE BOSS" : "DEPART", Plates.Green, () =>
+            {
+                bool practice = S.Practice; string ground = S.RematchGround;
+                if (S.Depart()) { Calliope.Play("dispatch", 0.8f); Footplate.Thud(); if (practice) PlayStats.Jot("Rematch.rolled", ("Rematch.ground", ground), ("Rematch.try", S.State.rematch.tries.ToString())); }
+            }, 48);
             ((RectTransform)go.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(460, 110));
+        }
+
+        /// <summary>A rematch's two suggestions under the train: the swap the lost run argues for (made in one tap), how to
+        /// take this boss, and the ground to meet it on (tap to change).</summary>
+        void RematchPlan(RectTransform p, float y)
+        {
+            var s = S; var r = s.Run;
+            var sw = s.RematchSwap;
+            var one = Plates.Lettering("Swap", p, "<b>1.</b> " + (sw != null ? sw.Why : "Tap two wagons to try them in another order."), 24, Plates.Ink, TextAnchor.MiddleLeft, false);
+            one.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(sw != null ? -170 : 0, y), new Vector2(sw != null ? 1060 : 1400, 62));
+            one.resizeTextForBestFit = true; one.resizeTextMinSize = 16; one.resizeTextMaxSize = 24;
+            if (sw != null)
+            {
+                var b = Plates.Button("DoSwap", p, "MAKE THE SWAP", Plates.Gold, () => { if (S.TakeRematchSwap()) { Calliope.Play("build", 0.7f); Footplate.Thud(); PlayStats.Jot("Rematch.swapped"); } _shuntFrom = -1; _dirty = true; }, 26);
+                ((RectTransform)b.transform).Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(540, y + 4), new Vector2(300, 70));
+            }
+            var two = Plates.Lettering("Plan", p, "<b>2.</b> " + Railroad.BossPlan(r.bossKind), 24, Plates.Ink, TextAnchor.MiddleLeft, false);
+            two.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y - 70), new Vector2(1400, 62));
+            two.resizeTextForBestFit = true; two.resizeTextMinSize = 16; two.resizeTextMaxSize = 24;
+            // The ground: the main line or one of the boss's grounds, tap to go round them.
+            var grounds = s.RematchGrounds; string at = s.RematchGround;
+            var gb = Plates.Button("Ground", p, "GROUND: " + Railroad.BranchName(Roster.Branch(at)).ToUpperInvariant() + "\n<size=18>tap to change</size>", Plates.Coral, () =>
+            {
+                var list = S.RematchGrounds; int k = list.IndexOf(S.RematchGround);
+                if (S.ChooseRematchGround(list[(k + 1) % list.Count])) { Calliope.Play("clang", 0.5f, 1.2f); Footplate.Tap(); }
+            }, 24);
+            ((RectTransform)gb.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(520, 44), new Vector2(340, 84));
         }
 
         /// <summary>The wagons as they are coupled, engine on the right: tap two to swap; ✕ uncouples.</summary>
@@ -499,6 +547,7 @@ namespace Ironclad.Game
         void BuildOver()
         {
             var s = S; var r = s.Run;
+            if (r.practice) { BuildRematchOver(); return; }
             var dim = Plates.Swatch("Dim", _face, new Color(0.14f, 0.07f, 0.04f, 0.5f)); dim.raycastTarget = true; dim.rectTransform.Flood();   // past the safe area, to the screen's edges
             // The card is 900 tall and its ribbon rises 50 above it: on a phone, once the home bar's inset is taken off, that
             // is more than the screen. A holder scales the whole card to fit and the card sits centred, ribbon and all.
@@ -546,7 +595,42 @@ namespace Ironclad.Game
             }
             // What the next run can open, and how far there is to go.
             var unbuilt = s.Unbuilt; var next = s.NextUnlock;
+            var tried = s.ExperimentResult;
+            // The tip comes with one thing to do about it: fight the boss again for practice, or try the swap on the next run.
+            var brief = s.Debrief;
+            string tipText = brief != null ? brief.Tip : ""; Action act = null; string actLabel = null; Color actColour = Plates.Blue;
+            if (brief != null && !r.retired)
+            {
+                if (s.CanRematch)
+                {
+                    actLabel = "REMATCH THE BOSS\n<size=20>free practice</size>"; actColour = Plates.Coral;
+                    act = () => { string boss = S.Run.bossKind; if (S.StartRematch()) { Calliope.Play("dispatch", 0.8f); Footplate.Thud(); IroncladGame.Instance.Save(true); PlayStats.Jot("Rematch.started", ("Boss.kind", boss)); } };
+                }
+                else
+                {
+                    var sw = s.ExperimentSwap;
+                    if (sw != null)
+                    {
+                        tipText = sw.Why; actLabel = "SWAP & RETRY";
+                        act = () => { string what = S.ExperimentSwap != null ? S.ExperimentSwap.Short : ""; if (S.TryExperiment()) { Calliope.Play("build", 0.8f); Footplate.Thud(); IroncladGame.Instance.Save(true); PlayStats.Jot("Experiment.started", ("Experiment.what", what)); } };
+                    }
+                }
+            }
+            float exX = act != null ? -150 : 0, exW = act != null ? 640 : 940;
+            if (tried != null && _triedJotted != r.time) { _triedJotted = r.time; PlayStats.Jot("Experiment.finished", ("Experiment.what", s.State.experiment.what), ("Experiment.miles", tried[0].Better.ToString())); }
             if (r.trial) { }
+            else if (tried != null)
+            {
+                // The experiment's run: how it went against the run before.
+                var hd = Plates.Lettering("ExH", p, "<color=#2F6FB0>YOUR EXPERIMENT:</color> " + s.State.experiment.what, 26, Plates.Ink, TextAnchor.MiddleCenter, false);
+                hd.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(exX, -404), new Vector2(exW, 34)); hd.resizeTextForBestFit = true; hd.resizeTextMinSize = 16; hd.resizeTextMaxSize = 26;
+                for (int i = 0; i < tried.Count; i++)
+                {
+                    var row = tried[i];
+                    var rl = Plates.Lettering("ExR", p, row.Label + ":  " + row.Before + "  then  " + Better(row.Now, row.Better), 26, Plates.Ink, TextAnchor.MiddleCenter, false);
+                    rl.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(exX, -442 - i * 34), new Vector2(exW, 32)); rl.resizeTextForBestFit = true; rl.resizeTextMinSize = 16; rl.resizeTextMaxSize = 26;
+                }
+            }
             else if (unbuilt.Count > 0) Plates.Lettering("N", p, "<color=#2E7D32>Unlocked: the " + unbuilt[0].Name + ". Build it in TRAIN</color>", 28, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -414), new Vector2(940, 40));
             else if (next != null)
             {
@@ -557,11 +641,19 @@ namespace Ironclad.Game
             }
 
             // One thing to try next time, and the whole story behind WHY?
-            var brief = s.Debrief;
             if (brief != null && !r.retired)
             {
-                var tip = Plates.Lettering("Tip", p, "<b>Try:</b> " + brief.Tip, 26, Plates.Ink, TextAnchor.MiddleCenter, false); tip.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -508), new Vector2(940, 70));
-                tip.resizeTextForBestFit = true; tip.resizeTextMinSize = 18; tip.resizeTextMaxSize = 26;
+                if (tried == null)
+                {
+                    var tip = Plates.Lettering("Tip", p, "<b>Try:</b> " + tipText, 26, Plates.Ink, TextAnchor.MiddleCenter, false);
+                    tip.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(act != null ? -150 : 0, -508), new Vector2(act != null ? 640 : 940, 70));
+                    tip.resizeTextForBestFit = true; tip.resizeTextMinSize = 18; tip.resizeTextMaxSize = 26;
+                }
+                if (act != null)
+                {
+                    var ab = Plates.Button("TryIt", p, actLabel, actColour, act, 26);
+                    ((RectTransform)ab.transform).Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(330, tried != null ? -436 : -508), new Vector2(300, 84));
+                }
                 var why = Plates.Button("Why", p, "WHY?", Plates.Blue, () => ShowDebrief(), 30);
                 ((RectTransform)why.transform).Pin(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-36, -84), new Vector2(170, 80));
             }
@@ -597,6 +689,45 @@ namespace Ironclad.Game
 
     public sealed partial class Cab
     {
+        static string Better(string now, int better) { return better > 0 ? "<color=#2E7D32>" + now + " (better)</color>" : better < 0 ? "<color=#C8321E>" + now + " (worse)</color>" : now; }
+
+        /// <summary>The end of a rematch: won or not, how it went against the last try, and AGAIN or DONE. Nothing is paid.</summary>
+        void BuildRematchOver()
+        {
+            var s = S; var r = s.Run; bool won = s.RematchWon;
+            var dim = Plates.Swatch("Dim", _face, new Color(0.14f, 0.07f, 0.04f, 0.5f)); dim.raycastTarget = true; dim.rectTransform.Flood();
+            var fit = Plates.Rect("Fit", _face); fit.Spread(); fit.gameObject.AddComponent<FitsInside>().Need = new Vector2(1040, 820);
+            var panel = Plates.Painted("Over", fit, "panel", Color.white, 60); panel.raycastTarget = true;
+            var p = panel.rectTransform; p.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -25), new Vector2(1040, 760));
+            if (_overShownFor != r.time) { _overShownFor = r.time; panel.gameObject.AddComponent<SpringIn>(); PlayStats.Jot("Rematch.finished", ("Rematch.won", won ? "1" : "0"), ("Rematch.try", s.State.rematch.tries.ToString())); if (won) { Calliope.Play("star", 0.8f); Footplate.Cheer(); } }
+            var ribbon = Plates.Nameboard("R", p, won ? Plates.Green : Plates.Coral); ribbon.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(700, 116));
+            var t = Plates.Lettering("T", ribbon.transform, won ? "BOSS BEATEN" : "NOT THIS TIME", 50, Color.white); t.rectTransform.Spread(); t.rectTransform.offsetMin = new Vector2(40, 24); t.rectTransform.offsetMax = new Vector2(-40, 0); t.Inked(2.5f);
+            Plates.Lettering("B", p, Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant(), 60, Plates.Ink).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -78), new Vector2(940, 76));
+            Plates.Lettering("Sub", p, "Rematch at mile " + r.mile + ", try " + s.State.rematch.tries + "  ·  practice: nothing paid, nothing lost", 26, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -156), new Vector2(940, 36));
+            // Before and now, side by side.
+            var rows = s.RematchResult;
+            var well = Plates.Painted("Well", p, "well", Color.white, 30); well.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -206), new Vector2(900, 236));
+            var w = well.rectTransform;
+            Plates.Lettering("H0", w, s.State.rematch.last.mile > 0 ? "AGAINST YOUR LAST TRY" : "AGAINST THE RUN YOU LOST", 22, Plates.Dim, TextAnchor.MiddleLeft).rectTransform.Pin(new Vector2(0, 1), new Vector2(0, 1), new Vector2(30, -14), new Vector2(420, 30));
+            Plates.Lettering("H1", w, "BEFORE", 22, Plates.Dim).rectTransform.Pin(new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(560, -14), new Vector2(220, 30));
+            Plates.Lettering("H2", w, "NOW", 22, Plates.Dim).rectTransform.Pin(new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(770, -14), new Vector2(220, 30));
+            for (int i = 0; i < rows.Count; i++)
+            {
+                float y = -58 - i * 56;
+                var row = rows[i];
+                Plates.Lettering("L", w, row.Label, 28, Plates.Ink, TextAnchor.MiddleLeft).rectTransform.Pin(new Vector2(0, 1), new Vector2(0, 1), new Vector2(30, y), new Vector2(420, 44));
+                var b = Plates.Lettering("Be", w, row.Before, 28, Plates.Dim); b.rectTransform.Pin(new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(560, y), new Vector2(220, 44)); b.resizeTextForBestFit = true; b.resizeTextMinSize = 16; b.resizeTextMaxSize = 28;
+                var n = Plates.Lettering("No", w, row.Now, 28, row.Better > 0 ? new Color(0.18f, 0.49f, 0.2f) : row.Better < 0 ? Plates.Red : Plates.Ink); n.rectTransform.Pin(new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(770, y), new Vector2(220, 44)); n.resizeTextForBestFit = true; n.resizeTextMinSize = 16; n.resizeTextMaxSize = 28;
+            }
+            string lesson = won ? "That worked. Your train stays coupled the way you fought it, ready for the real run." : "Change one thing and go again: the order of the wagons, or the ground the boss is met on.";
+            var ll = Plates.Lettering("Lesson", p, lesson, 26, Plates.Ink, TextAnchor.MiddleCenter, false); ll.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -470), new Vector2(940, 70));
+            ll.resizeTextForBestFit = true; ll.resizeTextMinSize = 18; ll.resizeTextMaxSize = 26;
+            var again = Plates.Button("Again", p, "AGAIN", Plates.Blue, () => { if (S.RematchAgain()) { Calliope.Play("dispatch", 0.8f); Footplate.Thud(); } }, 40);
+            ((RectTransform)again.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-250, 50), new Vector2(440, 120));
+            var done = Plates.Button("Done", p, "DONE", Plates.Green, () => { if (S.CloseRun()) { Calliope.Play("claim", 0.7f); IroncladGame.Instance.Save(true); } }, 44);
+            ((RectTransform)done.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(250, 50), new Vector2(440, 120));
+        }
+
         /// <summary>The breakdown of the run: each gun's share, what went first, the worst raiders and the tip.</summary>
         void ShowDebrief()
         {

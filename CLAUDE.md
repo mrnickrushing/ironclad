@@ -71,6 +71,13 @@ class and method names in the binary, so pick names of this game's own (railroad
   tracks `dealt`, `hurtBy`, `firstOut`); `PurchasePreview` (the shop's before/after card); `NextGoal` on the depot and
   the UNLOCKED card (`NewlyUnlocked`, `Celebrated`); the Fireman's Pack timing test (`StarterVariant` by `cohort`).
   Daily tasks are drawn from a bigger pool by a per-day shuffle (`TasksFor`, kept in `taskIds`). With AUTO on, `Cab.UpdateOver` collects a finished run after a countdown.
+- Trying again (`Core/Railroad.Practice.cs`, tests `TryAgainTests`, design in `docs/DESIGN.md` "Learning from a lost run"):
+  the boss rematch (`CanRematch`, `StartRematch`, `RematchAgain`, `State.rematch`, `run.practice`: pays and counts nothing,
+  `FinishMile` ends it, no revive or AUTO collect; `NoteBossMile` snapshots fields/scrip/ground on entering a boss mile)
+  and the debrief experiment (`ExperimentSwap`, `TryExperiment`, `State.experiment`, `ExperimentResult`). UI:
+  `Cab.Run.cs` (`RematchPlan`, `BuildRematchOver`, the tip's button). Junction outlooks `Railroad.OutlookOf` (note in the
+  junction box, chips glow); freight countdown `run.freightLeft`/`Freight` event; boss tells `Consist.TellBosses`, whistle
+  call sound `Steamworks` "cue".
 - Depth: four bosses take turns by station (`Railroad.BossKind`, `Roster.Bosses`): the Baron's Carriage; the Convoy (three
   `escort` war wagons, takes 75% less while they live); the Long Gun (marks a wagon, `Warning` event and a red filling
   ring, fires on it and its neighbours after `Windup`; the whistle spoils it, `Spoiled`); the Mending Wagon (heals
@@ -78,7 +85,7 @@ class and method names in the binary, so pick names of this game's own (railroad
   `Roster.Branches`, `RouteDef.Branches`, `Railroad.Throw`, `TakeBranch`; `run.junction`/`switchTo`/`leg`, the branch
   ridden is `boostKind`/`boostMiles`, `Railroad.OnBranch`, `MileLength`; what each branch paid over the main line is booked in
   `run.branchSteel`/`branchScrip`/`rode` and shown at the end as `RoutePaid` (under the steel) and `RouteStory` (WHY?)): main line, cutting, trestle, grade, water stop,
-  telegraph, freight, gulch, fitters' camp; on mile 9 of each leg the boss's ground (`Roster.ArenaMile`, `BranchDef.Arena`,
+  telegraph, freight (full steam in `FreightSeconds` hauls it: +1 field level), repair spur, gulch, fitters' camp; on mile 9 of each leg the boss's ground (`Roster.ArenaMile`, `BranchDef.Arena`,
   `Railroad.Arena`: box canyon, river ford, dry lake duel). First runs: `SlowMo.Hold` at the first junction, `Cab.HandTarget`
   points at the lever and then the fire door. Boards `ironclad.board.fireman` (`State.bestChain`) and
   `ironclad.board.gulch` (`State.gulchMiles`); firebox sound `Calliope.TickBoiler` and haptics `Haptics.Rigid/Soft/Heavy/Warning/Tick`. The firebox (`Core/Railroad.Boiler.cs`: `Stoke`, `Needle`, `BoilerRate` on every
