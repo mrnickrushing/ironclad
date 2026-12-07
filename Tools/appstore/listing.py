@@ -54,13 +54,13 @@ class Page:
         self.api.patch("/v1/apps", "apps", self.app, {"contentRightsDeclaration": self.spec["contentRightsDeclaration"]})
 
     def app_text(self):
-        words = {"subtitle": self.spec["subtitle"], "privacyPolicyUrl": self.spec["privacyPolicyUrl"]}
+        words = {"name": self.spec["name"], "subtitle": self.spec["subtitle"], "privacyPolicyUrl": self.spec["privacyPolicyUrl"]}
         texts = self.api.all("/v1/appInfos/%s/appInfoLocalizations" % self.info["id"])
         mine = next((t for t in texts if t["attributes"]["locale"] == self.spec["locale"]), None)
         if mine:
             self.api.patch("/v1/appInfoLocalizations", "appInfoLocalizations", mine["id"], words)
         else:
-            self.api.post("/v1/appInfoLocalizations", "appInfoLocalizations", dict(words, locale=self.spec["locale"], name=self.spec["name"]),
+            self.api.post("/v1/appInfoLocalizations", "appInfoLocalizations", dict(words, locale=self.spec["locale"]),
                           {"appInfo": {"type": "appInfos", "id": self.info["id"]}})
         print("  subtitle: " + self.spec["subtitle"])
 
