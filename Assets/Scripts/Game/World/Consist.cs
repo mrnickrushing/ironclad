@@ -836,6 +836,15 @@ namespace Ironclad.Game
                     Man(body, e.id, 1.5f, "drive", striders).localPosition = new Vector3(0, 2.45f - Hip * 1.5f, 2.0f);
                     v.Height = 5f; v.Bob = 0.3f;
                     break;
+                case "baron":       // the Baron himself: a black armoured engine with a siege gun on its back, his red flag over it
+                    {
+                        Lineside.Along("loco_c", body, 9f, false, new Color(0.32f, 0.3f, 0.34f)).localRotation = Quaternion.Euler(0, -90, 0);
+                        var gun = Lineside.Along("ship_cannon", body, 4.2f, false, new Color(0.45f, 0.42f, 0.4f)); gun.localPosition = new Vector3(0, 3.1f, -1.2f); gun.localRotation = Quaternion.Euler(0, 180, 0);
+                        Lineside.Tall("flag", body, 5.5f, new Color(1.4f, 0.25f, 0.2f)).localPosition = new Vector3(0, 4.2f, -3.2f);
+                        Man(body, e.id, 1.7f, "drive", striders).localPosition = new Vector3(0, 2.6f - Hip * 1.7f, -2.4f);       // the Baron at the cab
+                        v.Height = 8.5f; v.Bob = 0.15f;
+                    }
+                    break;
                 default:    // the Baron's carriage
                     Lineside.Along("carriage", body, 8f, false, new Color(0.85f, 0.72f, 0.72f)).localRotation = Quaternion.Euler(0, -90, 0);
                     Lineside.Tall("flag", body, 5f, new Color(1.3f, 0.4f, 0.4f)).localPosition = new Vector3(0, 3.6f, -1.5f);
@@ -1370,6 +1379,28 @@ namespace Ironclad.Game
             v.Root.SetParent(stage, false);
             BuildCar(v, type);
             if (v.Gun != null) v.Gun.localRotation = Quaternion.Euler(0, v.AimOffset, 0);
+            return _icons[iconKey] = Snap(stage);
+        }
+
+        /// <summary>A raider's picture, for the Wanted board.</summary>
+        public Sprite FoeIcon(string kind)
+        {
+            Sprite sp;
+            string iconKey = "foe:" + kind;
+            if (_icons.TryGetValue(iconKey, out sp)) return sp;
+            if (Roster.Enemy(kind) == null) return null;
+            var stage = new GameObject("IconStage").transform;
+            stage.position = new Vector3(0, -900, 0);
+            var v = BuildFoe(new EnemyState { id = 7, kind = kind });
+            v.Root.SetParent(stage, false); v.Root.localPosition = Vector3.zero; v.Root.localRotation = Quaternion.Euler(0, 90, 0);
+            foreach (var t in new[] { v.Bar, v.Shadow, v.Threat, v.Shield, v.Elite }) if (t != null) t.gameObject.SetActive(false);
+            return _icons[iconKey] = Snap(stage);
+        }
+
+        /// <summary>Renders what stands on the stage to a small picture, then clears the stage away.</summary>
+        static Sprite Snap(Transform stage)
+        {
+            Sprite sp;
             var b = new Bounds(stage.position, Vector3.zero); bool any = false;
             foreach (var r in stage.GetComponentsInChildren<Renderer>()) { if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
             var camGo = new GameObject("IconCam"); camGo.transform.SetParent(stage, false);
@@ -1392,7 +1423,7 @@ namespace Ironclad.Game
             RenderTexture.active = prev; cam.targetTexture = null; RenderTexture.ReleaseTemporary(rt);
             DestroyImmediate(stage.gameObject);
             sp = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100);
-            return _icons[iconKey] = sp;
+            return sp;
         }
 
         /// <summary>Where a car is, for the interface (signs over wagons).</summary>

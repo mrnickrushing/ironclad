@@ -314,13 +314,13 @@ namespace Ironclad.Game
             if (_lineText.gameObject.activeSelf != say) _lineText.gameObject.SetActive(say);
             if (_mileFill.transform.parent.gameObject.activeSelf != rollingFace) _mileFill.transform.parent.gameObject.SetActive(rollingFace);
             _hint.anchoredPosition = new Vector2(0, say ? -188 : -154);
-            if (r.practice) _lineText.text = "<color=#9FE3FF>REMATCH  ·  PRACTICE</color>  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>";
-            else if (r.trial) _lineText.text = "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "") + (s.BossMile ? "  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "");
+            if (r.practice) _lineText.text = "<color=#9FE3FF>REMATCH  ·  PRACTICE</color>  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile, r.route)).Name.ToUpperInvariant() + "</color>";
+            else if (r.trial) _lineText.text = "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "") + (s.BossMile ? "  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile, r.route)).Name.ToUpperInvariant() + "</color>" : "");
             else
             {
                 var br = s.OnBranch;
                 _lineText.text = (br != null && br.Id != Roster.MainLine ? "<color=#FFD36A>" + br.Name + "</color>" + (s.BossMile || gift ? "  ·  " : "") : "")
-                    + (s.BossMile ? "<color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant() + "</color>" : "")
+                    + (s.BossMile ? "<color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile, r.route)).Name.ToUpperInvariant() + "</color>" : "")
                     + (gift && !s.BossMile ? "<color=#FF8A80>A PRESENT ON BOARD</color>: deliver it at mile " + Railroad.PresentMile : "");
             }
             UpdateJunction();
@@ -774,7 +774,7 @@ namespace Ironclad.Game
             if (_overShownFor != r.time) { _overShownFor = r.time; panel.gameObject.AddComponent<SpringIn>(); PlayStats.Jot("Rematch.finished", ("Rematch.won", won ? "1" : "0"), ("Rematch.try", s.State.rematch.tries.ToString())); if (won) { Calliope.Play("star", 0.8f); Footplate.Cheer(); } }
             var ribbon = Plates.Nameboard("R", p, won ? Plates.Green : Plates.Coral); ribbon.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(700, 116));
             var t = Plates.Lettering("T", ribbon.transform, won ? "BOSS BEATEN" : "NOT THIS TIME", 50, Color.white); t.rectTransform.Spread(); t.rectTransform.offsetMin = new Vector2(40, 24); t.rectTransform.offsetMax = new Vector2(-40, 0); t.Inked(2.5f);
-            Plates.Lettering("B", p, Roster.Enemy(Railroad.BossKind(r.mile)).Name.ToUpperInvariant(), 60, Plates.Ink).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -78), new Vector2(940, 76));
+            Plates.Lettering("B", p, Roster.Enemy(Railroad.BossKind(r.mile, r.route)).Name.ToUpperInvariant(), 60, Plates.Ink).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -78), new Vector2(940, 76));
             Plates.Lettering("Sub", p, "Rematch at mile " + r.mile + ", try " + s.State.rematch.tries + "  ·  practice: nothing paid, nothing lost", 26, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -156), new Vector2(940, 36));
             // Before and now, side by side.
             var rows = s.RematchResult;
