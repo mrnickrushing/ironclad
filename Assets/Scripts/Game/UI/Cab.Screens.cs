@@ -147,12 +147,17 @@ namespace Ironclad.Game
             var s = S;
             var frame = Frame("WORKSHOP"); BulkSwitch(frame);
             float y = 0;
+            // One buy marked as the best: the cheapest of the upgrades every train fights with (damage, rate, hull).
+            string bestBuy = null; double bestCost = double.MaxValue;
+            foreach (var core in new[] { "power", "rate", "hull" })
+                if (Roster.Upgrades.Exists(u => u.Id == core) && !s.UpgradeMaxed(core) && s.UpgradeCost(core) < bestCost) { bestCost = s.UpgradeCost(core); bestBuy = core; }
             foreach (var u in Roster.Upgrades)
             {
                 var id = u.Id; bool max = s.UpgradeMaxed(id); int levels; double cost = s.UpgradeCostN(id, BulkN, out levels); bool can = s.State.steel >= cost;
+                bool best = id == bestBuy;
                 y = Entry(y, Plates.Ic(id == "slots" ? "box" : id == "speed" ? "bolt" : id == "whistle" ? "bell" : id == "scrip" || id == "start" ? "coins" : id == "steel" ? "sack" : id == "hull" || id == "plate" || id == "mend" ? "wrench" : "target"), Plates.Ink,
-                    u.Name + "  <size=24><color=#7A5A40>level " + s.UpgradeLevel(id) + "</color></size>", (u.Blurb + ".  " + UpgradeNow(s, u)).TrimEnd(),
-                    max ? null : Price(cost, levels), Plates.Green, max || !can ? null : (Action)(() => { if (S.BuyUpgrades(id, BulkN) > 0) { Calliope.Play("build", 0.6f); Footplate.Tap(); } }), max ? "MAX" : null);
+                    u.Name + "  <size=24><color=#7A5A40>level " + s.UpgradeLevel(id) + "</color>" + (best ? "  <color=#2E7D32>BEST BUY</color>" : "") + "</size>", (u.Blurb + ".  " + UpgradeNow(s, u)).TrimEnd(),
+                    max ? null : Price(cost, levels), Plates.Green, max || !can ? null : (Action)(() => { if (S.BuyUpgrades(id, BulkN) > 0) { Calliope.Play("build", 0.6f); Footplate.Tap(); } }), max ? "MAX" : null, best && can);
             }
             y = Heading(y, "THE BARON'S SEALS: you have " + s.State.seals + ". One from every carriage you bring down.");
             foreach (var d in Roster.Perks)

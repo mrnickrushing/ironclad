@@ -205,6 +205,45 @@ namespace Ironclad.Game
             Confirm("END THE RUN?", "The train stops here. You keep the steel earned so far: " + Readout.Count(S.RunSteel) + ".", "END RUN", Plates.Coral, () => { S.Retire(); IroncladGame.Instance.Save(); }, "KEEP GOING");
         }
 
+        // ---- a boss rides in: its name across the screen, a moment of slow time, a punch and a bell ----
+
+        RectTransform _bossCard; CanvasGroup _bossFade; float _bossAge = -1; long _bossFor = -1;
+        const float BossHold = 2.4f;
+
+        void UpdateBossIntro(RunState r, EnemyState boss)
+        {
+            long key = r.practice ? -2 : r.route * 100000L + r.mile;
+            if (boss != null && key != _bossFor && _shown == Face.Run && !CardUp)
+            {
+                _bossFor = key;
+                var d = Roster.Enemy(boss.kind);
+                if (_bossCard != null) Destroy(_bossCard.gameObject);
+                var board = Plates.Nameboard("BossIntro", _fxLayer, Plates.Coral);
+                _bossCard = board.rectTransform; _bossCard.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 90), new Vector2(1180, 150));
+                board.raycastTarget = false;
+                _bossFade = board.gameObject.AddComponent<CanvasGroup>(); _bossFade.blocksRaycasts = false;
+                var name = Plates.Lettering("N", _bossCard, d.Name.ToUpperInvariant(), 64, Color.white); name.rectTransform.Spread(); name.rectTransform.offsetMin = new Vector2(90, 30); name.rectTransform.offsetMax = new Vector2(-90, 0);
+                name.resizeTextForBestFit = true; name.resizeTextMinSize = 34; name.resizeTextMaxSize = 64; name.Inked(3f);
+                if (d.Hint != null)
+                {
+                    var how = Plates.Lettering("H", _bossCard, d.Hint, 26, new Color(1f, 0.93f, 0.75f), TextAnchor.MiddleCenter, false);
+                    how.rectTransform.Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(1100, 56)); how.resizeTextForBestFit = true; how.resizeTextMinSize = 18; how.resizeTextMaxSize = 26; how.Inked(2f);
+                }
+                _bossAge = 0;
+                SlowMo.Hit(0.6f, 0.35f);
+                if (TrackCamera.Instance != null) { TrackCamera.Instance.Punch(0.12f); TrackCamera.Instance.Shake(0.5f); }
+                Calliope.Play("clang", 0.9f, 0.7f); Calliope.Play("boom", 0.6f, 0.6f); Footplate.Thud();
+            }
+            if (_bossCard == null || _bossAge < 0) return;
+            _bossAge += Time.unscaledDeltaTime;
+            // In with a slam (big and sliding down), hold, then away.
+            float t = _bossAge, inT = Mathf.Clamp01(t / 0.22f);
+            float scale = Mathf.LerpUnclamped(1.6f, 1f, 1f - (1f - inT) * (1f - inT));
+            _bossCard.localScale = Vector3.one * scale;
+            _bossFade.alpha = t < 0.22f ? inT : t > BossHold ? Mathf.Clamp01(1f - (t - BossHold) / 0.4f) : 1f;
+            if (t > BossHold + 0.4f || _shown != Face.Run) { Destroy(_bossCard.gameObject); _bossCard = null; _bossAge = -1; }
+        }
+
         static string EliteHint(Elite e)
         {
             switch (e)
@@ -265,6 +304,7 @@ namespace Ironclad.Game
             // On the Baron's mile the bar under the ribbon is his carriage's health; otherwise how far through the mile.
             EnemyState boss = null; foreach (var e in r.enemies) if (e.hp > 0 && Roster.Enemy(e.kind).Boss) { boss = e; break; }
             float bar = boss != null ? (float)(boss.hp / boss.hpMax) : (float)(r.mileTime / s.MileLength);
+            UpdateBossIntro(r, boss);
             _mileFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp(bar, 0.02f, 1), 1);
             _mileFill.color = boss != null ? Plates.Coral : Plates.Gold;
             bool rollingFace = _shown == Face.Run;

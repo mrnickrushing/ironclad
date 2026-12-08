@@ -852,7 +852,7 @@ namespace Ironclad.Game
             }
             var kd = Roster.Enemy(e.kind);
             bool big = kd.Boss || e.kind == "warwagon";
-            float size = (big ? 1.15f : 1.5f) * (e.elite > 0 ? 1.22f : 1f);     // an elite stands a head taller than the rest
+            float size = (big ? 1.15f : 1.7f) * (e.elite > 0 ? 1.22f : 1f);     // riders a size up to read on a phone; an elite a head taller still
             body.localScale = Vector3.one * size; v.Height *= size; v.Body = body; v.Size = size;
             if (e.elite > 0)
             {
