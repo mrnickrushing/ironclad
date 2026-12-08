@@ -1199,7 +1199,7 @@ namespace Ironclad.Game
                         float f = Mathf.Clamp01((float)(e.hp / e.hpMax));
                         v.Spread.localScale = new Vector3(f * 0.94f, 0.66f, 1); v.Spread.localPosition = new Vector3(-(1 - f) * 0.47f, 0, -0.01f);
                     }
-                    if (rolling && moving && Random.value < dt * 5 * v.Bob) Cinders.Smoke(v.At + new Vector3(0, 0.2f, 0), new Color(0.75f, 0.66f, 0.5f, 0.45f), 0.9f, new Vector3(-_speed * 0.3f, 1.2f, 0));
+                    if (rolling && moving && Random.value < dt * 5 * v.Bob) Cinders.Smoke(v.At + new Vector3(0, 0.2f, 0), new Color(_kick.r, _kick.g, _kick.b, Mathf.Max(0.45f, _kick.a)), 0.9f, new Vector3(-_speed * 0.3f, 1.2f, 0));      // the ground's own dust: red earth, salt, snow
                 }
             foreach (var kv in _foeViews) if (kv.Value.Seen == 0) _gone.Add(kv.Key);
             foreach (int id in _gone) { Destroy(_foeViews[id].Root.gameObject); _foeViews.Remove(id); }
