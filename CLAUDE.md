@@ -104,7 +104,8 @@ class and method names in the binary, so pick names of this game's own (railroad
   tier for good; `State.wanted`/`posters`; portraits `Consist.FoeIcon`; tests `WantedTests`). The Baron's Ironclad
   (`baron`): on Black Canyon every `BaronEvery` miles (`BossKind(mile, route)`), escort-shielded with a broadside
   windup, `BaronSeals` more seals. A boss rides in with a nameboard (`Cab.UpdateBossIntro`). Cards show a glyph (`CardDef.Icon`, or painted art at `Resources/UI/Cards/<id>.png` if added),
-  a rarity glow and the wagons they help (`Cab.CardFace`). Wagons look heavier at levels 10/25/50 (`CarTier`,
+  a rarity glow and the wagons they help (`Cab.CardFace`). Each wagon kind wears its colour on a band along the sill under any theme (`Consist.RoleColour`,
+  `RoleBand`). Wagons look heavier at levels 10/25/50 (`CarTier`,
   `Consist.Heavier`); guns kick, mortars dip, supply cars pulse, fitters spark; wagons scorch as plating runs down and
   say FIXED when patched; raiders stand on soft shadows with rings when striking; landmarks pass at miles 3 and 7 of
   each leg (`Consist.BuildLandmark`, kept within 15 m of the line or the camera can't see them).

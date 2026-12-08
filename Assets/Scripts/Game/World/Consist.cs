@@ -290,7 +290,8 @@ namespace Ironclad.Game
                     float unit = 1f / Mathf.Max(0.0001f, b.size.y);
                     for (int i = 0; i < t.CoverCount; i++)
                     {
-                        float z = (3.9f + 58f * Mathf.Pow(R(0, 1), 1.7f)) * (rnd.Next(2) == 0 ? -1 : 1);
+                        // Only where the camera looks (about 30 m either side of the line): past that it was never seen.
+                        float z = (3.9f + 30f * Mathf.Pow(R(0, 1), 1.5f)) * (rnd.Next(2) == 0 ? -1 : 1);
                         _cover.Add(new Tuft { X = R(-Span, Span), Z = z, Turn = Quaternion.Euler(0, R(0, 360), 0), Size = (stones ? R(0.12f, 0.4f) : R(0.45f, 1.05f)) * unit });      // pebbles on the dry lines
                     }
                 }
@@ -328,7 +329,7 @@ namespace Ironclad.Game
                 string id = t.Near[rnd.Next(t.Near.Length)];
                 var p = id.StartsWith("rock") ? Lineside.Tall(id, _country, R(0.5f, 1.3f), t.Rock) : Plantish(id) ? Lineside.Tall(id, _country, R(0.5f, 1.3f), t.Plant) : Lineside.Tall(id, _country, R(0.5f, 1.3f));
                 // Thicker by the line, thinning out into the open.
-                float z = i % 3 == 0 ? R(4.2f, 12) : R(5, 46);
+                float z = i % 3 == 0 ? R(4.2f, 12) : R(5, 32);
                 Pin(p, R(-Span, Span), z * (rnd.Next(2) == 0 ? -1 : 1), R(0, 360));
             }
             for (int i = 0; i < 70; i++)
@@ -336,7 +337,9 @@ namespace Ironclad.Game
                 string id = t.Far[rnd.Next(t.Far.Length)];
                 float h = id.StartsWith("tree") ? R(7, 12) : id == "windmill" ? 13 : id == "cliff" ? R(9, 17) : id == "rock_c" || id == "rock_e" ? R(5, 13) : id.StartsWith("cactus") ? R(4, 7) : R(2.5f, 6);
                 var p = id.StartsWith("rock") ? Lineside.Tall(id, _country, h, t.Rock) : Plantish(id) ? Lineside.Tall(id, _country, h, t.Plant) : Lineside.Tall(id, _country, h);
-                float z = rnd.Next(5) == 0 ? -R(40, 56) : R(24, 150);      // few on the camera's side, where they would hide the fight
+                // A wall of tall things along the top of the view, just behind where the far bank's raiders ride in (the
+                // camera sees about 33 m across the line); none on the camera's side, where they would hide the fight.
+                float z = R(31, 46);
                 Pin(p, R(-Span, Span), z, R(0, 360));
             }
         }
@@ -670,11 +673,52 @@ namespace Ironclad.Game
                         mr.sharedMaterial = Paints.Dye(baseTint * wear, m.HasProperty("_HueShift") ? m.GetFloat("_HueShift") : 0);
                     }
             }
+            if (type != "engine" && v.Body != null) RoleBand(v, type);
             int tier = type != "engine" && S != null ? S.CarTier(type) : 0;
             if (tier > 0) Heavier(v, tier);
             var lit = Roster.Skin(skin) ?? Roster.Skins[0];
             if (Winter || lit.Lanterns) Garland(v, lit.Lanterns);
             if (type == "engine" && Winter && v.Root.parent == _train) Present(v);
+        }
+
+        /// <summary>Each kind of wagon's colour, painted along its sill under any theme, so a train of one livery still
+        /// reads wagon by wagon from the camera: brass guns, red cannon, green sharpshooters, blue arcs and armour.</summary>
+        public static Color RoleColour(string type)
+        {
+            switch (type)
+            {
+                case "gatling": return new Color(1f, 0.78f, 0.22f);
+                case "cannon": return new Color(0.95f, 0.32f, 0.18f);
+                case "mortar": return new Color(0.62f, 0.16f, 0.14f);
+                case "rifle": return new Color(0.35f, 0.82f, 0.32f);
+                case "supply": return new Color(1f, 0.58f, 0.12f);
+                case "armour": return new Color(0.42f, 0.58f, 0.92f);
+                case "flame": return new Color(1f, 0.42f, 0.05f);
+                case "repair": return new Color(0.85f, 0.95f, 0.85f);
+                case "dynamo": return new Color(0.3f, 0.9f, 1f);
+                default: return new Color(0.8f, 0.8f, 0.8f);
+            }
+        }
+
+        void RoleBand(CarView v, string type)
+        {
+            var b = new Bounds(); bool any = false;
+            foreach (var r in v.Body.GetComponentsInChildren<Renderer>()) { if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
+            if (!any) return;
+            var c = b.center - v.Root.position; var e = b.extents; var col = RoleColour(type);
+            Lineside.Built("Band", v.Root, mb =>
+            {
+                mb.Flat();
+                float y = Mathf.Max(0.75f, c.y - e.y * 0.15f);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    mb.Box(new Vector3(c.x, y, c.z + side * (e.z + 0.07f)), new Vector3(e.x * 1.9f, 0.42f, 0.07f), col);
+                    // a stencilled square at each end, like a railway's own marking
+                    foreach (float end in new[] { -1f, 1f }) mb.Box(new Vector3(c.x + end * e.x * 0.8f, y + 0.5f, c.z + side * (e.z + 0.08f)), new Vector3(0.5f, 0.5f, 0.06f), col);
+                }
+                // and a cap on each end of the wagon, which the camera sees from above
+                foreach (float end in new[] { -1f, 1f }) mb.Box(new Vector3(c.x + end * (e.x + 0.05f), y, c.z), new Vector3(0.08f, 0.42f, e.z * 2 + 0.14f), col);
+            });
         }
 
         /// <summary>A wagon levelled up looks it: riveted side plates (level 10), brass bands and a bigger gun (25), a
