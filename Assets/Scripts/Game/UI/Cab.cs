@@ -80,7 +80,7 @@ namespace Ironclad.Game
                 if (changed && _screen != Page.None && want != Face.Depot) CloseScreen();
                 if (changed && CardUp) CloseCard();      // a card belongs to the face it was opened over
                 Plates.Clear(_face);
-                _chips.Clear(); _departButton = null; _workshopButton = null; _whistle = null;
+                _chips.Clear(); _departButton = null; _workshopButton = null; _trainButton = null; _whistle = null;
                 _tubeFill = null; _junctionTime = null; _strip = null; _stripFill = null;
                 switch (want)
                 {
@@ -124,7 +124,20 @@ namespace Ironclad.Game
 
         // ---- the first steps: a welcome, then a hand that points at the next thing to press ----
 
-        RectTransform _handLayer, _hand, _departButton, _workshopButton;
+        RectTransform _handLayer, _hand, _departButton, _workshopButton, _trainButton, _firstBuild;
+
+        /// <summary>The second wagon, once its plans are found and the steel is there: the biggest step up a new train
+        /// can take, so the hand leads to it before any workshop upgrade (null: built already, or not yet affordable).</summary>
+        CarDef FirstBuild
+        {
+            get
+            {
+                var s = S;
+                if (s.State.cars.Count > 2 || s.State.run != null) return null;
+                foreach (var d in s.Unbuilt) if (s.State.steel >= d.Steel) return d;
+                return null;
+            }
+        }
 
         void Welcome()
         {
@@ -139,7 +152,9 @@ namespace Ironclad.Game
         RectTransform HandTarget()
         {
             var s = S; var r = s.Run;
-            if (CardUp || ScreenOpen) return null;
+            if (CardUp) return null;
+            if (ScreenOpen) return _screen == Page.Train && _firstBuild != null && FirstBuild != null ? _firstBuild : null;
+            if (_shown == Face.Depot && FirstBuild != null && _trainButton != null) return _trainButton;
             // The line and the firebox, for a new player: the first junction's lever, then the fire door.
             if (_shown == Face.Run && r != null && s.State.runs < 3 && !r.trial)
             {

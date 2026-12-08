@@ -9,10 +9,60 @@ namespace Ironclad.Game
     /// pixels across (the HUD stays at full sharpness); if frames keep missing the target it eases the 3D resolution
     /// down in small notches, and lets it back up after a long stretch of easy frames. Battery saver caps it at 30 fps.
     /// The Editor is left alone.
+    /// Detail: the full picture (4096 shadows to the horizon, soft edges, ambient occlusion, 4x MSAA) is for phones
+    /// that hold 60 with it. Light detail draws the shadows only as far as the camera sees, at 2048 with hard edges,
+    /// without ambient occlusion and at 2x MSAA. Android starts on light (mid-range phones ran at 15 to 23 fps on full);
+    /// Settings changes it either way.
     /// </summary>
     public sealed class SteamGovernor : MonoBehaviour
     {
-        const string SaverPref = "ironclad.battery_saver";
+        const string SaverPref = "ironclad.battery_saver", DetailPref = "ironclad.detail";
+        const int LightShadowMap = 2048, LightMsaa = 2;
+        const float LightShadowDistance = 240f;     // the camera's farthest view (190 m back, 47 degrees down) and a margin
+
+        /// <summary>Light detail: on by default on Android, until the player chooses.</summary>
+        public static bool LightDetail
+        {
+            get { int v = PlayerPrefs.GetInt(DetailPref, 0); return v == 0 ? Application.platform == RuntimePlatform.Android : v == 2; }
+            set { PlayerPrefs.SetInt(DetailPref, value ? 2 : 1); PlayerPrefs.Save(); ApplyDetail(); }
+        }
+
+        // The full picture as the project ships it, read once, so light detail can be turned off again.
+        static bool _readFull;
+        static int _fullMsaa, _fullShadowMap, _fullCascades;
+        static float _fullShadowDistance;
+
+        /// <summary>Sets the pipeline to full or light detail. Never in the Editor, where it would rewrite the asset.</summary>
+        public static void ApplyDetail()
+        {
+            if (Application.isEditor) return;
+            ApplyDetailTo(GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset, LightDetail);
+        }
+
+        /// <summary>The settings themselves (the Editor can try them on a copy).</summary>
+        public static void ApplyDetailTo(UniversalRenderPipelineAsset urp, bool light)
+        {
+            if (urp == null) return;
+            if (!_readFull)
+            {
+                _readFull = true;
+                _fullMsaa = urp.msaaSampleCount; _fullShadowMap = urp.mainLightShadowmapResolution;
+                _fullCascades = urp.shadowCascadeCount; _fullShadowDistance = urp.shadowDistance;
+            }
+            urp.msaaSampleCount = light ? Mathf.Min(LightMsaa, _fullMsaa) : _fullMsaa;
+            urp.mainLightShadowmapResolution = light ? Mathf.Min(LightShadowMap, _fullShadowMap) : _fullShadowMap;
+            urp.shadowCascadeCount = light ? 1 : _fullCascades;
+            urp.shadowDistance = light ? Mathf.Min(LightShadowDistance, _fullShadowDistance) : _fullShadowDistance;
+            foreach (var data in urp.rendererDataList)
+            {
+                if (data == null) continue;
+                foreach (var feature in data.rendererFeatures)
+                    if (feature != null && feature.GetType().Name == "ScreenSpaceAmbientOcclusion") feature.SetActive(!light);
+            }
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if (l.type == LightType.Directional && l.shadows != LightShadows.None) l.shadows = light ? LightShadows.Hard : LightShadows.Soft;
+        }
+
         const float LowestScale = 0.6f, Notch = 0.05f, Window = 0.5f;
         const float TargetWidth = 2000f, LateBy = 1.12f, EasyWithin = 1.03f, LateSeconds = 2f, EasySeconds = 20f;
 
@@ -34,6 +84,7 @@ namespace Ironclad.Game
         {
             SetPace();
             if (Application.isEditor) { enabled = false; return; }
+            ApplyDetail();
             float longest = Mathf.Max(1, Mathf.Max(Screen.width, Screen.height));
             _best = Mathf.Clamp(TargetWidth / longest, LowestScale, 1f);
             Apply(_best);

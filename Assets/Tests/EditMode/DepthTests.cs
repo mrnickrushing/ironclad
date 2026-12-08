@@ -47,7 +47,7 @@ namespace Ironclad.Tests
         public void TheConvoyRidesWithItsEscortAndIsShieldedByIt()
         {
             var s = Quiet("gatling");
-            s.Run.mile = 20; s.Run.mileTime = 2.5;
+            s.Run.mile = 20; s.Run.mileTime = 2.5; s.Run.startBest = 30;      // a train that has been past it before
             s.Tick(0.1);
             Assert.AreEqual("convoy", s.Run.bossKind);
             Assert.AreEqual(3, s.Run.enemies.Count(e => e.escort && e.kind == "warwagon"));
@@ -63,6 +63,38 @@ namespace Ironclad.Tests
             double alone = Lost(false), guarded = Lost(true);
             Assert.Greater(alone, 0);
             Assert.AreEqual(alone * 0.25, guarded, alone * 0.05, "three quarters of the damage is turned while the escort lives");
+        }
+
+        [Test]
+        public void AFirstLineBossNotYetPassedRidesLighterAndItsEscortIsShotFirst()
+        {
+            Ironclad.Core.EnemyState Boss(int startBest, out int escorts)
+            {
+                var t = Quiet("gatling");
+                t.Run.mile = 20; t.Run.mileTime = 2.5; t.Run.startBest = startBest;
+                t.Tick(0.1);
+                escorts = t.Run.enemies.Count(e => e.escort);
+                return t.Run.enemies.First(e => e.kind == "convoy");
+            }
+            var green = Boss(20, out int fewer);
+            var seasoned = Boss(30, out int full);
+            Assert.AreEqual(full - 1, fewer, "one escort fewer the first times");
+            Assert.Less(green.hpMax, seasoned.hpMax);
+            Assert.Less(green.damage, seasoned.damage);
+
+            // With the Convoy on the field and its escort riding, a gun goes for the escort, not the closer raider.
+            var s = Quiet("gatling");
+            s.Run.mile = 20; s.Run.mileTime = 2.5; s.Run.startBest = 30;
+            s.Tick(0.1);
+            double cx = Railroad.CarX(1);       // both well inside the Gatling's reach, the outrider the closer
+            var near = Put(s, "outrider", cx, 4);
+            var guard = s.Run.enemies.First(e => e.escort);
+            guard.x = cx; guard.z = 8; guard.hp = guard.hpMax = 1e6;      // tough enough to last the second
+            double before = guard.hp, nearBefore = near.hp;
+            foreach (var e in s.Run.enemies) if (e != near && e != guard) e.x = 400;      // the rest far off
+            for (int i = 0; i < 4; i++) s.Tick(0.25);
+            Assert.Less(guard.hp, before, "the escort is under fire");
+            Assert.AreEqual(nearBefore, near.hp, 1e-9, "the closer outrider waits");
         }
 
         [Test]

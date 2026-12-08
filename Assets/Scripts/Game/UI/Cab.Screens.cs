@@ -97,6 +97,8 @@ namespace Ironclad.Game
         void EndList(float height) { _list.sizeDelta = new Vector2(0, height); _list.anchoredPosition = new Vector2(0, Mathf.Max(0, _listY)); }
 
         /// <summary>A row: a picture, a name and what it is, and a button (or a word where the button would be).</summary>
+        RectTransform _lastEntryButton;   // the button of the row Entry made last
+
         float Entry(float y, Sprite icon, Color iconTint, string name, string blurb, string button, Color colour, Action tap, string status = null, bool lit = false)
         {
             float H = 122;
@@ -111,6 +113,7 @@ namespace Ironclad.Game
             {
                 var btn = Plates.Button("B", row.transform, button, tap == null ? Plates.Off : colour, tap, 32);
                 ((RectTransform)btn.transform).Pin(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-14, 2), new Vector2(300, 88));
+                _lastEntryButton = (RectTransform)btn.transform;
                 if (tap != null) btn.gameObject.AddComponent<HoldRepeat>().Tap = tap;
             }
             else if (status != null) { var st = Plates.Lettering("S", row.transform, status, 30, new Color(0.12f, 0.5f, 0.2f), TextAnchor.MiddleRight); st.rectTransform.Spread(); st.rectTransform.offsetMax = new Vector2(-30, 0); }
@@ -253,6 +256,17 @@ namespace Ironclad.Game
             TrainRow(head, new Vector2(0, -46), false);
             SpareRow(head, new Vector2(0, -266));
             y -= 340;
+            _firstBuild = null;
+            var first = FirstBuild;
+            if (first != null)
+            {
+                // A new train's second wagon is the step that matters most: it goes first, not under the formations.
+                var fid = first.Id;
+                y = Heading(y, "READY TO BUILD: a second wagon fights beside the first");
+                y = Entry(y, Consist.Instance != null ? Consist.Instance.Icon(fid) : null, Color.white, first.Name, first.Blurb, "BUILD  " + Readout.Count(first.Steel) + " steel", Plates.Gold,
+                    () => { if (S.BuyCars(fid, 1) > 0) { Calliope.Play("build", 0.7f); Footplate.Cheer(); IroncladGame.Instance.Save(true); Wire("The " + first.Name + " is coupled on"); Open(Page.Train); } }, null, true);
+                _firstBuild = _lastEntryButton;
+            }
             y = FormationRows(y);
             y = BuildRows(y);
             y = Heading(y, "WAGONS");
@@ -520,6 +534,7 @@ namespace Ironclad.Game
             y = Heading(y, "THE GAME");
             y = Entry(y, Plates.Ic("sound"), Plates.Ink, "Sound", Calliope.Muted ? "Off" : "On", Calliope.Muted ? "TURN ON" : "TURN OFF", Plates.Blue, () => { Calliope.Muted = !Calliope.Muted; again(); });
             y = Entry(y, Plates.Ic("sound"), Plates.Ink, "Music", Calliope.Music ? "On" : "Off", Calliope.Music ? "TURN OFF" : "TURN ON", Plates.Blue, () => { Calliope.Music = !Calliope.Music; again(); });
+            y = Entry(y, Plates.Ic("sparkle"), Plates.Ink, "Detail", SteamGovernor.LightDetail ? "Light: smoother on most phones" : "Full: every shadow and soft edge", SteamGovernor.LightDetail ? "FULL" : "LIGHT", Plates.Blue, () => { SteamGovernor.LightDetail = !SteamGovernor.LightDetail; again(); });
             y = Entry(y, Plates.Ic("bolt"), Plates.Ink, "Battery saver", SteamGovernor.LowPower ? "On: 30 frames a second, a cooler phone" : "Off: 60 frames a second", SteamGovernor.LowPower ? "TURN OFF" : "TURN ON", Plates.Blue, () => { SteamGovernor.LowPower = !SteamGovernor.LowPower; again(); });
             y = Entry(y, Plates.Ic("vibrate"), Plates.Ink, "Vibration", Footplate.On ? "On: a tap you can feel" : "Off", Footplate.On ? "TURN OFF" : "TURN ON", Plates.Blue, () => { Footplate.On = !Footplate.On; again(); });
             y = Entry(y, Plates.Ic("bell"), Plates.Ink, "Reminders", LineNotices.On ? "On: when the depot is full, the train is waiting, or today's gift is ready" : "Off", LineNotices.On ? "TURN OFF" : "TURN ON", Plates.Blue, () => { LineNotices.On = !LineNotices.On; again(); });
