@@ -99,6 +99,7 @@ namespace Ironclad.Game
                 var b = Plates.Button(names[i], _face, null, tints[i], () => Open(pg), 30);
                 var rt = (RectTransform)b.transform; rt.Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2((i - 2) * 300, 16), new Vector2(284, 112));
                 if (pg == Page.Workshop) _workshopButton = rt;
+                if (pg == Page.Train) _trainButton = rt;
                 var ic = Plates.Swatch("I", rt, Color.white); ic.sprite = Plates.Ic(icons[i]); ic.preserveAspect = true; ic.rectTransform.Pin(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(22, 6), new Vector2(56, 56));
                 var l = Plates.Lettering("L", rt, names[i], 30, Color.white); l.rectTransform.Spread(); l.rectTransform.offsetMin = new Vector2(80, 14); l.rectTransform.offsetMax = new Vector2(-12, 0); l.Inked(2f);
                 if (pg == Page.Train)

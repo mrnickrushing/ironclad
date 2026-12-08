@@ -634,6 +634,17 @@ namespace Ironclad.Game
                 }
             }
             else if (unbuilt.Count > 0) Plates.Lettering("N", p, "<color=#2E7D32>Unlocked: the " + unbuilt[0].Name + ". Build it in TRAIN</color>", 28, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -414), new Vector2(940, 40));
+            else if (next != null && next.Where != "on any line" && next.Where != "on " + Roster.Routes[r.route].Name && r.startBest > 0)
+            {
+                // The next unlock is on another line: a bar for that line said nothing about this run. Measure the run
+                // against this line's best instead, and name the unlock under it.
+                int lineBest = Mathf.Max(s.State.best[r.route], r.mile);
+                bool record = r.mile > r.startBest;
+                Plates.Lettering("N", p, record ? "<color=#2E7D32>A new best on " + Roster.Routes[r.route].Name + "!</color>" : "Your best on " + Roster.Routes[r.route].Name + ": mile " + lineBest, 28, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -410), new Vector2(940, 36));
+                Image fill; var bar = Bar(p, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -458), new Vector2(600, 42), record ? Plates.Green : Plates.Gold, out fill);
+                fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp((float)r.mile / Mathf.Max(1, lineBest), 0.03f, 1), 1);
+                var bt = Plates.Lettering("T", bar.parent, record ? "mile " + r.mile + ", up from " + r.startBest : "mile " + r.mile + " of " + lineBest, 30, Color.white); bt.rectTransform.Spread(); bt.Inked(2f);
+            }
             else if (next != null)
             {
                 Plates.Lettering("N", p, "Next unlock at mile " + next.Mile + " " + next.Where + ": " + next.Name, 28, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -410), new Vector2(940, 38));

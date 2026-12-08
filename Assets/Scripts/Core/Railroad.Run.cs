@@ -186,6 +186,9 @@ namespace Ironclad.Core
         // never bring it down, and the mile waits for the boss. Its escort rides with it. Between rock walls everybody
         // keeps to the track, so there it comes from ahead, where the engine's own gun always is, and stays put.
 
+        /// <summary>Up to this mile on the first line, a boss not yet got past rides with a lighter escort.</summary>
+        public const int GreenBossMiles = 40;
+
         /// <summary>The car a boss (or its escort) is working on, or -1 to go for the nearest like any raider.</summary>
         int Lane(EnemyState e, EnemyDef d)
         {
@@ -248,10 +251,17 @@ namespace Ironclad.Core
                 double grow = 1 + 0.6 * (r.mile / Roster.StationEvery - 1);
                 var ground = Arena;
                 b.hpMax = b.hp = b.hp * grow * (ground != null ? ground.BossHp : 1);
-                for (int k = 0; k < (ground != null && ground.Duel ? 0 : Roster.Enemy(r.bossKind).Escorts); k++)
+                // The first line's early bosses, until the player gets past them, ride with one escort fewer and a
+                // lighter one: the Convoy at mile 20 held a new train up for half an hour of the same run.
+                bool green = !r.trial && r.route == 0 && r.mile <= GreenBossMiles && r.mile >= r.startBest;
+                int escorts = ground != null && ground.Duel ? 0 : Roster.Enemy(r.bossKind).Escorts;
+                if (green && escorts > 1) escorts--;
+                if (green) { b.hpMax = b.hp = b.hp * 0.75; b.damage *= 0.6; }
+                for (int k = 0; k < escorts; k++)
                 {
                     var g = Spawn("warwagon", b);
-                    g.escort = true; g.hpMax = g.hp = g.hp * 0.7;
+                    g.escort = true; g.hpMax = g.hp = g.hp * (green ? 0.5 : 0.7);
+                    if (green) g.damage *= 0.6;
                 }
             }
             if (r.surge > 0) r.surge -= dt;
@@ -476,6 +486,9 @@ namespace Ironclad.Core
             }
 
             EnemyState target = null; double score = 0;
+            // A boss that its escort shields (the Convoy): the gunners know to clear the escort first, weakest first.
+            // Before, only a player who had learned to tap the war wagons ever got the Convoy below full health.
+            bool shielded = r.bossOut && r.enemies.Exists(o => o.hp > 0 && !o.escort && Roster.Enemy(o.kind).Shield > 0);
             foreach (var e in r.enemies)
             {
                 if (e.hp <= 0) continue;
@@ -485,6 +498,7 @@ namespace Ironclad.Core
                 // Guns that fire at the nearest deal first with whoever is already hitting the train, weakest first (one
                 // fewer striking soonest): a gun wagon standing off and shooting is not left alone for a closer rider.
                 double s = def.Aim == Aim.Strongest ? e.hp : def.Aim == Aim.Farthest ? dist : e.striking ? 1e6 - e.hp : -dist;
+                if (shielded && e.escort) s = 2e6 - e.hp;
                 if (target == null || s > score) { target = e; score = s; }
             }
             if (target == null) return false;

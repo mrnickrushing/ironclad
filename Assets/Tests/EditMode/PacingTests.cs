@@ -10,6 +10,8 @@ namespace Ironclad.Tests
     {
         static void Spend(Railroad s)
         {
+            // As the hand teaches: a wagon whose plans are found is built as soon as the steel is there.
+            foreach (var d in s.Unbuilt) if (s.State.steel >= d.Steel) { s.BuyCar(d.Id); if (!s.State.train.Contains(d.Id)) s.Couple(d.Id); }
             for (int guard = 0; guard < 5000; guard++)
             {
                 string best = null; double cost = double.MaxValue; bool car = false;

@@ -119,8 +119,14 @@ namespace Ironclad.Game
         sealed class Watch
         {
             Railroad _sim;
-            int _stations, _wagons, _lines, _engines, _tutorial;
+            int _stations, _wagons, _lines, _engines, _tutorial, _upgrades, _lastMile, _markedMile;
             long _runs, _cards;
+            RunState _run;
+            bool _lastTrial, _lastPractice;
+
+            // The miles a run is marked at, so the first sessions show where players stop (only early on, to keep it small).
+            static readonly int[] Marks = { 1, 2, 3, 5, 7, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100 };
+            const int MarkRuns = 20;
 
             public void Look(Railroad sim, PlayStats stats)
             {
@@ -129,7 +135,29 @@ namespace Ironclad.Game
                 {
                     _sim = sim;
                     _stations = sim.BestMile / 10; _runs = st.runs; _wagons = st.cars.Count; _lines = LinesOpen(sim);
-                    _engines = st.engines; _tutorial = st.lessonStep; _cards = st.cardsTaken;
+                    _engines = st.engines; _tutorial = st.lessonStep; _cards = st.cardsTaken; _upgrades = st.upgrades.Count;
+                    _run = st.run; _markedMile = _run != null ? _run.mile : 0;
+                }
+                var inv = CultureInfo.InvariantCulture;
+                if (st.run != _run)
+                {
+                    _run = st.run;
+                    if (_run != null)
+                    {
+                        _markedMile = 0;
+                        stats.Record("Run.started", _run.startMile, ("Run.trial", _run.trial ? "true" : "false"), ("Run.practice", _run.practice ? "true" : "false"),
+                            ("Run.number", (st.runs + 1).ToString(inv)));
+                    }
+                }
+                if (_run != null)
+                {
+                    _lastMile = _run.mile; _lastTrial = _run.trial; _lastPractice = _run.practice;
+                    if (st.runs < MarkRuns && _run.mile > _markedMile && !_run.practice)
+                    {
+                        _markedMile = _run.mile;
+                        if (System.Array.IndexOf(Marks, _run.mile) >= 0)
+                            stats.Record("Run.mile", _run.mile, ("Run.hull", (_run.hullMax > 0 ? _run.hull / _run.hullMax : 0).ToString("0.00", inv)), ("Run.number", (st.runs + 1).ToString(inv)));
+                    }
                 }
                 if (st.lessonStep != _tutorial) { _tutorial = st.lessonStep; stats.Record("Tutorial.step", _tutorial); }
                 if (st.cardsTaken != _cards)
@@ -145,8 +173,10 @@ namespace Ironclad.Game
                 int stations = sim.BestMile / 10;
                 if (stations > _stations) stats.Record("Progress.station", float.NaN);
                 _stations = stations;
-                if (st.runs != _runs) { _runs = st.runs; stats.Record("Run.ended", float.NaN); }
-                if (st.cars.Count > _wagons) stats.Record("Wagon.built", float.NaN);   // fewer means a new engine, not a build
+                if (st.runs != _runs) { _runs = st.runs; stats.Record("Run.ended", _lastMile, ("Run.trial", _lastTrial ? "true" : "false"), ("Run.practice", _lastPractice ? "true" : "false")); }
+                if (st.cars.Count > _wagons) stats.Record("Wagon.built", float.NaN, ("Wagon.id", st.cars[st.cars.Count - 1].id));   // fewer means a new engine, not a build
+                if (st.upgrades.Count > _upgrades) stats.Record("Upgrade.first", st.upgrades.Count, ("Upgrade.id", st.upgrades[st.upgrades.Count - 1].id));
+                _upgrades = st.upgrades.Count;
                 _wagons = st.cars.Count;
                 if (st.engines != _engines) { _engines = st.engines; stats.Record("Engine.renewed", st.charters); }
                 int lines = LinesOpen(sim);
@@ -291,15 +321,22 @@ namespace Ironclad.Game
             _posting = false;
         }
 
+        // Unity also calls OnApplicationPause(false) as the app starts: only a return from a real pause is a new sitting,
+        // or every launch was counted twice.
+        bool _wasPaused;
+
         void OnApplicationPause(bool paused)
         {
             if (!paused)
             {
+                if (!_wasPaused) return;
+                _wasPaused = false;
                 NewSitting();   // back after a while: a new sitting
                 Record("Session.started", float.NaN, ("Session.firstLaunch", "false"));
                 return;
             }
-            Record("Session.paused", float.NaN);
+            _wasPaused = true;
+            Record("Session.paused", float.NaN, ("Session.seconds", ((int)(Time.realtimeSinceStartup - _sittingFrom)).ToString(CultureInfo.InvariantCulture)));
             Stash();
             PostSome();
         }
