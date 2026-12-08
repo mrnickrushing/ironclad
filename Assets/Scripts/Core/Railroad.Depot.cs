@@ -18,13 +18,33 @@ namespace Ironclad.Core
                 {
                     int miles = State.best[i];
                     if (miles <= 0) continue;
-                    double total = 0;
-                    for (int m = 1; m <= miles; m++) total += MileSteel(Roster.Routes[i], m);
-                    best = Math.Max(best, total / (miles * Roster.MileSeconds) * 3600);
+                    best = Math.Max(best, LineRate(i, miles));
                 }
                 double mult = (1 + Roster.Upgrade("steel").Step * UpgradeLevel("steel")) * (Holds("ironclad.doubler") ? 2 : 1);
                 return best * Roster.DepotShare * mult * (1 + 0.1 * PerkLevel("patrol")) * CharterMult;
             }
+        }
+
+        // The depot screen asks for the rate every frame, and a line's share is a sum over every mile ever reached.
+        // It depends only on the line and its best mile (MileSteel is fixed data), so each line keeps its last answer.
+        int[] _lineMiles;
+        double[] _lineRate;
+
+        double LineRate(int line, int miles)
+        {
+            if (_lineMiles == null || _lineMiles.Length != Roster.Routes.Count)
+            {
+                _lineMiles = new int[Roster.Routes.Count];
+                _lineRate = new double[Roster.Routes.Count];
+            }
+            if (_lineMiles[line] != miles)
+            {
+                double total = 0;
+                for (int m = 1; m <= miles; m++) total += MileSteel(Roster.Routes[line], m);
+                _lineRate[line] = total / (miles * Roster.MileSeconds) * 3600;
+                _lineMiles[line] = miles;
+            }
+            return _lineRate[line];
         }
 
         public double DepotCap { get { return (Roster.DepotHours + (Holds("ironclad.depot") ? 4 : 0)) * 3600; } }

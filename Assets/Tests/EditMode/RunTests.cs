@@ -192,6 +192,23 @@ namespace Ironclad.Tests
         }
 
         [Test]
+        public void TheDepotRateFollowsANewBestMile()
+        {
+            var s = new Railroad(Waybill.New());
+            s.State.best[0] = 20;
+            double at20 = s.DepotRate;
+            Assert.AreEqual(at20, s.DepotRate, "asked again, the same answer");
+            s.State.best[0] = 40;
+            double at40 = s.DepotRate;
+            Assert.Greater(at40, at20, "a longer best line pays the patrols more");
+            double sum = 0;
+            for (int m = 1; m <= 40; m++) sum += Railroad.MileSteel(Roster.Routes[0], m);
+            Assert.AreEqual(at40 / at20, (sum / 40) / (SumTo(20) / 20), 1e-9, "the remembered rate is the sum it stands for");
+        }
+
+        static double SumTo(int miles) { double t = 0; for (int m = 1; m <= miles; m++) t += Railroad.MileSteel(Roster.Routes[0], m); return t; }
+
+        [Test]
         public void TheDepotPaysForTimeAwayUpToItsCap()
         {
             double now = 1_700_000_000;
