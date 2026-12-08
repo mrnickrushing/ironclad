@@ -12,7 +12,7 @@ namespace Ironclad.Game
         public static TrackCamera Instance { get; private set; }
         public Camera Cam { get; private set; }
 
-        const float Tilt = 47f, Turn = 9f, Lens = 24f;
+        const float Tilt = 40f, Turn = 9f, Lens = 24f;
         const float Nearest = 50f, Farthest = 190f;
         const float DragHold = 4f, PinchHold = 8f;
 
