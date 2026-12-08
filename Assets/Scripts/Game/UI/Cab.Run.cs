@@ -615,7 +615,7 @@ namespace Ironclad.Game
             var fit = Plates.Rect("Fit", _face); fit.Spread(); fit.gameObject.AddComponent<FitsInside>().Need = new Vector2(1040, 950);
             var panel = Plates.Painted("Over", fit, "panel", Color.white, 60); panel.raycastTarget = true;
             var p = panel.rectTransform; p.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -25), new Vector2(1040, 900));
-            if (_overShownFor != r.time) { _overShownFor = r.time; panel.gameObject.AddComponent<SpringIn>(); if (!r.trial) FrontierBoards.ReportRun(r.mile); }
+            if (_overShownFor != r.time) { _overShownFor = r.time; panel.gameObject.AddComponent<SpringIn>(); if (!r.trial) FrontierBoards.ReportRun(r.mile); else FrontierBoards.ReportTrial(r.mile); }
             var ribbon = Plates.Nameboard("R", p, Plates.Coral); ribbon.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(700, 116));
             var t = Plates.Lettering("T", ribbon.transform, "END OF THE LINE", 50, Color.white); t.rectTransform.Spread(); t.rectTransform.offsetMin = new Vector2(40, 24); t.rectTransform.offsetMax = new Vector2(-40, 0); t.Inked(2.5f);
             bool best = r.mile - 1 >= s.State.best[r.route] && r.mile > 1;
@@ -725,6 +725,22 @@ namespace Ironclad.Game
                 {
                     var ab = Plates.Button("TryIt", p, actLabel, actColour, act, 26);
                     ((RectTransform)ab.transform).Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(330, tried != null ? -436 : -508), new Vector2(300, 84));
+                }
+                // The guns that did the work, with their pictures: the run's story at a glance.
+                if (tried == null && brief.Weapons.Count > 0 && !s.CanRevive)      // the revive buttons take this room when they show
+                {
+                    int shown = Mathf.Min(3, brief.Weapons.Count); float slot = 300;
+                    for (int i = 0; i < shown; i++)
+                    {
+                        var w = brief.Weapons[i]; float x = (i - (shown - 1) * 0.5f) * slot;
+                        if (Consist.Instance != null)
+                        {
+                            var pic = Plates.Swatch("Gun", p, Color.white); pic.sprite = Consist.Instance.Icon(w.Type); pic.preserveAspect = true;
+                            pic.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x - 80, -592), new Vector2(92, 92));
+                        }
+                        var share = Plates.Lettering("Share", p, (i == 0 ? "<color=#C8501E>TOP GUN</color>\n" : "\n") + Roster.Car(w.Type).Name.Replace(" Car", "") + "  <b>" + Mathf.RoundToInt((float)w.Part * 100) + "%</b>", 24, Plates.Ink, TextAnchor.MiddleLeft, false);
+                        share.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x + 52, -592), new Vector2(170, 80)); share.resizeTextForBestFit = true; share.resizeTextMinSize = 16; share.resizeTextMaxSize = 24;
+                    }
                 }
                 var why = Plates.Button("Why", p, "WHY?", Plates.Blue, () => ShowDebrief(), 30);
                 ((RectTransform)why.transform).Pin(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-36, -84), new Vector2(170, 80));

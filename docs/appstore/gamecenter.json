@@ -66,6 +66,18 @@
    "tier": 2,
    "image": "gamecenter/board_week.png",
    "recurrence": "weekly"
+  },
+  {
+   "id": "ironclad.board.trial",
+   "ref": "trial",
+   "name": "The Weekly Trial",
+   "description": "The furthest mile in this week's trial: the same train and the same luck for everyone. A new trial every Monday.",
+   "suffix": " miles",
+   "singular": " mile",
+   "glyph": "medal",
+   "tier": 3,
+   "image": "gamecenter/board_trial.png",
+   "recurrence": "weekly"
   }
  ],
  "achievements": [
