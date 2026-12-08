@@ -93,7 +93,13 @@ class and method names in the binary, so pick names of this game's own (railroad
   panel, route strip, firebox), scenery in `World/Consist.Line.cs` (built ahead from the junction; `Cleared` keeps
   grass and props out of the gorge and the rock). Tests: `LineTests`, `BoilerTests`. Tactic cards (`CardDef.Behaviour`, once a run, `Needs` a wagon,
   gentler rarity scale `TacticMult`): Split Shells, Arc Through Smoke, Steam Recharge, Iron Decoy (`RefreshPlating`),
-  Ricochet, Glass Cannon. Cards show a glyph (`CardDef.Icon`, or painted art at `Resources/UI/Cards/<id>.png` if added),
+  Ricochet, Glass Cannon, and the order cards Crossfire (Gatling beside Cannon), Spotter (`run.spotted`), Relay Lines
+  (Supply reaches two out). Elite raiders (`EnemyState.elite`, `Roster.Elite`: Armoured takes `ArmouredTakes` but crits,
+  Swift, Wanted; `EliteChance` from `EliteFrom`, picked by `Hash01` of the raider's id so the dice are untouched; ×3
+  scrip; drawn taller and ringed in `Consist.EliteColour`). Each line's rule (`RouteDef.Rule`, `LineRule`): Badlands
+  dust (`DustUp`: less reach, slower raiders), High Pass ambush (`PinesRing`), Salt Flats surges (`SurgeOn`), Black
+  Canyon elites from mile 1 ×2; named on the depot and in the run hint. First-line bosses not yet passed ride lighter
+  (`GreenBossMiles`), and guns clear a shielding escort first. Tests: `LineRuleTests`. Cards show a glyph (`CardDef.Icon`, or painted art at `Resources/UI/Cards/<id>.png` if added),
   a rarity glow and the wagons they help (`Cab.CardFace`). Wagons look heavier at levels 10/25/50 (`CarTier`,
   `Consist.Heavier`); guns kick, mortars dip, supply cars pulse, fitters spark; wagons scorch as plating runs down and
   say FIXED when patched; raiders stand on soft shadows with rings when striking; landmarks pass at miles 3 and 7 of

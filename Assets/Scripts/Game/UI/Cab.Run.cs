@@ -205,6 +205,16 @@ namespace Ironclad.Game
             Confirm("END THE RUN?", "The train stops here. You keep the steel earned so far: " + Readout.Count(S.RunSteel) + ".", "END RUN", Plates.Coral, () => { S.Retire(); IroncladGame.Instance.Save(); }, "KEEP GOING");
         }
 
+        static string EliteHint(Elite e)
+        {
+            switch (e)
+            {
+                case Elite.Armoured: return "only crits hit it in full";
+                case Elite.Swift: return "rides in fast, so meet it early";
+                default: return "a bounty on its head, and the toughest of them";
+            }
+        }
+
         string Hint()
         {
             var s = S; var r = s.Run;
@@ -218,6 +228,15 @@ namespace Ironclad.Game
                     if (e.hp > 0 && Roster.Enemy(e.kind).Boss && Roster.Enemy(e.kind).Hint != null && (pick == null || e.kind == r.bossKind)) pick = e;
                 if (pick != null) return Roster.Enemy(pick.kind).Name + ": " + Roster.Enemy(pick.kind).Hint;
             }
+            // The line's own rule: named as the run sets off, and called out while it blows.
+            var line = Roster.Routes[r.route];
+            if (s.DustUp) return "DUST STORM: the guns reach less, the raiders ride slower";
+            if (s.SurgeOn) return "THEY CHARGE: raiders from every side";
+            if (line.Rule != null && r.mile <= 2 && !r.trial) return line.RuleName + ": " + line.RuleText;
+            bool baron = line.Rule == "baron";
+            if (r.mile < (baron ? 6 : Roster.EliteFrom + 6))
+                foreach (var e in r.enemies)
+                    if (e.hp > 0 && e.elite > 0) return "ELITE " + ((Elite)e.elite).ToString().ToUpperInvariant() + ": " + EliteHint((Elite)e.elite) + ". Elites pay triple";
             // The junctions and the firebox, until the player has used them.
             if (s.Junction != null && s.State.junctions == 0 && s.State.runs < 8) return "Junction ahead: tap a branch to switch to it";
             if (s.Arena != null && s.State.arenas == 0 && s.State.runs < 20) return s.Arena.Name + ": " + s.Arena.Tag.ToLowerInvariant();

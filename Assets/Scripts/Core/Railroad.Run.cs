@@ -142,6 +142,17 @@ namespace Ironclad.Core
             var e = new EnemyState { id = r.nextId++, kind = kind };
             e.hpMax = e.hp = d.Hp * MileHp(r.mile);
             e.damage = d.Damage * MileDamage(r.mile) * BranchHit;
+            // Some of the riders further down the line are elites. Picked from the raider's own number, not the dice,
+            // so it changes nothing else about the run.
+            if (!d.Boss && !r.practice && (beside == null || !Roster.Enemy(beside.kind).Boss))
+            {
+                double share = EliteChance(r.mile, Roster.Routes[r.route].Rule == "baron");
+                if (share > 0 && Hash01(e.id, r.mile) < share)
+                {
+                    e.elite = 1 + Math.Min(2, (int)(Hash01(e.id * 7 + 3, r.mile) * 3));
+                    e.hpMax = e.hp = e.hp * Roster.EliteHp * (e.elite == (int)Elite.Wanted ? Roster.WantedHp : 1);
+                }
+            }
             bool cutting = Walled;       // rock walls: everybody comes along the track
             e.cooldown = d.Interval * 0.5;
             if (beside != null && !d.Rail && !cutting)
@@ -162,7 +173,7 @@ namespace Ironclad.Core
                 if (On("trestle") || ford && d.Boss) side = 1;     // the near side is a long drop; at the ford the boss holds the far bank
                 e.x = back / 2 + (Roll() - 0.5) * (-back + 34);
                 if (On("freight")) e.x = back + (Roll() - 0.35) * 14;     // closing in on the freight at the back
-                e.z = side * Roster.SpawnRing * (0.75 + 0.25 * Roll());
+                e.z = side * Roster.SpawnRing * (LineRule("pines") && !d.Boss ? Roster.PinesRing : 1) * (0.75 + 0.25 * Roll());
                 if (ford && side < 0) e.z = -Roster.SpawnRing * (0.28 + 0.08 * Roll());      // wading up out of the river, right beside the train
             }
             r.enemies.Add(e);
@@ -185,6 +196,36 @@ namespace Ironclad.Core
         // in, usually the last, where only the last gun or two could reach it: a train with its guns at the front could
         // never bring it down, and the mile waits for the boss. Its escort rides with it. Between rock walls everybody
         // keeps to the track, so there it comes from ahead, where the engine's own gun always is, and stays put.
+
+        /// <summary>The share of riders that are elites at this mile (on the Baron's own line, from the first mile and twice as many).</summary>
+        public static double EliteChance(int mile, bool baronsLine)
+        {
+            int from = baronsLine ? 1 : Roster.EliteFrom;
+            if (mile < from) return 0;
+            double share = Math.Min(Roster.EliteMost, Roster.EliteShare + Roster.EliteGrowth * (mile - from));
+            return baronsLine ? share * 2 : share;
+        }
+
+        static double Hash01(int a, int b)
+        {
+            unchecked
+            {
+                uint h = (uint)a * 2654435761u ^ (uint)b * 40503u;
+                h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+                return (h & 0xFFFFFF) / (double)0x1000000;
+            }
+        }
+
+        /// <summary>Whether the run is on a line with this rule.</summary>
+        bool LineRule(string id) { var r = State.run; return r != null && Roster.Routes[r.route].Rule == id; }
+
+        /// <summary>A dust storm is blowing on the Badlands: every gun reaches less.</summary>
+        public bool DustUp { get { var r = State.run; return r != null && LineRule("dust") && r.time % Roster.DustEvery >= Roster.DustEvery - Roster.DustLasts; } }
+
+        /// <summary>A charge from every side on the Salt Flats.</summary>
+        public bool SurgeOn { get { var r = State.run; return r != null && LineRule("surge") && r.time % Roster.SurgeEvery < Roster.SurgeLasts; } }
+
+        double SurgePace { get { return !LineRule("surge") ? 1 : SurgeOn ? Roster.SurgeFast : Roster.SurgeQuiet; } }
 
         /// <summary>Up to this mile on the first line, a boss not yet got past rides with a lighter escort.</summary>
         public const int GreenBossMiles = 40;
@@ -229,7 +270,7 @@ namespace Ironclad.Core
             // Raiders ride in.
             if (r.queue.Count > 0 && r.enemies.Count < Roster.MaxRaiders)
             {
-                r.spawnIn -= dt;
+                r.spawnIn -= dt * SurgePace;
                 if (r.spawnIn <= 0)
                 {
                     // Outriders come in small packs, side by side: one alone never gets near the train.
@@ -267,7 +308,7 @@ namespace Ironclad.Core
             if (r.surge > 0) r.surge -= dt;
 
             // Raiders close in and strike.
-            double slow = (1 - Math.Min(0.6, CardSum("slow"))) * (On("snowbound") ? 0.75 : 1);      // the drifts slow them
+            double slow = (1 - Math.Min(0.6, CardSum("slow"))) * (On("snowbound") ? 0.75 : 1) * (DustUp ? Roster.DustSlow : 1);      // the drifts slow them, and so does the dust
             for (int i = 0; i < r.enemies.Count; i++)
             {
                 var e = r.enemies[i];
@@ -312,7 +353,7 @@ namespace Ironclad.Core
                     double dx = tx - e.x, dz = (lane >= 0 ? hz : 0) - e.z, len = Math.Sqrt(dx * dx + dz * dz);
                     if (len > 1e-6)
                     {
-                        double move = Math.Min(d.Speed * slow * dt, len);
+                        double move = Math.Min(d.Speed * (e.elite == (int)Elite.Swift ? Roster.SwiftPace : 1) * slow * dt, len);
                         e.x += dx / len * move; e.z += dz / len * move;
                         e.facing = Math.Atan2(dx, dz);
                     }
@@ -424,6 +465,13 @@ namespace Ironclad.Core
                 if (k < 1 || k >= r.cars.Count || r.cars[k].Out) continue;
                 h += Roster.Car(r.cars[k].type).Haste * SupportMult(r.cars[k]);
             }
+            double relay = CardSum("relay");
+            if (relay > 0)
+                for (int k = car - 2; k <= car + 2; k += 4)
+                {
+                    if (k < 1 || k >= r.cars.Count || r.cars[k].Out) continue;
+                    h += Roster.Car(r.cars[k].type).Haste * SupportMult(r.cars[k]) * relay;
+                }
             return h;
         }
 
@@ -471,7 +519,7 @@ namespace Ironclad.Core
         bool Fire(int index, CarState car, CarDef def)
         {
             var r = State.run;
-            double cx = CarX(index), range = def.Range * RangeMult;
+            double cx = CarX(index), range = def.Range * RangeMult * (DustUp ? Roster.DustReach : 1);
             bool crit = Roll() < CritChance + def.Crit;
             double damage = ShotDamage(car) * (crit ? CritDamage : 1);
             _from = index;
@@ -513,6 +561,7 @@ namespace Ironclad.Core
             double arc = def.Chain > 0 ? CardSum("arc") : 0;
             if (arc > 0) damage *= 0.8;
             Hurt(target, damage, crit);
+            if (def.Id == "rifle") r.spotted = target.id;
             double rico = def.Id == "gatling" ? CardSum("ricochet") : 0;
             if (rico > 0 && target.hp <= 0)
             {
@@ -557,13 +606,15 @@ namespace Ironclad.Core
             var def = Roster.Enemy(e.kind);
             if (def.Shield > 0 && r.enemies.Exists(o => o.escort && o.hp > 0)) damage *= 1 - def.Shield;
             if (def.Boss && Arena != null) damage *= Arena.BossHurt;      // pinned in the box canyon
+            if (e.elite == (int)Elite.Armoured && !crit) damage *= Roster.ArmouredTakes;     // only a crit finds the gaps
+            if (e.id == r.spotted && _from >= 0) { double spot = CardSum("spotter"); if (spot > 0) damage *= 1 + spot; }
             if (_from >= 0 && _from < r.cars.Count) r.cars[_from].dealt += Math.Min(damage, e.hp);
             e.hp -= damage;
             Hit?.Invoke(e, damage, crit);
             if (e.hp > 0) return;
             e.hp = 0;
             var d = Roster.Enemy(e.kind);
-            double scrip = d.Bounty * Math.Pow(Roster.BountyPerMile, r.mile - 1) * ScripMult * BranchScrip;
+            double scrip = d.Bounty * Math.Pow(Roster.BountyPerMile, r.mile - 1) * ScripMult * BranchScrip * (e.elite > 0 ? Roster.EliteBounty : 1);
             r.scrip += scrip; r.kills++; if (!r.practice) State.kills++;
             BranchPaid(r.branchScrip, scrip, BranchScrip);
             if (_from >= 0 && _from < r.cars.Count && !r.practice) Add(State.carKills, r.cars[_from].type, 1);

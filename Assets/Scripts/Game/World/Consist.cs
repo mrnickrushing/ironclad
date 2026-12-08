@@ -168,7 +168,7 @@ namespace Ironclad.Game
             public Transform Root, Bar, Spread, Body; public Vector3 At; public float Bob, Seen, Punch, Size = 1, Lunge; public double LastCooldown; public EnemyState E; public float Height; public Strider[] Striders;
             public Quaternion Turn = Quaternion.identity;      // where it faces; a tumble is drawn over it
             public float Tumble, TumbleSide = 1;                // the whistle bowls it over: 1 .. 0 through the roll
-            public Transform Shadow, Threat, Shield; public float Foot = 3, HealAt;
+            public Transform Shadow, Threat, Shield, Elite; public float Foot = 3, HealAt;
         }
 
         sealed class Tele { public Transform Ring, Spread; public float Life, Max, Size; public int Car; }
@@ -852,7 +852,20 @@ namespace Ironclad.Game
             }
             var kd = Roster.Enemy(e.kind);
             bool big = kd.Boss || e.kind == "warwagon";
-            body.localScale = Vector3.one * (big ? 1.15f : 1.5f); v.Height *= big ? 1.15f : 1.5f; v.Body = body; v.Size = big ? 1.15f : 1.5f;
+            float size = (big ? 1.15f : 1.5f) * (e.elite > 0 ? 1.22f : 1f);     // an elite stands a head taller than the rest
+            body.localScale = Vector3.one * size; v.Height *= size; v.Body = body; v.Size = size;
+            if (e.elite > 0)
+            {
+                // Armoured: grey iron; swift: a pale streak; wanted: the gold of the bounty on him.
+                var glow = EliteColour(e.elite);
+                foreach (var mr in body.GetComponentsInChildren<MeshRenderer>())
+                {
+                    // The kit's own lacquer, washed toward the elite's colour (Dye keeps one material per colour).
+                    var m = mr.sharedMaterial;
+                    if (m == null || !m.HasProperty("_Wash")) continue;
+                    mr.sharedMaterial = Paints.Dye(Color.Lerp(m.GetColor("_Wash"), glow * 1.25f, 0.45f), m.HasProperty("_HueShift") ? m.GetFloat("_HueShift") : 0);
+                }
+            }
             v.Striders = striders.ToArray();
             // The health bar: only drawn once the raider has been hurt.
             v.Bar = Cinders.Facet(v.Root, new Color(0.12f, 0.07f, 0.05f, 0.85f), false); v.Bar.localScale = new Vector3(Roster.Enemy(e.kind).Boss ? 5f : 1.9f, 0.3f, 1);
@@ -864,7 +877,19 @@ namespace Ironclad.Game
             v.Shadow = Cinders.Disc(v.Root, new Color(0.05f, 0.04f, 0.03f, 0.5f), false);
             v.Threat = Cinders.Disc(v.Root, e.escort ? new Color(0.35f, 0.6f, 1f, 1f) : new Color(1f, 0.25f, 0.2f, 1f), true);
             if (kd.Shield > 0) v.Shield = Cinders.Disc(v.Root, new Color(0.4f, 0.7f, 1f, 1f), true);
+            if (e.elite > 0) v.Elite = Cinders.Disc(v.Root, EliteColour(e.elite), true);
             return v;
+        }
+
+        /// <summary>An elite's colour: its ring on the ground and the cast over it.</summary>
+        public static Color EliteColour(int elite)
+        {
+            switch ((Elite)elite)
+            {
+                case Elite.Armoured: return new Color(0.72f, 0.78f, 0.86f, 1f);
+                case Elite.Swift: return new Color(0.45f, 0.95f, 1f, 1f);
+                default: return new Color(1f, 0.78f, 0.2f, 1f);
+            }
         }
 
         static readonly Color[] LineWear = { Color.white, new Color(1.1f, 0.85f, 0.7f), new Color(0.8f, 0.9f, 1.15f), new Color(1.15f, 1.1f, 0.95f), new Color(0.7f, 0.6f, 0.7f) };
@@ -1075,6 +1100,11 @@ namespace Ironclad.Game
                         bool ring = e.escort || e.striking || e.windup > 0;
                         if (v.Threat.gameObject.activeSelf != ring) v.Threat.gameObject.SetActive(ring);
                         if (ring) { v.Threat.position = ground + Vector3.up * 0.02f; v.Threat.rotation = flat; v.Threat.localScale = Vector3.one * v.Foot * (1.05f + 0.06f * Mathf.Sin(Time.time * 8)); }
+                        if (v.Elite != null)
+                        {
+                            v.Elite.position = ground + Vector3.up * 0.03f; v.Elite.rotation = Quaternion.Euler(90, Time.time * 40f, 0);
+                            v.Elite.localScale = Vector3.one * v.Foot * (1.25f + 0.05f * Mathf.Sin(Time.time * 4));
+                        }
                         if (v.Shield != null)
                         {
                             bool on = r.enemies.Exists(o => o.escort && o.hp > 0);

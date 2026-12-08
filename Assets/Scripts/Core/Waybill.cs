@@ -30,6 +30,7 @@ namespace Ironclad.Core
         public double facing;               // radians, for the picture
         public bool striking;               // close enough to hit the train: the guns deal with these first
         public bool escort;                 // rides with the Baron's convoy
+        public int elite;                   // Elite (0: an ordinary raider)
         public double windup;               // the Long Gun is aiming (seconds left)
         public int aimCar;                  // at this car
         public double burn;                 // the Furnace Car set it alight (seconds left)
@@ -121,6 +122,7 @@ namespace Ironclad.Core
         public bool bossOut;                // this mile's boss has ridden in
         public int nextId = 1;
         public int mark;                    // the raider the player pointed out (0: none)
+        public int spotted;                 // the raider the Sharpshooter hit last (the Spotter card)
         public double whistleIn;
         public List<Pick> cards = new List<Pick>();         // taken
         public List<Pick> offer = new List<Pick>();         // on the table at a station
