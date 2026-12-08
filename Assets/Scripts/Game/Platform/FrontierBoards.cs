@@ -21,6 +21,7 @@ namespace Ironclad.Game
         public const string Fireman = "ironclad.board.fireman", Gulch = "ironclad.board.gulch";
         /// <summary>Starts over every week: the furthest mile of a single run.</summary>
         public const string Weekly = "ironclad.board.week";
+        public const string TrialBoard = "ironclad.board.trial";      // this week's trial: the same train and luck for all
         public const string HonourPrefix = "ironclad.ach.";
 
         const string ReportedPref = "ironclad.gc.reported";
@@ -96,6 +97,22 @@ namespace Ironclad.Game
         public static void ReportRun(int mile)
         {
             if (Seated && mile > 1) Social.ReportScore(mile, Weekly, _ => { });
+        }
+
+        /// <summary>A trial run ended at this mile; Game Center keeps the week's best.</summary>
+        public static void ReportTrial(int mile)
+        {
+            if (Seated && mile > 1) Social.ReportScore(mile, TrialBoard, _ => { });
+        }
+
+        public static void ShowTrial()
+        {
+            if (!Seated) return;
+#if UNITY_IOS
+            GameCenterPlatform.ShowLeaderboardUI(TrialBoard, TimeScope.AllTime);
+#else
+            Social.ShowLeaderboardUI();
+#endif
         }
 
         public static void ShowLadders() { if (Seated) Social.ShowLeaderboardUI(); }

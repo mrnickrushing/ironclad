@@ -215,6 +215,12 @@ namespace Ironclad.Game
             }, 40);
             ((RectTransform)go.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(210, 40), new Vector2(380, 110));
             var no = Plates.Button("No", card, "NOT NOW", Plates.Off, CloseCard, 38); ((RectTransform)no.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-210, 40), new Vector2(380, 110));
+            if (!OnAndroid)
+            {
+                // Everyone rides the same train with the same luck: the week's board is the race.
+                var board = Plates.Button("Board", card, "BOARD", Plates.Blue, () => { if (FrontierBoards.Barred != null) Wire(FrontierBoards.Barred); else FrontierBoards.ShowTrial(); }, 30);
+                ((RectTransform)board.transform).Pin(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-36, -84), new Vector2(190, 80));
+            }
         }
 
         /// <summary>A celebration of what has just opened up, and the next thing to aim for.</summary>
