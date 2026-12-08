@@ -35,6 +35,11 @@ namespace Ironclad.Game
     {
         static ISaleCounter _counter;
         static bool _selling;
+        static int _sale;                 // which attempt holds the counter: an older one's late answer never frees a newer one
+        static float _sellingSince;
+        /// <summary>A purchase that has had no answer for this long no longer holds the counter, so a store that
+        /// never calls back can't close the shop until the game is restarted. Its answer still settles it if it comes.</summary>
+        const float StaleAfter = 300f;
 
         static ISaleCounter Counter
         {
@@ -82,16 +87,18 @@ namespace Ironclad.Game
         {
             var sim = IroncladGame.Rules;
             if (!Staffed) { done(false, "The shop can't reach " + StoreName + " right now. Check your connection and try again."); return; }
-            if (_selling) { done(false, "A purchase is already under way"); return; }
+            if (_selling && Time.realtimeSinceStartup - _sellingSince < StaleAfter) { done(false, "A purchase is already under way"); return; }
             if (product.OneOff && sim.Holds(product.Id)) { done(false, "You already own this"); return; }
             if (!sim.Buyable(product)) { done(false, product.Id == Railroad.StockingWare && sim.StockingBought ? "You've had your Stocking this Christmas" : "Not on sale right now"); return; }
 
             _selling = true;
+            _sellingSince = Time.realtimeSinceStartup;
+            int mine = ++_sale;
             int ticket = sim.OpenSale(product.Id);      // this attempt: its answer closes this entry, never an earlier one
             IroncladGame.Instance.Save();
             Counter.Sell(product.Id, (result, detail) =>
             {
-                _selling = false;
+                if (_sale == mine) _selling = false;
                 var now = IroncladGame.Rules;
                 bool granted = false;
                 string message = detail;
