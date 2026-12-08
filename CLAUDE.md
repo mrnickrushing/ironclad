@@ -99,7 +99,11 @@ class and method names in the binary, so pick names of this game's own (railroad
   scrip; drawn taller and ringed in `Consist.EliteColour`). Each line's rule (`RouteDef.Rule`, `LineRule`): Badlands
   dust (`DustUp`: less reach, slower raiders), High Pass ambush (`PinesRing`), Salt Flats surges (`SurgeOn`), Black
   Canyon elites from mile 1 ×2; named on the depot and in the run hint. First-line bosses not yet passed ride lighter
-  (`GreenBossMiles`), and guns clear a shielding escort first. Tests: `LineRuleTests`. Cards show a glyph (`CardDef.Icon`, or painted art at `Resources/UI/Cards/<id>.png` if added),
+  (`GreenBossMiles`), and guns clear a shielding escort first. Tests: `LineRuleTests`. The Wanted board (`Core/Railroad.Wanted.cs`,
+  on AWARDS: `Posters` for each raider, elite and boss, three tiers, `ClaimPoster` pays gems and `PosterScrip` +2% a
+  tier for good; `State.wanted`/`posters`; portraits `Consist.FoeIcon`; tests `WantedTests`). The Baron's Ironclad
+  (`baron`): on Black Canyon every `BaronEvery` miles (`BossKind(mile, route)`), escort-shielded with a broadside
+  windup, `BaronSeals` more seals. A boss rides in with a nameboard (`Cab.UpdateBossIntro`). Cards show a glyph (`CardDef.Icon`, or painted art at `Resources/UI/Cards/<id>.png` if added),
   a rarity glow and the wagons they help (`Cab.CardFace`). Wagons look heavier at levels 10/25/50 (`CarTier`,
   `Consist.Heavier`); guns kick, mortars dip, supply cars pulse, fitters spark; wagons scorch as plating runs down and
   say FIXED when patched; raiders stand on soft shadows with rings when striking; landmarks pass at miles 3 and 7 of

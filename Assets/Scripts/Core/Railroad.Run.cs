@@ -286,7 +286,7 @@ namespace Ironclad.Core
             if (BossMile && !r.bossOut && r.mileTime >= 2)
             {
                 r.bossOut = true;
-                r.bossKind = BossKind(r.mile);
+                r.bossKind = BossKind(r.mile, r.route);
                 if (r.hullAtBoss < 0) r.hullAtBoss = r.hullMax > 0 ? r.hull / r.hullMax : 0;
                 var b = Spawn(r.bossKind);
                 double grow = 1 + 0.6 * (r.mile / Roster.StationEvery - 1);
@@ -614,8 +614,9 @@ namespace Ironclad.Core
             if (e.hp > 0) return;
             e.hp = 0;
             var d = Roster.Enemy(e.kind);
-            double scrip = d.Bounty * Math.Pow(Roster.BountyPerMile, r.mile - 1) * ScripMult * BranchScrip * (e.elite > 0 ? Roster.EliteBounty : 1);
+            double scrip = d.Bounty * Math.Pow(Roster.BountyPerMile, r.mile - 1) * ScripMult * BranchScrip * (e.elite > 0 ? Roster.EliteBounty : 1) * PosterScrip(e);
             r.scrip += scrip; r.kills++; if (!r.practice) State.kills++;
+            PostKill(e);
             BranchPaid(r.branchScrip, scrip, BranchScrip);
             if (_from >= 0 && _from < r.cars.Count && !r.practice) Add(State.carKills, r.cars[_from].type, 1);
             if (d.Boss)
@@ -624,7 +625,7 @@ namespace Ironclad.Core
                 r.bossDown = true;
                 if (r.practice) { if (r.mark == e.id) r.mark = 0; Fell?.Invoke(e, scrip); return; }      // practice: the lesson only
                 State.bosses++; AddExp(5);
-                int more = Arena != null ? Arena.Seals : 0;
+                int more = (Arena != null ? Arena.Seals : 0) + (e.kind == "baron" ? Roster.BaronSeals : 0);
                 if (!r.trial) { State.seals += 1 + more; r.seals += 1 + more; double boss = Roster.BossSteel * MileSteel(Route, r.mile) / Roster.SteelPerMileBase * SteelMult * BranchSteel; r.steel += boss; BranchPaid(r.branchSteel, boss, BranchSteel); }
                 if (Arena != null) State.arenas++;
             }
@@ -674,7 +675,11 @@ namespace Ironclad.Core
         }
 
         /// <summary>The boss that rides at this station's mile.</summary>
-        public static string BossKind(int mile) { int k = Math.Max(0, mile / Roster.StationEvery - 1); return Roster.Bosses[k % Roster.Bosses.Length]; }
+        public static string BossKind(int mile, int route = 0)
+        {
+            if (route >= 0 && route < Roster.Routes.Count && Roster.Routes[route].Rule == "baron" && mile % Roster.BaronEvery == 0) return "baron";
+            int k = Math.Max(0, mile / Roster.StationEvery - 1); return Roster.Bosses[k % Roster.Bosses.Length];
+        }
 
         /// <summary>The Long Gun's shot lands on the car it marked and the cars either side.</summary>
         void LongShot(EnemyState e)

@@ -135,7 +135,7 @@ namespace Ironclad.Game
             bool show = waiting >= 1 && s.DepotSeconds >= 300;      // not worth a button until the patrols have been out a while
             if (_depotChip.gameObject.activeSelf != show) _depotChip.gameObject.SetActive(show);
             if (show) _depotText.text = "DEPOT  +" + Readout.Count(waiting) + (s.DepotSeconds >= s.DepotCap ? "  (full)" : "");
-            if (_awardDot != null) _awardDot.gameObject.SetActive(s.AchievementsReady > 0 || s.MasteriesReady > 0);
+            if (_awardDot != null) _awardDot.gameObject.SetActive(s.AchievementsReady > 0 || s.MasteriesReady > 0 || s.PostersReady > 0);
             if (_todayDot != null) _todayDot.gameObject.SetActive(s.TodayReady > 0 || s.StepsReady > 0);
             if (!_yuleSeen && s.YuleCardDue && !CardUp && !ScreenOpen && Consist.PreviewSkin == null) { _yuleSeen = true; ShowYule("launch"); }
             if (_yuleDot != null) _yuleDot.gameObject.SetActive(s.PresentsWaiting > 0);

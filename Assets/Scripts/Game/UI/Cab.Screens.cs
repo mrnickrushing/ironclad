@@ -413,6 +413,29 @@ namespace Ironclad.Game
 
         static int Rank(Railroad s, HonourDef a) { return s.HonourTaken(a) ? 2 : s.HonourEarned(a) ? 0 : 1; }
 
+        /// <summary>The Wanted board: a poster for each raider, elite and boss, ready ones first.</summary>
+        float WantedRows(float y)
+        {
+            var s = S;
+            y = Heading(y, "WANTED: every tier pays gems and a bounty for good, +2% scrip from that raider");
+            var order = new List<PosterDef>(Railroad.Posters);
+            order.Sort((a, b) => (s.PosterReady(b) ? 1 : 0).CompareTo(s.PosterReady(a) ? 1 : 0));
+            foreach (var p in order)
+            {
+                var id = p.Id; int tier = s.PosterTier(id); bool done = tier >= p.Goals.Length, ready = s.PosterReady(p);
+                double have = s.WantedKills(id);
+                string stars = new string('★', tier) + new string('☆', p.Goals.Length - tier);
+                string next = done ? "Every tier claimed" : "Next: " + Readout.Count(p.Goals[tier]) + " for " + p.Gems[tier] + " gems";
+                Sprite icon = Consist.Instance != null && !p.Elite ? Consist.Instance.FoeIcon(id) : null;
+                y = Entry(y, icon != null ? icon : Plates.Ic(p.Elite ? "crown" : "target"), icon != null ? Color.white : p.Elite ? Consist.EliteColour(id == "armoured" ? 1 : id == "swift" ? 2 : 3) : Plates.Ink,
+                    p.Name + "  <size=26><color=#B8862B>" + stars + "</color></size>", p.Blurb + ".  " + next + (tier > 0 ? "  ·  <color=#2E7D32>+" + tier * 2 + "% scrip</color>" : ""),
+                    ready ? "CLAIM" : null, Plates.Gold,
+                    ready ? (Action)(() => { if (S.ClaimPoster(id)) { Calliope.Play("star", 0.9f); Footplate.Cheer(); PlayStats.Jot("Wanted.claimed", ("Poster.id", id), ("Poster.tier", S.PosterTier(id).ToString())); IroncladGame.Instance.Save(true); Open(Page.Awards); } }) : null,
+                    done ? "DONE" : ready ? null : Readout.Count(have) + " / " + Readout.Count(p.Goals[tier]), ready);
+            }
+            return y;
+        }
+
         void ShowAwards()
         {
             var s = S;
@@ -421,6 +444,7 @@ namespace Ironclad.Game
             if (!OnAndroid)
                 y = Entry(y, Plates.Ic("trophy"), Plates.Ink, "This week's furthest run", "Every run counts toward this week's board on Game Center. It starts again every Monday.", "SEE", Plates.Blue,
                     FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowWeekly : () => Wire(FrontierBoards.Barred));
+            y = WantedRows(y);
             y = Heading(y, "MASTERY: long goals. Each gives a title, some a theme for the whole train.");
             foreach (var m in Railroad.Masteries)
             {

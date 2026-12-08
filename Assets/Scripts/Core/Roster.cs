@@ -190,10 +190,13 @@ namespace Ironclad.Core
             new EnemyDef { Id = "convoy", Name = "The Baron's Convoy", Hp = 200, Speed = 1.5, Damage = 18, Interval = 2, Range = 7, Bounty = 55, Threat = 0, Mile = 20, Boss = true, Escorts = 3, Shield = 0.75, Hint = "its escort shields it: bring the war wagons down first" },
             new EnemyDef { Id = "longgun", Name = "The Long Gun", Hp = 190, Speed = 1.4, Damage = 30, Interval = 6.5, Range = 9.5, Bounty = 55, Threat = 0, Mile = 30, Boss = true, Windup = 2.4, Hint = "sound the WHISTLE when it marks a wagon to spoil the shot" },
             new EnemyDef { Id = "mender", Name = "The Mending Wagon", Hp = 210, Speed = 1.5, Damage = 10, Interval = 2, Range = 9, Bounty = 55, Threat = 0, Mile = 40, Boss = true, Heal = 0.05, Hint = "it mends the raiders round it: bring it down first" },
+            // The Baron himself, on his own line every fiftieth mile: his armoured engine, its escort, and a broadside.
+            new EnemyDef { Id = "baron", Name = "The Baron's Ironclad", Hp = 520, Speed = 1.3, Damage = 34, Interval = 5.5, Range = 9.5, Bounty = 160, Threat = 0, Mile = 50, Boss = true, Escorts = 2, Shield = 0.5, Windup = 2.8, Hint = "clear its escort, then sound the WHISTLE when it aims its broadside" },
         };
 
         /// <summary>The bosses in the order the stations bring them, over and over (the first station is always the carriage).</summary>
         public static readonly string[] Bosses = { "boss", "convoy", "longgun", "mender" };
+        public const int BaronEvery = 50, BaronSeals = 3;     // the Baron rides on his own line every fiftieth mile, and pays three seals more
 
         // ---- the junctions: the player lays the line ----
         /// <summary>Miles into each leg at which the train rolls up to a junction (the branch starts with the next mile).</summary>

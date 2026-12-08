@@ -137,7 +137,7 @@ namespace Ironclad.Core
                 if (Roster.Enemy(e.kind).Boss) r.bossLeft = e.hpMax > 0 ? e.hp / e.hpMax : 0;
                 else r.left++;
             }
-            if (BossMile && !r.bossOut) { r.bossLeft = 1; r.bossKind = BossKind(r.mile); }
+            if (BossMile && !r.bossOut) { r.bossLeft = 1; r.bossKind = BossKind(r.mile, r.route); }
         }
 
         // ---- free deals at a station ----

@@ -139,7 +139,7 @@ namespace Ironclad.Core
             RefreshPlating();
             r.hullMax = HullMax; r.hull = r.hullMax * Math.Max(0.05, Math.Min(1, m.hull));
             r.scrip = m.scrip;
-            r.bossKind = BossKind(m.mile);
+            r.bossKind = BossKind(m.mile, r.route);
             r.boostKind = m.ground ?? ""; r.boostMiles = m.groundMiles;
             m.tries++;
             Stir();
@@ -206,6 +206,7 @@ namespace Ironclad.Core
         {
             switch (kind)
             {
+                case "baron": return "Clear the two war wagons first: the Ironclad takes half while they ride. Keep the whistle for its broadside, and tap it to point every gun at it.";
                 case "convoy": return "Shoot the war wagons first: the Convoy takes 75% less while its escort rides. Tap one to point every gun at it.";
                 case "longgun": return "Watch for the red ring: the Long Gun hits that wagon and both its neighbours. Blow the whistle while it aims and the shot is spoiled.";
                 case "mender": return "Tap the Mending Wagon the moment it rides in: it heals every raider near it, so the fight drags on while it lives.";
