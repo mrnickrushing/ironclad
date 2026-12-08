@@ -216,7 +216,19 @@ namespace Ironclad.Core
         /// <summary>What one shot from this car does before crits, with its workshop and field levels.</summary>
         public double ShotDamage(CarState c)
         {
-            return Roster.Car(c.type).Damage * Math.Pow(Roster.CarPower, CarLevel(c.type) - 1) * Math.Pow(Roster.FieldPower, c.field) * DamageMult * (c.type == "gatling" && CardSum("ricochet") > 0 ? 0.85 : 1);
+            return Roster.Car(c.type).Damage * Math.Pow(Roster.CarPower, CarLevel(c.type) - 1) * Math.Pow(Roster.FieldPower, c.field) * DamageMult * (c.type == "gatling" && CardSum("ricochet") > 0 ? 0.85 : 1) * Crossfire(c);
+        }
+
+        /// <summary>The Crossfire card: a Gatling and a Cannon coupled side by side each hit harder.</summary>
+        double Crossfire(CarState c)
+        {
+            if (c.type != "gatling" && c.type != "cannon") return 1;
+            double cross = CardSum("crossfire");
+            if (cross <= 0) return 1;
+            var cars = State.run.cars; int i = cars.IndexOf(c);
+            string other = c.type == "gatling" ? "cannon" : "gatling";
+            for (int k = i - 1; k <= i + 1; k += 2) if (i >= 0 && k >= 1 && k < cars.Count && cars[k].type == other && !cars[k].Out) return 1 + cross;
+            return 1;
         }
 
         /// <summary>Scrip for the next field level of the car in this place of the run's train (0 is the engine).</summary>

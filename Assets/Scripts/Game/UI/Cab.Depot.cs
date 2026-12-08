@@ -26,6 +26,7 @@ namespace Ironclad.Game
             string next = s.State.route + 1 < Roster.Routes.Count && !s.RouteOpen(s.State.route + 1) ? "  ·  " + Roster.Routes[s.State.route + 1].Name + " opens at mile " + Roster.Routes[s.State.route + 1].Opens : "";
             // What to aim for: a wagon to build, else the next plans, else the next line.
             string worn = s.State.title.Length > 0 ? "  ·  <color=#FFD27A>" + s.State.title + "</color>" : "";
+            if (def.Rule != null) worn += "  ·  <color=#FFB38A>" + def.RuleName + "</color>";      // the line's own rule
             var sub = Plates.Lettering("S", _face, (best > 0 ? "Furthest: mile " + best + (s.State.runs > 0 ? "" : next) : def.Blurb) + worn, 28, Color.white, TextAnchor.MiddleCenter, false); sub.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -118), new Vector2(1200, 40)); sub.Inked(2f);
             // The next goal, and how far there is to go.
             var g = s.NextGoal;

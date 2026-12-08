@@ -70,7 +70,11 @@ namespace Ironclad.Core
         public double Hp, Damage, Steel;
         public int Opens;               // the mile to reach on the line before
         public string[] Branches;       // what its junctions can offer besides the main line
+        public string Rule, RuleName, RuleText;     // the line's own way of fighting (null: none), its name and what it does
     }
+
+    /// <summary>What sets an elite raider apart. Every elite is tougher and pays more.</summary>
+    public enum Elite { None, Armoured, Swift, Wanted }
 
     /// <summary>Something the workshop improves for good.</summary>
     public sealed class UpgradeDef
@@ -127,6 +131,15 @@ namespace Ironclad.Core
         public const double HullBase = 150, PlateBase = 60;
         public const double HpPerMile = 1.09, DamagePerMile = 1.05, BountyPerMile = 1.035, SteelPerMile = 1.055;
         public const double SteelPerMileBase = 13, BossSteel = 6;
+        // Elite raiders: from this mile (the first on the Baron's own line), this share of the riders at first,
+        // growing a little each mile to the most there will ever be. Tougher, and they pay EliteBounty times over.
+        public const int EliteFrom = 30;
+        public const double EliteShare = 0.05, EliteGrowth = 0.002, EliteMost = 0.22, EliteHp = 1.6, EliteBounty = 3;
+        public const double ArmouredTakes = 0.6, SwiftPace = 1.6, WantedHp = 1.5;
+        // The lines' own rules.
+        public const double DustEvery = 90, DustLasts = 10, DustReach = 0.82, DustSlow = 0.85;
+        public const double PinesRing = 0.6;
+        public const double SurgeEvery = 40, SurgeLasts = 9, SurgeFast = 2.6, SurgeQuiet = 0.75;
         public const double FieldCost = 10, FieldGrowth = 1.36, FieldPower = 1.22;
         public const double CarCost = 20, CarGrowth = 1.17, CarPower = 1.10;
         public const double StartScrip = 20;
@@ -231,10 +244,14 @@ namespace Ironclad.Core
         public static readonly List<RouteDef> Routes = new List<RouteDef>
         {
             new RouteDef { Id = "prairie", Name = "The Prairie Line", Blurb = "Open grass and a long way between towns.", Hp = 1, Damage = 1, Steel = 1, Branches = new[] { "freight", "water", "telegraph", "camp", "grade", "spur" } },
-            new RouteDef { Id = "badlands", Name = "Badlands Cut", Blurb = "Red rock, dry gulches, and more of them.", Hp = 12, Damage = 5, Steel = 6, Opens = 90, Branches = new[] { "freight", "gulch", "trestle", "cutting", "water", "telegraph", "camp", "spur" } },
-            new RouteDef { Id = "pass", Name = "The High Pass", Blurb = "Snow on the sleepers and raiders in the pines.", Hp = 160, Damage = 28, Steel = 40, Opens = 120, Branches = new[] { "grade", "cutting", "trestle", "water", "camp", "telegraph", "freight", "spur" } },
-            new RouteDef { Id = "salt", Name = "Salt Flats Run", Blurb = "Nowhere to hide, for anybody.", Hp = 2400, Damage = 170, Steel = 280, Opens = 150, Branches = new[] { "freight", "water", "telegraph", "gulch", "grade", "camp", "spur" } },
-            new RouteDef { Id = "canyon", Name = "Black Canyon", Blurb = "The Baron's own country.", Hp = 40000, Damage = 1100, Steel = 2000, Opens = 180, Branches = new[] { "cutting", "trestle", "grade", "water", "telegraph", "freight", "gulch", "camp", "spur" } },
+            new RouteDef { Id = "badlands", Name = "Badlands Cut", Blurb = "Red rock, dry gulches, and more of them.", Hp = 12, Damage = 5, Steel = 6, Opens = 90, Branches = new[] { "freight", "gulch", "trestle", "cutting", "water", "telegraph", "camp", "spur" },
+                Rule = "dust", RuleName = "DUST STORMS", RuleText = "Every so often the dust blows in: every gun reaches less, and the raiders ride slower, until it clears." },
+            new RouteDef { Id = "pass", Name = "The High Pass", Blurb = "Snow on the sleepers and raiders in the pines.", Hp = 160, Damage = 28, Steel = 40, Opens = 120, Branches = new[] { "grade", "cutting", "trestle", "water", "camp", "telegraph", "freight", "spur" },
+                Rule = "pines", RuleName = "AMBUSH IN THE PINES", RuleText = "Raiders wait in the trees and ride out much closer to the train." },
+            new RouteDef { Id = "salt", Name = "Salt Flats Run", Blurb = "Nowhere to hide, for anybody.", Hp = 2400, Damage = 170, Steel = 280, Opens = 150, Branches = new[] { "freight", "water", "telegraph", "gulch", "grade", "camp", "spur" },
+                Rule = "surge", RuleName = "NOWHERE TO HIDE", RuleText = "Raiders come in waves: a quiet spell, then a charge from every side." },
+            new RouteDef { Id = "canyon", Name = "Black Canyon", Blurb = "The Baron's own country.", Hp = 40000, Damage = 1100, Steel = 2000, Opens = 180, Branches = new[] { "cutting", "trestle", "grade", "water", "telegraph", "freight", "gulch", "camp", "spur" },
+                Rule = "baron", RuleName = "THE BARON'S COUNTRY", RuleText = "His best riders hold this line: elite raiders from the first mile, and twice as many." },
         };
 
         public static readonly List<UpgradeDef> Upgrades = new List<UpgradeDef>
@@ -307,6 +324,9 @@ namespace Ironclad.Core
             new CardDef { Id = "recharge", Name = "Steam Recharge", Blurb = "The whistle reloads every gun and they fire {0}% faster for 5 s. Whistle ready 15 s later.", Amount = 0.5, Behaviour = true, Icon = "bell" },
             new CardDef { Id = "decoy", Name = "Iron Decoy", Blurb = "Raiders go for the last wagon: {0}% more plating, but it fires 40% slower.", Amount = 1.0, Behaviour = true, Icon = "user" },
             new CardDef { Id = "ricochet", Name = "Ricochet", Blurb = "A Gatling kill carries on into the next raider for {0}% of the shot. Gatling 15% weaker.", Amount = 0.5, Behaviour = true, Needs = "gatling", Icon = "medal" },
+            new CardDef { Id = "crossfire", Name = "Crossfire", Blurb = "A Gatling and a Cannon coupled side by side each do +{0}% damage.", Amount = 0.35, Behaviour = true, Needs = "cannon", Icon = "target" },
+            new CardDef { Id = "spotter", Name = "Spotter", Blurb = "Every gun does +{0}% to the raider the Sharpshooter hit last.", Amount = 0.4, Behaviour = true, Needs = "rifle", Icon = "compass" },
+            new CardDef { Id = "relay", Name = "Relay Lines", Blurb = "A Supply Car's boost reaches two wagons each side, the outer ones at {0}% of it.", Amount = 0.5, Behaviour = true, Needs = "supply", Icon = "gear" },
             new CardDef { Id = "glass", Name = "Glass Cannon", Blurb = "+{0}% damage from every gun, but a quarter less hull.", Amount = 0.4, Behaviour = true, Icon = "crown" },
         };
 
