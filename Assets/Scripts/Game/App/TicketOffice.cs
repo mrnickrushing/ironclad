@@ -321,9 +321,11 @@ namespace Ironclad.Game
             _sdk.LogIn(userId, (info, created, error) =>
             {
                 if (error != null) { Debug.LogWarning("[Ironclad] App Store sign-in: " + error.Message); return; }
+                // Pending purchases first: a pack waiting for its receipt is paid in full (gems and steel), then
+                // whatever else the account owns comes back.
+                TicketOffice.HandOver(Transactions(info));
                 var sim = IroncladGame.Rules;
                 if (sim != null && sim.ReissueHeld(info.AllPurchasedProductIdentifiers) > 0) IroncladGame.Instance.Save();
-                TicketOffice.HandOver(Transactions(info));
             });
         }
 
@@ -344,6 +346,7 @@ namespace Ironclad.Game
             _sdk.RestorePurchases((info, error) =>
             {
                 if (error != null) { Debug.LogWarning("[Ironclad] App Store restore: " + error.Message); done(-1); return; }
+                TicketOffice.HandOver(Transactions(info));      // a pending pack is delivered whole before ownership is restored
                 done(IroncladGame.Rules.ReissueHeld(info.AllPurchasedProductIdentifiers));
             });
         }

@@ -109,6 +109,22 @@ namespace Ironclad.Core
 
         /// <summary>Whether the train can be recoupled now: between runs, or standing at a station.</summary>
         public bool CanCouple { get { return State.run == null || State.run.phase != (int)Stage.Rolling; } }
+        /// <summary>Whether the wagons may be moved, added or taken off now: not while rolling, and never in a trial.</summary>
+        public bool CanRecouple { get { return CanCouple && !Trial; } }
+
+        /// <summary>The wagons as they ride now (0 behind the engine): the run's own when one is under way (a trial's is
+        /// its own fixed train, not the campaign's), otherwise the campaign train.</summary>
+        public List<string> RideOrder
+        {
+            get
+            {
+                var r = State.run;
+                if (r == null) return new List<string>(State.train);
+                var list = new List<string>();
+                for (int i = 1; i < r.cars.Count; i++) list.Add(r.cars[i].type);
+                return list;
+            }
+        }
 
         /// <summary>Couples a built wagon on at the back. The same kind can ride more than once.</summary>
         public bool Couple(string id)
@@ -135,6 +151,7 @@ namespace Ironclad.Core
         /// <summary>Moves a wagon to another place in the train.</summary>
         public bool Shunt(int from, int to)
         {
+            if (Trial) return false;      // a trial's train is everyone's, in its own order
             if (!CanCouple || from < 0 || to < 0 || from >= State.train.Count || to >= State.train.Count || from == to) return false;
             string id = State.train[from];
             State.train.RemoveAt(from); State.train.Insert(to, id);

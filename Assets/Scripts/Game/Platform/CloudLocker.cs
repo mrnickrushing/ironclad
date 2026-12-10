@@ -22,6 +22,7 @@ namespace Ironclad.Game
     {
         const string BodyKey = "ironclad.save", StampKey = "ironclad.meta";
         const string SyncedPref = "ironclad.cloud.synced", SentPref = "ironclad.cloud.sent", FreshPref = "ironclad.cloud.fresh";
+        const string ErasePref = "ironclad.cloud.erase";      // when "Delete account" asked for the cloud copy to go, until it has
         const string Deflated = "d1:";
         const float MinInterval = 60f;
         static float _quietUntil;
@@ -57,6 +58,7 @@ namespace Ironclad.Game
         public static void Recheck()
         {
             if (!Reachable) return;
+            if (ErasePending) { TryErase(); return; }      // the copy being erased is never offered back
             var remote = RemoteStamp();
             if (Move(remote) == SyncMove.AskFirst && ConflictFound != null) ConflictFound(remote);
         }
@@ -69,6 +71,9 @@ namespace Ironclad.Game
         /// (Moving LastSynced when the write was only queued let a rejected write hide another device's newer save.)</summary>
         static void Confirmed(double writtenAt)
         {
+            // Any write confirmed at or after the erase replaced the old copy: the erase is done.
+            if (ErasePending && writtenAt >= EraseAt) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.Save(); }
+            if (writtenAt == EraseAt) return;      // the erase itself is no save of this device's
             if (writtenAt > LastSynced) LastSynced = writtenAt;
             WriteTime(SentPref, writtenAt);
         }
@@ -79,12 +84,12 @@ namespace Ironclad.Game
         /// <summary>Fires when another device's newer save shows up while playing; the HUD asks which to keep.</summary>
         public static event Action<SyncStamp> ConflictFound;
 
-        public static SyncStamp RemoteStamp() { return Reachable ? SyncStamp.Decode(Native.Get(StampKey)) : null; }
+        public static SyncStamp RemoteStamp() { return Reachable && !ErasePending ? SyncStamp.Decode(Native.Get(StampKey)) : null; }
 
         /// <summary>The iCloud save, or null when there is none, it can't be read, or there's no iCloud.</summary>
         public static Waybill Pull()
         {
-            if (!Reachable) return null;
+            if (!Reachable || ErasePending) return null;      // a copy the player deleted is never taken or offered
             try
             {
                 Native.Refresh();
@@ -103,6 +108,7 @@ namespace Ironclad.Game
             if (!force && Time.unscaledTime < _quietUntil) return;
             _quietUntil = Time.unscaledTime + MinInterval;
             if (state == null || !Reachable) return;
+            TryErase();      // a deletion still owed goes first; the new game's save then lands on an empty locker
             try
             {
                 var remote = RemoteStamp();
@@ -119,14 +125,38 @@ namespace Ironclad.Game
             catch (Exception e) { Debug.LogWarning("[Ironclad] iCloud upload failed: " + e.Message); }
         }
 
-        /// <summary>Takes the save out of iCloud (Delete my data).</summary>
+        /// <summary>
+        /// Takes the save out of the cloud (Delete account). The deletion is remembered until the cloud confirms it:
+        /// iCloud at once; Google Play Games when it answers, which it can't while signed out or still reading the
+        /// saved game. Until then the old copy is neither taken nor offered, and the deletion is tried again whenever
+        /// the cloud can be reached (<see cref="Push"/>, <see cref="Recheck"/>).
+        /// </summary>
         public static void Empty()
         {
-            if (Reachable) { Native.Drop(BodyKey); Native.Drop(StampKey); Native.Commit("", true); }
             PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.DeleteKey(SyncedPref);
             PlayerPrefs.DeleteKey(SentPref);
-            PlayerPrefs.Save();
+            WriteTime(ErasePref, Math.Max(1, Logbook.Now));
+            TryErase();
+        }
+
+        /// <summary>The player deleted their progress and the cloud copy hasn't been confirmed gone yet.</summary>
+        public static bool ErasePending { get { return PlayerPrefs.HasKey(ErasePref); } }
+        static double EraseAt { get { return ReadTime(ErasePref); } }
+
+        /// <summary>Sends the deletion if one is owed and the cloud can be reached. True while it is still owed.</summary>
+        static bool TryErase()
+        {
+            if (!ErasePending) return false;
+            if (!Reachable) return true;
+            try
+            {
+                Native.Drop(BodyKey); Native.Drop(StampKey);
+                Native.Commit("", true, EraseAt);
+                if (Native.ConfirmsAtOnce) Confirmed(EraseAt);
+            }
+            catch (Exception e) { Debug.LogWarning("[Ironclad] cloud deletion not sent: " + e.Message); }
+            return ErasePending;
         }
 
         static double ReadTime(string pref)

@@ -77,6 +77,7 @@ namespace Ironclad.Core
         /// <summary>The lasting bounty on a raider: +2% scrip for each tier claimed on its poster and its elite's.</summary>
         public double PosterScrip(EnemyState e)
         {
+            if (Trial) return 1;      // a trial is run on equal terms: no bounty from the campaign's posters
             int tiers = PosterTier(e.kind);
             string elite = EliteId(e.elite);
             if (elite != null) tiers += PosterTier(elite);

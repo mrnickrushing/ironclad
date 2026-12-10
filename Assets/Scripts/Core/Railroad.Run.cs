@@ -48,6 +48,7 @@ namespace Ironclad.Core
             if (from == 0) from = State.express ? ExpressMile : 1;
             if (from > 1) Express(from, same ? like.startCards : null);
             r.startMile = r.mile;
+            r.cleared = r.mile - 1;      // an express start counts the miles it skipped
             foreach (var c in r.cards) r.startCards.Add(new Pick { card = c.card, rarity = c.rarity });
             if (same && like.startScrip >= 0) r.scrip = like.startScrip;     // the skipped miles' pay as the run before got it
             r.startScrip = r.scrip;
@@ -637,6 +638,7 @@ namespace Ironclad.Core
         {
             var r = State.run;
             if (r.practice) { EndRun(); return; }      // a rematch is the one boss mile: through it, it is won
+            r.cleared = Math.Max(r.cleared, r.mile);
             double steel = MileSteel(Route, r.mile) * SteelMult * BranchSteel;
             if (!r.trial) BranchPaid(r.branchSteel, steel, BranchSteel);      // before the branch's miles count down
             if (On("gulch") && !r.trial) State.gulchMiles++;
@@ -672,6 +674,13 @@ namespace Ironclad.Core
             foreach (var c in r.cars) r.bossField.Add(c.field);
             r.bossScrip = r.scrip;
             r.bossGround = r.boostMiles > 0 ? r.boostKind : ""; r.bossGroundMiles = r.boostMiles;
+            var e = new BossEntry { kept = true, hull = r.hullMax > 0 ? r.hull / r.hullMax : 1, pressure = r.pressure, steamLeft = r.steamLeft, surge = r.surge, seed = State.seed };
+            foreach (var c in r.cars)
+            {
+                e.plating.Add(c.platingMax > 0 ? c.plating / c.platingMax : 0);
+                e.cooldown.Add(c.cooldown); e.down.Add(c.down); e.downFor.Add(c.downFor);
+            }
+            r.bossEntry = e;
         }
 
         /// <summary>The boss that rides at this station's mile.</summary>
@@ -860,6 +869,17 @@ namespace Ironclad.Core
         }
 
         public bool RunEnded { get { return State.run != null && State.run.phase == (int)Stage.Over; } }
+
+        /// <summary>The last mile a run finished: what its rewards, its results card, the leaderboards and the
+        /// statistics all count. A station's mile counts once the train is in, so giving up at the station keeps it.
+        /// (A run saved before this was kept: the mile before the one it was on, or the station's.)</summary>
+        public static int Cleared(RunState r)
+        {
+            if (r == null) return 0;
+            if (r.cleared > 0) return r.cleared;
+            return Math.Max(0, r.phase == (int)Stage.Station ? r.mile : r.mile - 1);
+        }
+        public int ClearedMile { get { return Cleared(State.run); } }
         public const int ReviveGems = 30;
         public bool CanRevive { get { return RunEnded && !State.run.revived && !State.run.trial && !State.run.practice; } }
 

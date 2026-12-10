@@ -25,6 +25,7 @@ namespace Ironclad.Game
         public const string HonourPrefix = "ironclad.ach.";
 
         const string ReportedPref = "ironclad.gc.reported";
+        const string WaitingPref = "ironclad.gc.waiting";      // weekly scores not yet taken: "board value week" per line
         const float Interval = 20f;
 
         static readonly Dictionary<string, long> Posted = new Dictionary<string, long>();
@@ -66,6 +67,7 @@ namespace Ironclad.Game
             Post(Fireman, st.bestChain);
             Post(Gulch, st.gulchMiles);
             Award(sim);
+            SendWaiting(sim.Week);
         }
 
         static void Post(string board, long value)
@@ -94,15 +96,65 @@ namespace Ironclad.Game
         }
 
         /// <summary>A run ended at this mile; Game Center keeps the week's best.</summary>
-        public static void ReportRun(int mile)
+        public static void ReportRun(int mile, long week)
         {
-            if (Seated && mile > 1) Social.ReportScore(mile, Weekly, _ => { });
+            if (mile > 1) Submit(Weekly, mile, week);
         }
 
-        /// <summary>A trial run ended at this mile; Game Center keeps the week's best.</summary>
-        public static void ReportTrial(int mile)
+        /// <summary>A trial run cleared this mile in this (UTC) week; Game Center keeps the week's best.</summary>
+        public static void ReportTrial(int cleared, long week)
         {
-            if (Seated && mile > 1) Social.ReportScore(mile, TrialBoard, _ => { });
+            if (cleared > 0) Submit(TrialBoard, cleared, week);
+        }
+
+        /// <summary>Sends a weekly score now, or keeps it (signed out, offline, refused) to send again while its week
+        /// is still on (<see cref="SendWaiting"/>), instead of losing it.</summary>
+        static void Submit(string board, long value, long week)
+        {
+            if (!OnDevice) return;
+            if (!Seated) { Keep(board, value, week); return; }
+            Social.ReportScore(value, board, ok => { if (!ok) Keep(board, value, week); });
+        }
+
+        static List<string[]> Waiting()
+        {
+            var list = new List<string[]>();
+            foreach (var line in PlayerPrefs.GetString(WaitingPref, "").Split('\n'))
+            {
+                var f = line.Split(' ');
+                if (f.Length == 3) list.Add(f);
+            }
+            return list;
+        }
+
+        static void Store(List<string[]> list)
+        {
+            var lines = new List<string>();
+            foreach (var f in list) lines.Add(string.Join(" ", f));
+            PlayerPrefs.SetString(WaitingPref, string.Join("\n", lines));
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Keeps the best score waiting for each board and week.</summary>
+        static void Keep(string board, long value, long week)
+        {
+            var list = Waiting();
+            string w = week.ToString();
+            var same = list.Find(f => f[0] == board && f[2] == w);
+            if (same != null) { if (long.TryParse(same[1], out long had) && had >= value) return; same[1] = value.ToString(); }
+            else list.Add(new[] { board, value.ToString(), w });
+            Store(list);
+        }
+
+        /// <summary>Sends the scores kept while their week is still Game Center's current one; older ones are dropped
+        /// (that week's board has closed, and a score sent now would land on this week's).</summary>
+        static void SendWaiting(long week)
+        {
+            var list = Waiting();
+            if (list.Count == 0) return;
+            Store(new List<string[]>());
+            foreach (var f in list)
+                if (long.TryParse(f[1], out long value) && long.TryParse(f[2], out long w) && w == week) Submit(f[0], value, w);
         }
 
         public static void ShowTrial()

@@ -237,13 +237,15 @@ namespace Ironclad.Game
             var ok = Plates.Button("Ok", card, "ON WE GO", Plates.Green, CloseCard, 42); ((RectTransform)ok.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(420, 116));
         }
 
+        RectTransform _depotCard;      // the depot's card while it is open (gone with it)
+
         /// <summary>The patrols' steel: collect it, or twice over for an ad.</summary>
         void ShowDepotCard()
         {
             var s = S;
             double steel = s.DepotSteel;
             if (steel < 1) return;
-            var card = Placard(900, 560, "THE DEPOT");
+            var card = Placard(900, 560, "THE DEPOT"); _depotCard = card;
             Plates.Lettering("B", card, "While you were away your patrols worked the line for " + Readout.Clock(s.DepotSeconds) + " and brought home", 32, Plates.Dim, TextAnchor.UpperCenter, false).rectTransform.Strip(true, -96, 90, 60);
             Plates.Lettering("S", card, "+" + Readout.Count(steel) + " steel", 76, Plates.Ink).rectTransform.Strip(true, -190, 100, 40);
             Plates.Lettering("R", card, Readout.Count(s.DepotRate) + " an hour, for up to " + Math.Round(s.DepotCap / 3600) + " hours", 26, Plates.Dim, TextAnchor.UpperCenter, false).rectTransform.Strip(true, -296, 40, 40);
