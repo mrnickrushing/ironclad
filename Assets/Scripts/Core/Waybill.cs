@@ -66,9 +66,28 @@ namespace Ironclad.Core
         public int standing, wagons;        // wagons still in the fight at the end, of how many
     }
 
+    /// <summary>The train the moment it rolled into a boss's mile: what a rematch of that mile starts from.</summary>
+    [Serializable]
+    public sealed class BossEntry
+    {
+        public bool kept;                                   // false: from before 1.0.3, the practice starts fresh as it used to
+        public double hull = 1, pressure, steamLeft, surge;
+        public List<double> plating = new List<double>();   // each car's plating share, the engine's first (0)
+        public List<double> cooldown = new List<double>();
+        public List<bool> down = new List<bool>();
+        public List<double> downFor = new List<double>();
+        public long seed = -1;                              // the run's luck at that moment
+        public long homeSeed = -1;                          // the campaign's luck, given back when the practice is over
+        public void Tidy()
+        {
+            if (plating == null) plating = new List<double>(); if (cooldown == null) cooldown = new List<double>();
+            if (down == null) down = new List<bool>(); if (downFor == null) downFor = new List<double>();
+        }
+    }
+
     /// <summary>
     /// A boss mile that was lost, to fight again for practice: the train as it rolled into that mile (its wagons in
-    /// order, their field levels, the cards and the scrip), the hull it left the last station with, and the ground
+    /// order, their field levels, the cards and the scrip), its hull, plating, reloads, boiler and luck, and the ground
     /// the boss was met on. Empty (mile 0) when there is none. Pays nothing.
     /// </summary>
     [Serializable]
@@ -84,6 +103,7 @@ namespace Ironclad.Core
         public RunMarks last = new RunMarks();              // the last practice (mile 0: none yet)
         public int tries;
         public int swapA = -1, swapB = -1; public string swapWhy = "";      // the change the debrief suggested
+        public BossEntry entry = new BossEntry();           // the train as it rolled into the lost boss mile (from 1.0.3)
         public List<string> home = new List<string>();      // the campaign train, given back when the practice is over
                                                             // (practice changes stay in the practice unless the player keeps them)
     }
@@ -133,6 +153,8 @@ namespace Ironclad.Core
         public int startBest;               // the best mile on this line when the run set off (the BEST post stands there)
         public bool rerolled;               // this station's free deal of other cards has been used
         public long trialWeek = -1;         // a weekly trial: the week it set off in (its rules hold to the end, even past Monday)
+        public long homeSeed = -1;          // a weekly trial: the campaign's luck, put back when the trial is over (-1: none kept)
+        public int cleared;                 // the last mile finished (a station's mile counts once it is reached)
         public bool bossDown;               // this mile's boss has been beaten (a revive doesn't bring it back)
         public long presentDay = -1;        // Christmas: the day whose present this run set off with (-1: none aboard)
         public uint startSeed;              // the luck its first mile was dealt with (0: an old save): a retry meets the same raiders
@@ -172,6 +194,7 @@ namespace Ironclad.Core
         public double departHull = -1;      // hull share as the train left the last station (-1: it set off from the depot)
         public double hullAtBoss = -1;      // hull share when the run's first boss rode in
         public List<int> bossField = new List<int>(); public double bossScrip = -1;     // field levels and scrip on rolling into this boss's mile
+        public BossEntry bossEntry = new BossEntry();                                    // and hull, plating, steam, reloads and luck
         public string bossGround = ""; public int bossGroundMiles;                        // and the ground it is fought on
         public double freightLeft;          // the freight siding: real seconds left to raise full steam and haul the freight out
     }
@@ -240,6 +263,7 @@ namespace Ironclad.Core
         public List<string> holdings = new List<string>();
         public List<string> serialsSeen = new List<string>();
         public List<OpenTicket> openTickets = new List<OpenTicket>();
+        public List<string> heldUnpaid = new List<string>();  // one-time packs owned through a restore, their contents never delivered here
         public int ticketSeq;                               // the last purchase attempt's number
 
         // Trying again: a lost boss mile to practise, and a change being tried on the next run.
@@ -269,11 +293,13 @@ namespace Ironclad.Core
             if (serialsSeen == null) serialsSeen = new List<string>();
             if (openTickets == null) openTickets = new List<OpenTicket>();
             openTickets.RemoveAll(t => t == null);
+            if (heldUnpaid == null) heldUnpaid = new List<string>();
             foreach (var t in openTickets) if (t.id <= 0) t.id = ++ticketSeq;      // pending before attempts were numbered
             if (rematch == null || rematch.train == null || rematch.field == null || rematch.cards == null) rematch = new Rematch();
             if (rematch.lost == null) rematch.lost = new RunMarks();
             if (rematch.home == null) rematch.home = new List<string>();
             if (rematch.last == null) rematch.last = new RunMarks();
+            if (rematch.entry == null) rematch.entry = new BossEntry(); rematch.entry.Tidy();
             if (experiment == null || experiment.before == null) experiment = new Experiment();
             if (honours == null) honours = new List<string>();
             if (noticed == null) noticed = new List<string>();
@@ -327,6 +353,7 @@ namespace Ironclad.Core
                 if (run.leg == null) run.leg = new List<string>();
                 if (run.branchSteel == null) run.branchSteel = new List<Tally>();
                 if (run.bossField == null) run.bossField = new List<int>();
+                if (run.bossEntry == null) run.bossEntry = new BossEntry(); run.bossEntry.Tidy();
                 if (run.bossGround == null) run.bossGround = "";
                 if (run.branchScrip == null) run.branchScrip = new List<Tally>();
                 if (run.rode == null) run.rode = new List<Tally>();

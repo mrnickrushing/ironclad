@@ -59,7 +59,8 @@ namespace Ironclad.Core
             if (!CanRematch) return false;
             var r = State.run;
             var m = new Rematch { mile = r.mile, route = r.route, ground = r.bossGround, groundMiles = r.bossGroundMiles, scrip = r.bossScrip,
-                hull = r.departHull < 0 ? 1 : r.departHull, lost = MarksOf(r) };
+                hull = r.departHull < 0 ? 1 : r.departHull, lost = MarksOf(r), entry = r.bossEntry ?? new BossEntry() };
+            if (m.entry.kept) m.hull = m.entry.hull;
             for (int i = 1; i < r.cars.Count; i++) m.train.Add(r.cars[i].type);
             m.field.AddRange(r.bossField);
             foreach (var p in r.cards) m.cards.Add(new Pick { card = p.card, rarity = p.rarity });
@@ -141,6 +142,22 @@ namespace Ironclad.Core
             r.scrip = m.scrip;
             r.bossKind = BossKind(m.mile, r.route);
             r.boostKind = m.ground ?? ""; r.boostMiles = m.groundMiles;
+            // The train as it rolled into the boss's mile: plating, reloads, the boiler and the luck, not a fresh one.
+            var e = m.entry;
+            if (e != null && e.kept && e.plating.Count == r.cars.Count)
+            {
+                for (int i = 0; i < r.cars.Count; i++)
+                {
+                    var c = r.cars[i];
+                    if (c.platingMax > 0) c.plating = c.platingMax * Math.Max(0, Math.Min(1, e.plating[i]));
+                    if (i < e.cooldown.Count) c.cooldown = e.cooldown[i];
+                    if (i < e.down.Count) c.down = e.down[i];
+                    if (i < e.downFor.Count) c.downFor = e.downFor[i];
+                }
+                if (e.pressure > 0) r.pressure = e.pressure;
+                r.steamLeft = e.steamLeft; r.surge = e.surge;
+                if (e.seed >= 0) { if (e.homeSeed < 0) e.homeSeed = State.seed; State.seed = (uint)e.seed; }
+            }
             m.tries++;
             Stir();
             return true;
@@ -150,6 +167,8 @@ namespace Ironclad.Core
         void CloseRematch()
         {
             if (State.rematch.home.Count > 0) State.train = new List<string>(State.rematch.home);      // the campaign train as it was (or as kept)
+            var e = State.rematch.entry;
+            if (e != null && e.homeSeed >= 0) State.seed = (uint)e.homeSeed;      // the campaign's luck, untouched by the practice
             State.rematch = new Rematch();
             State.run = null;
             Stir();

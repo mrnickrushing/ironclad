@@ -122,8 +122,10 @@ namespace Ironclad.Core
             new TrialDef { Name = "Lightning Line", Blurb = "Two Dynamos and a Furnace.", Cars = new[] { "dynamo", "flame", "dynamo", "supply" }, Rung = 10, Cards = new[] { "arc" } },
         };
 
-        /// <summary>Monday-to-Monday weeks (local time), counted from 1970.</summary>
-        public long Week { get { return (Today + 3) / 7; } }
+        /// <summary>The trial's Monday-to-Monday weeks, counted from 1970 in UTC: the same week for every player at
+        /// the same moment (so the same train and luck), and the week Game Center's trial board is on (its occurrences
+        /// start Monday 00:00 UTC, Tools/appstore/gamecenter.py).</summary>
+        public long Week { get { return ((long)Math.Floor(WallClock() / 86400) + 3) / 7; } }
         public TrialDef TrialNow { get { return TrialOf(Week); } }
         static TrialDef TrialOf(long week) { return YuleTrialOf(week) ?? Trials[(int)(week % Trials.Count)]; }
         /// <summary>The trial being run: the one of the week it set off in, whatever day it is now (a run that crosses
@@ -152,7 +154,7 @@ namespace Ironclad.Core
             var t = TrialNow;
             if (State.trialWeek != Week) { State.trialWeek = Week; State.trialBest = 0; }
             State.trialRuns++;
-            var r = new RunState { route = 0, trial = true, startBest = State.trialBest, trialWeek = Week };
+            var r = new RunState { route = 0, trial = true, startBest = State.trialBest, trialWeek = Week, homeSeed = State.seed };
             State.run = r;
             State.seed = (uint)(Week * 2654435761L % 4294967291L) | 1u;     // the same luck for everyone this week
             r.cars.Add(NewCar("engine"));
@@ -169,8 +171,9 @@ namespace Ironclad.Core
         /// <summary>A trial run ends: its best this week, and what each mark gives (once ever).</summary>
         void CloseTrial(RunState r)
         {
-            int reached = r.mile - 1;
+            int reached = Cleared(r);
             long week = r.trialWeek >= 0 ? r.trialWeek : Week;
+            if (r.homeSeed >= 0) State.seed = (uint)r.homeSeed;      // the campaign's luck comes back as it was
             // It counts for the week it was run in: a run that crossed Monday doesn't set the new week's best.
             if (week > State.trialWeek) { State.trialWeek = week; State.trialBest = 0; }
             if (week == State.trialWeek) State.trialBest = Math.Max(State.trialBest, reached);

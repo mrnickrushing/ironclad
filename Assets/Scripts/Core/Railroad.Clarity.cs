@@ -8,11 +8,12 @@ namespace Ironclad.Core
     {
         public double Haste;        // fires this much faster (0.25: +25%)
         public double Shield;       // takes this much less (0.33: a third less)
+        public double Damage;       // hits this much harder (Crossfire: 0.35)
         public bool Wasted;         // a support wagon's gift lands on another support wagon that can't use it
     }
 
     /// <summary>A wagon whose gifts change if the train is recoupled.</summary>
-    public struct GiftChange { public string Type; public double Haste, Shield; }
+    public struct GiftChange { public string Type; public double Haste, Shield, Damage; }
 
     /// <summary>The end-of-run breakdown: who did the work, what went wrong first, and one thing to try.</summary>
     public sealed class Debrief
@@ -42,27 +43,44 @@ namespace Ironclad.Core
     {
         // ---- what the neighbours give ----
 
-        /// <summary>The gifts every place of a train order gets (place 0 is the wagon behind the engine). Field levels
+        /// <summary>The gifts every place of a train order gets (place 0 is the wagon behind the engine), by the same
+        /// rules the fight uses (Haste, Shielded, Crossfire): Relay Lines' reach two places out, Crossfire between a
+        /// Gatling and a Cannon side by side, and nothing from a wagon knocked out (<paramref name="down"/>). Field levels
         /// are the run's when there is one, else the Quartermaster's head start.</summary>
-        public Gift[] NeighbourGifts(IList<string> order, IList<int> fields = null)
+        public Gift[] NeighbourGifts(IList<string> order, IList<int> fields = null, IList<bool> down = null)
         {
             var g = new Gift[order.Count];
+            double relay = CardSum("relay"), cross = CardSum("crossfire");
+            Func<int, bool> there = k => k >= 0 && k < order.Count && !(down != null && k < down.Count && down[k]);
+            Func<int, double> mult = k => 1 + 0.04 * (CarLevel(order[k]) - 1) + 0.10 * (fields != null && k < fields.Count ? fields[k] : PerkLevel("quarter"));
             for (int i = 0; i < order.Count; i++)
             {
                 double haste = 0, shield = 1;
+                bool support = Roster.Car(order[i]).Support;
                 for (int k = i - 1; k <= i + 1; k += 2)
                 {
-                    if (k < 0 || k >= order.Count) continue;
+                    if (!there(k)) continue;
                     var d = Roster.Car(order[k]);
                     if (d == null || (d.Haste <= 0 && d.Shield <= 0)) continue;
-                    double mult = 1 + 0.04 * (CarLevel(order[k]) - 1) + 0.10 * (fields != null && k < fields.Count ? fields[k] : PerkLevel("quarter"));
-                    haste += d.Haste * mult;
-                    shield *= 1 - Math.Min(0.6, d.Shield * mult);
-                    if (d.Haste > 0 && Roster.Car(order[i]).Support) g[i].Wasted = true;
+                    haste += d.Haste * mult(k);
+                    shield *= 1 - Math.Min(0.6, d.Shield * mult(k));
+                    if (d.Haste > 0 && support) g[i].Wasted = true;
                 }
+                if (relay > 0)
+                    for (int k = i - 2; k <= i + 2; k += 4)
+                    {
+                        if (!there(k)) continue;
+                        var d = Roster.Car(order[k]);
+                        if (d != null && d.Haste > 0) haste += d.Haste * mult(k) * relay;
+                    }
                 g[i].Haste = haste; g[i].Shield = 1 - shield;
                 // Haste only matters to a wagon that fires.
-                if (Roster.Car(order[i]).Support) g[i].Haste = 0;
+                if (support) g[i].Haste = 0;
+                if (cross > 0 && (order[i] == "gatling" || order[i] == "cannon"))
+                {
+                    string other = order[i] == "gatling" ? "cannon" : "gatling";
+                    for (int k = i - 1; k <= i + 1; k += 2) if (there(k) && order[k] == other) { g[i].Damage = cross; break; }
+                }
             }
             return g;
         }
@@ -73,9 +91,9 @@ namespace Ironclad.Core
             var r = State.run;
             if (r != null)
             {
-                var order = new List<string>(); var fields = new List<int>();
-                for (int i = 1; i < r.cars.Count; i++) { order.Add(r.cars[i].type); fields.Add(r.cars[i].field); }
-                return NeighbourGifts(order, fields);
+                var order = new List<string>(); var fields = new List<int>(); var down = new List<bool>();
+                for (int i = 1; i < r.cars.Count; i++) { order.Add(r.cars[i].type); fields.Add(r.cars[i].field); down.Add(r.cars[i].Out); }
+                return NeighbourGifts(order, fields, down);
             }
             return NeighbourGifts(State.train);
         }
@@ -86,22 +104,24 @@ namespace Ironclad.Core
         {
             var list = new List<GiftChange>();
             int n = State.train.Count;
+            if (Trial) return list;      // nothing moves in a trial
             if (from < 0 || to < 0 || from >= n || to >= n || from == to) return list;
             var order = new List<string>(State.train); var who = new List<int>();
             for (int i = 0; i < n; i++) who.Add(i);
-            List<int> fields = null;
-            if (State.run != null) { fields = new List<int>(); for (int i = 1; i < State.run.cars.Count; i++) fields.Add(State.run.cars[i].field); }
-            var before = NeighbourGifts(order, fields);
+            List<int> fields = null; List<bool> down = null;
+            if (State.run != null) { fields = new List<int>(); down = new List<bool>(); for (int i = 1; i < State.run.cars.Count; i++) { fields.Add(State.run.cars[i].field); down.Add(State.run.cars[i].Out); } }
+            var before = NeighbourGifts(order, fields, down);
             string id = order[from]; order.RemoveAt(from); order.Insert(to, id);
             int w = who[from]; who.RemoveAt(from); who.Insert(to, w);
-            List<int> moved = null;
+            List<int> moved = null; List<bool> movedDown = null;
             if (fields != null) { moved = new List<int>(fields); int f = moved[from]; moved.RemoveAt(from); moved.Insert(to, f); }
-            var after = NeighbourGifts(order, moved);
+            if (down != null) { movedDown = new List<bool>(down); bool o = movedDown[from]; movedDown.RemoveAt(from); movedDown.Insert(to, o); }
+            var after = NeighbourGifts(order, moved, movedDown);
             for (int i = 0; i < n; i++)
             {
                 var b = before[who[i]]; var a = after[i];
-                double dh = a.Haste - b.Haste, ds = a.Shield - b.Shield;
-                if (Math.Abs(dh) > 1e-6 || Math.Abs(ds) > 1e-6) list.Add(new GiftChange { Type = order[i], Haste = dh, Shield = ds });
+                double dh = a.Haste - b.Haste, ds = a.Shield - b.Shield, dd = a.Damage - b.Damage;
+                if (Math.Abs(dh) > 1e-6 || Math.Abs(ds) > 1e-6 || Math.Abs(dd) > 1e-6) list.Add(new GiftChange { Type = order[i], Haste = dh, Shield = ds, Damage = dd });
             }
             return list;
         }
@@ -116,6 +136,7 @@ namespace Ironclad.Core
                 string name = Roster.Car(c.Type).Name;
                 if (Math.Abs(c.Haste) > 1e-6) parts.Add(name + (c.Haste > 0 ? " fires " : " fires ") + Pct(Math.Abs(c.Haste)) + (c.Haste > 0 ? " faster" : " slower"));
                 if (Math.Abs(c.Shield) > 1e-6) parts.Add(name + " takes " + Pct(Math.Abs(c.Shield)) + (c.Shield > 0 ? " less" : " more"));
+                if (Math.Abs(c.Damage) > 1e-6) parts.Add(name + " hits " + Pct(Math.Abs(c.Damage)) + (c.Damage > 0 ? " harder" : " softer"));
             }
             return string.Join(", ", parts);
         }

@@ -600,6 +600,8 @@ namespace Ironclad.Game
             y = Entry(y, Plates.Ic("lock"), Plates.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Plates.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Plates.Ic("bell"), Plates.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Plates.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Plates.Ic("medal"), Plates.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Plates.Blue, ShowCredits);
+            if (CloudLocker.ErasePending)
+                y = Entry(y, Plates.Ic("globe"), Plates.Ink, "Cloud copy still to erase", OnAndroid ? "Your old progress leaves your Google Play Games save as soon as Play Games is signed in. It won't be offered back." : "Your old progress leaves iCloud as soon as iCloud is reachable. It won't be offered back.", null, Plates.Off, null, "WAITING");
             y = Entry(y, Plates.Ic("trash"), Plates.Ink, "Delete account and start over", OnAndroid ? "Erases your progress on this device and in your Google Play Games save, and starts the line again." : "Erases your progress here and in your iCloud, and signs you out. Game Center scores stay on Game Center.", "DELETE", Plates.Coral, AskDelete);
             var v = Plates.Lettering("V", _list, "Ironclad  " + Application.version + "  ·  Rushing Technologies", 24, Plates.Dim, TextAnchor.MiddleCenter, false); v.rectTransform.Strip(true, y, 50);
             EndList(-y + 60);
@@ -615,6 +617,8 @@ namespace Ironclad.Game
                     AppleKey.Unlink(); PlayStats.Forget(); FrontierBoards.Forget();
                     _screen = Page.None;
                     IroncladGame.Instance.StartOver();
+                    if (CloudLocker.ErasePending && Cab.Instance != null)
+                        Cab.Instance.Wire(OnAndroid ? "Erased on this device. Your Google Play Games save goes as soon as Play Games is signed in." : "Erased on this device. Your iCloud copy goes as soon as iCloud is back.");
                 });
         }
 

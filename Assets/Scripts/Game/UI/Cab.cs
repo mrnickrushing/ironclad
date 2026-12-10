@@ -72,6 +72,7 @@ namespace Ironclad.Game
         {
             if (S == null || S != _sim) return;
             if (BackPressed()) StepBack();
+            WatchAdStock();
             var want = Wanted;
             if (want != _shown || _dirty)
             {
@@ -101,6 +102,9 @@ namespace Ironclad.Game
         }
 
         public bool CardUp { get { return _modal != null && _modal.childCount > 0; } }
+        /// <summary>A card or the which-save-to-keep question is open: the fight waits for the answer (the pause menu
+        /// is such a card), and so do the station's and the end card's countdowns.</summary>
+        public bool Holding { get { return CardUp || _cloud != null; } }
         bool ScreenOpen { get { return _screen != Page.None; } }
         bool SheetOpen { get { return false; } }
 
@@ -299,6 +303,19 @@ namespace Ironclad.Game
 
         /// <summary>Whether this reward can be had for an ad right now (or at once, with the Conductor's Pass).</summary>
         bool AdReady(PrizeKind reward) { return S.PrizeOffered(reward) && (S.SkipsAds || RewardedAds.Stocked); }
+
+        bool _adStocked;
+        /// <summary>An advert that finishes loading while the end card or the depot's card is open puts its button there
+        /// at once (they were drawn without it), instead of only the next time they open.</summary>
+        void WatchAdStock()
+        {
+            bool now = RewardedAds.Stocked;
+            if (now == _adStocked) return;
+            _adStocked = now;
+            if (!now) return;
+            if (_shown == Face.Over) _dirty = true;
+            if (_depotCard != null && CardUp) { CloseCard(); ShowDepotCard(); }
+        }
 
         void WatchAd(PrizeKind reward, Action done)
         {

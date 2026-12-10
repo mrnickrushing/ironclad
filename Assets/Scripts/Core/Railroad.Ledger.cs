@@ -57,10 +57,24 @@ namespace Ironclad.Core
             if (def == null) return false;
             bool hasTransaction = !string.IsNullOrEmpty(transaction);
             if (hasTransaction && State.serialsSeen.Contains(transaction)) return false;
-            if (def.OneOff && State.holdings.Contains(product)) return false;
+            if (def.OneOff && State.holdings.Contains(product))
+            {
+                // Owned already. Only one case still owes something: the pack came back through a restore (ownership,
+                // nothing delivered) while this save's own purchase of it was pending. Its receipt now pays the
+                // contents once. Without a pending purchase in this save (a new device, erase and restore) nothing is owed.
+                bool pending = ticket > 0 ? State.openTickets.Exists(t => t.id == ticket) : State.openTickets.Exists(t => t.item == product);
+                if (restored || !hasTransaction || !pending || !State.heldUnpaid.Contains(product)) return false;
+                State.serialsSeen.Add(transaction);
+                State.heldUnpaid.Remove(product);
+                PayOut(def);
+                if (ticket > 0) CloseSale(ticket); else CloseOldest(product);
+                Stir();
+                return true;
+            }
 
             if (hasTransaction) State.serialsSeen.Add(transaction);
             if (def.OneOff) State.holdings.Add(product);
+            if (def.OneOff && restored && (def.Gems > 0 || def.Steel > 0)) State.heldUnpaid.Add(product);
             if (product == LiveryWare && !State.skins.Contains("candle")) { State.skins.Add("candle"); if (!restored) State.skin = "candle"; }
             if (product == StockingWare) State.yule.stocking = Math.Max(State.yule.stocking, SeasonOf(at >= 0 ? at : Opened(product, ticket)));
             if (!restored) PayOut(def);
@@ -135,7 +149,8 @@ namespace Ironclad.Core
             return paid;
         }
 
-        /// <summary>Brings back the one-time purchases an App Store account owns (a new device). Returns how many.</summary>
+        /// <summary>Brings back the one-time purchases an App Store account owns (a new device). Returns how many. Settle
+        /// pending purchases (<see cref="SquareBooks"/>) first: one waiting for its receipt is not restored here.</summary>
         public int ReissueHeld(IEnumerable<string> productIds)
         {
             if (productIds == null) return 0;
@@ -143,7 +158,10 @@ namespace Ironclad.Core
             foreach (var id in productIds)
             {
                 var def = WareOf(id);
-                if (def != null && def.OneOff && !Holds(id) && Fulfil(id, null, restored: true)) back++;
+                // A purchase of it still pending in this save is left to its own receipt (SquareBooks), which delivers
+                // the contents as well as the ownership; restoring first would hand over the ownership alone.
+                if (def == null || !def.OneOff || Holds(id) || State.openTickets.Exists(t => t.item == id)) continue;
+                if (Fulfil(id, null, restored: true)) back++;
             }
             return back;
         }

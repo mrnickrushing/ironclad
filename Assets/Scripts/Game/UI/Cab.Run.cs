@@ -17,6 +17,7 @@ namespace Ironclad.Game
             var parts = new List<string>();
             if (g.Haste > 1e-6) parts.Add("<color=#2E7D32>+" + Mathf.RoundToInt((float)g.Haste * 100) + "% fire</color>");
             if (g.Shield > 1e-6) parts.Add("<color=#1F5F8B>-" + Mathf.RoundToInt((float)g.Shield * 100) + "% hits</color>");
+            if (g.Damage > 1e-6) parts.Add("<color=#C8501E>+" + Mathf.RoundToInt((float)g.Damage * 100) + "% dmg</color>");
             if (g.Wasted) parts.Add("<color=#C8321E>gift wasted</color>");
             return string.Join("  ", parts);
         }
@@ -30,6 +31,7 @@ namespace Ironclad.Game
             {
                 if (Math.Abs(c.Haste) > 1e-6) parts.Add((c.Haste > 0 ? "<color=#2E7D32>" : "<color=#C8321E>") + Short(c.Type) + " " + (c.Haste > 0 ? "+" : "-") + Mathf.RoundToInt(Mathf.Abs((float)c.Haste) * 100) + "% fire</color>");
                 if (Math.Abs(c.Shield) > 1e-6) parts.Add((c.Shield > 0 ? "<color=#1F5F8B>" : "<color=#C8321E>") + Short(c.Type) + " " + (c.Shield > 0 ? "-" : "+") + Mathf.RoundToInt(Mathf.Abs((float)c.Shield) * 100) + "% hits</color>");
+                if (Math.Abs(c.Damage) > 1e-6) parts.Add((c.Damage > 0 ? "<color=#C8501E>" : "<color=#C8321E>") + Short(c.Type) + " " + (c.Damage > 0 ? "+" : "-") + Mathf.RoundToInt(Mathf.Abs((float)c.Damage) * 100) + "% dmg</color>");
             }
             if (parts.Count > 2) parts = parts.GetRange(0, 2);
             return string.Join("\n", parts);
@@ -57,7 +59,7 @@ namespace Ironclad.Game
         void UpdateOver()
         {
             var s = S;
-            if (!s.State.auto || !s.RunEnded || CardUp || s.Practice) return;
+            if (!s.State.auto || !s.RunEnded || Holding || s.Practice) return;
             var p = UnityEngine.InputSystem.Pointer.current;
             if (p != null && p.press.isPressed) _overAuto = AutoCollectAfter;      // someone is here: let them choose
             _overAuto -= Time.unscaledDeltaTime;
@@ -202,7 +204,8 @@ namespace Ironclad.Game
 
         void AskRetire()
         {
-            Confirm("END THE RUN?", "The train stops here. You keep the steel earned so far: " + Readout.Count(S.RunSteel) + ".", "END RUN", Plates.Coral, () => { S.Retire(); IroncladGame.Instance.Save(); }, "KEEP GOING");
+            // The pause menu: the fight stands still while it is open (IroncladGame holds the clock while a card is up).
+            Confirm("PAUSED", "The train is stopped. Carry on, or end the run here and keep the steel earned so far: " + Readout.Count(S.RunSteel) + ".", "END RUN", Plates.Coral, () => { S.Retire(); IroncladGame.Instance.Save(); }, "RESUME");
         }
 
         // ---- a boss rides in: its name across the screen, a moment of slow time, a punch and a bell ----
@@ -370,7 +373,7 @@ namespace Ironclad.Game
             if (_shown == Face.Station && s.State.auto && !r.practice)
             {
                 var pointer = UnityEngine.InputSystem.Pointer.current;
-                if (_shuntFrom >= 0 || pointer != null && pointer.press.isPressed) _stationIdle = 0;
+                if (_shuntFrom >= 0 || Holding || pointer != null && pointer.press.isPressed) _stationIdle = 0;
                 else _stationIdle += Time.unscaledDeltaTime;
                 if (_stationIdle > 12) { _stationIdle = 0; s.PassStation(); }
             }
@@ -495,12 +498,13 @@ namespace Ironclad.Game
             }
 
             // The card is taken: recouple the wagons if wanted, then roll on.
-            var help = Plates.Lettering("S", p, _shuntFrom >= 0 ? "Now tap where it should go: under each wagon is what the move would change." : r.practice ? "Practice, for nothing: the boss's mile again, with your train as it rolled in. Change something, then fight it." : "Tap a wagon, then where it should go. Under each: what its neighbours give it. Raiders from behind reach the last wagon first.", 26, Plates.Dim, TextAnchor.MiddleCenter, false);
+            if (r.trial) _shuntFrom = -1;      // a trial's train is fixed: nothing to pick up
+            var help = Plates.Lettering("S", p, r.trial ? "A trial's train is the same for everyone, in this order. Under each wagon: what its neighbours give it." : _shuntFrom >= 0 ? "Now tap where it should go: under each wagon is what the move would change." : r.practice ? "Practice, for nothing: the boss's mile again, with your train as it rolled in. Change something, then fight it." : "Tap a wagon, then where it should go. Under each: what its neighbours give it. Raiders from behind reach the last wagon first.", 26, Plates.Dim, TextAnchor.MiddleCenter, false);
             help.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -66), new Vector2(1400, 40));
             help.resizeTextForBestFit = true; help.resizeTextMinSize = 18; help.resizeTextMaxSize = 26; help.verticalOverflow = VerticalWrapMode.Truncate;      // one line: a second would land on the wagons
             TrainRow(p, new Vector2(0, -110), true);
-            if (r.practice) RematchPlan(p, -310); else SpareRow(p, new Vector2(0, -352));
-            FormationButtons(p, new Vector2(-560, 44));
+            if (r.practice) RematchPlan(p, -310); else if (!r.trial) SpareRow(p, new Vector2(0, -352));
+            if (!r.trial) FormationButtons(p, new Vector2(-560, 44));
             var go = Plates.Button("Go", p, r.practice ? "FIGHT THE BOSS" : "DEPART", Plates.Green, () =>
             {
                 bool practice = S.Practice; string ground = S.RematchGround;
@@ -539,8 +543,9 @@ namespace Ironclad.Game
         /// <summary>The wagons as they are coupled, engine on the right: tap two to swap; ✕ uncouples.</summary>
         void TrainRow(RectTransform p, Vector2 at, bool compact)
         {
-            var s = S; int n = s.State.train.Count; float w = Mathf.Min(170, 1250f / (n + 1));
-            var gifts = s.TrainGifts();
+            var s = S; var order = s.RideOrder; int n = order.Count; float w = Mathf.Min(170, 1250f / (n + 1));
+            var gifts = s.TrainGifts();      // the same wagons as `order`: the run's own (a trial's fixed train) or the campaign's
+            bool movable = s.CanRecouple;
             float x0 = -(n) * w / 2;
             var eng = Plates.Painted("Engine", p, "card", new Color(0.86f, 0.8f, 0.7f), 26); eng.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x0 + n * w, at.y), new Vector2(w - 8, 110));
             var el = Plates.Lettering("N", eng.transform, "ENGINE", 20, Plates.Ink, TextAnchor.LowerCenter); el.rectTransform.Spread(6); el.rectTransform.offsetMin = new Vector2(6, 14);
@@ -548,22 +553,22 @@ namespace Ironclad.Game
             for (int i = 0; i < n; i++)
             {
                 int place = i; bool picked = _shuntFrom == i;
-                var b = Plates.Button("W", p, Short(s.State.train[i]), picked ? Plates.Gold : Plates.Blue, () =>
+                var b = Plates.Button("W", p, Short(order[i]), picked ? Plates.Gold : Plates.Blue, !movable ? null : (Action)(() =>
                 {
                     if (_shuntFrom < 0) _shuntFrom = place;
                     else { if (_shuntFrom != place && S.Shunt(_shuntFrom, place)) Calliope.Play("build", 0.5f); _shuntFrom = -1; }
                     _dirty = true;
-                }, 24);
+                }), 24);
                 ((RectTransform)b.transform).Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x0 + (n - 1 - i) * w, at.y), new Vector2(w - 8, 110));
                 var bl = b.GetComponentInChildren<Text>(); bl.alignment = TextAnchor.LowerCenter; bl.fontSize = 20;
-                var bp = CarPicture(b.transform, s.State.train[i]); bp.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 14), new Vector2(92, 92));
-                string tagText = _shuntFrom < 0 ? GiftText(gifts[i]) : picked ? "<color=#7A5A40>moving…</color>" : ChangeText(s.ShuntPreview(_shuntFrom, i));
+                var bp = CarPicture(b.transform, order[i]); bp.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 14), new Vector2(92, 92));
+                string tagText = _shuntFrom < 0 ? (i < gifts.Length ? GiftText(gifts[i]) : "") : picked ? "<color=#7A5A40>moving…</color>" : ChangeText(s.ShuntPreview(_shuntFrom, i));
                 if (tagText.Length > 0)
                 {
                     var tg = Plates.Lettering("Tag", p, tagText, 24, Plates.Ink, TextAnchor.UpperCenter, true); tg.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x0 + (n - 1 - i) * w, at.y - 112), new Vector2(w + 6, 70));
                     tg.resizeTextForBestFit = true; tg.resizeTextMinSize = 12; tg.resizeTextMaxSize = 24; tg.verticalOverflow = VerticalWrapMode.Truncate; tg.lineSpacing = 0.85f;
                 }
-                if (n > 1 && picked)
+                if (n > 1 && picked && movable)
                 {
                     var x = Plates.Button("X", b.transform, "✕", Plates.Coral, () => { _shuntFrom = -1; if (S.Uncouple(place)) Calliope.Play("close", 0.5f); _dirty = true; }, 24);
                     ((RectTransform)x.transform).Pin(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-8, -6), new Vector2(54, 54));
@@ -615,11 +620,11 @@ namespace Ironclad.Game
             var fit = Plates.Rect("Fit", _face); fit.Spread(); fit.gameObject.AddComponent<FitsInside>().Need = new Vector2(1040, 950);
             var panel = Plates.Painted("Over", fit, "panel", Color.white, 60); panel.raycastTarget = true;
             var p = panel.rectTransform; p.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -25), new Vector2(1040, 900));
-            if (_overShownFor != r.time) { _overShownFor = r.time; panel.gameObject.AddComponent<SpringIn>(); if (!r.trial) FrontierBoards.ReportRun(r.mile); else FrontierBoards.ReportTrial(r.mile); }
+            if (_overShownFor != r.time) { _overShownFor = r.time; panel.gameObject.AddComponent<SpringIn>(); if (!r.trial) FrontierBoards.ReportRun(r.mile, s.Week); else if (r.trialWeek < 0 || r.trialWeek == s.Week) FrontierBoards.ReportTrial(Railroad.Cleared(r), s.Week); }      // a trial that crossed Monday counts for its own week here only: Game Center's board has moved on
             var ribbon = Plates.Nameboard("R", p, Plates.Coral); ribbon.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(700, 116));
             var t = Plates.Lettering("T", ribbon.transform, "END OF THE LINE", 50, Color.white); t.rectTransform.Spread(); t.rectTransform.offsetMin = new Vector2(40, 24); t.rectTransform.offsetMax = new Vector2(-40, 0); t.Inked(2.5f);
-            bool best = r.mile - 1 >= s.State.best[r.route] && r.mile > 1;
-            Plates.Lettering("M", p, "MILE " + r.mile, 88, Plates.Ink).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -74), new Vector2(900, 100));
+            bool best = Railroad.Cleared(r) >= s.State.best[r.route] && Railroad.Cleared(r) > 0;
+            Plates.Lettering("M", p, r.trial ? "MILE " + Railroad.Cleared(r) : "MILE " + r.mile, 88, Plates.Ink).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -74), new Vector2(900, 100));
             if (r.trial) Plates.Lettering("L", p, "<color=#7A3FB0>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name, 30, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -172), new Vector2(900, 38));
             else Plates.Lettering("L", p, s.Route.Name + (best ? "  ·  <color=#C8501E>your furthest yet</color>" : "  ·  best " + s.State.best[r.route]), 30, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -172), new Vector2(900, 38));
             // How close it came: the thing that makes the next run feel winnable.
@@ -629,7 +634,7 @@ namespace Ironclad.Game
             var steel = Plates.Painted("Steel", p, "well", Color.white, 30); steel.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -296), new Vector2(620, 104));
             if (r.trial)
             {
-                int reached = r.mile - 1, wk = Mathf.Max(s.TrialBest, reached);
+                int reached = Railroad.Cleared(r), wk = r.trialWeek < 0 || r.trialWeek == s.Week ? Mathf.Max(s.TrialBest, reached) : reached;
                 var tl = Plates.Lettering("S", steel.transform, "Reached mile " + reached + "  <size=30>best this week " + wk + "</size>", 44, Plates.Ink); tl.rectTransform.Spread(8); tl.resizeTextForBestFit = true; tl.resizeTextMinSize = 24; tl.resizeTextMaxSize = 44;
                 // The next mark this week, and how far off it is.
                 int mark = -1; for (int i = 0; i < Railroad.TrialMarks.Length; i++) if (wk < Railroad.TrialMarks[i]) { mark = i; break; }
@@ -767,7 +772,7 @@ namespace Ironclad.Game
             var c = Plates.Button("Collect", p, "COLLECT", Plates.Green, () =>
             {
                 int mile = S.Run.mile; bool trial = S.Run.trial;
-                if (trial) PlayStats.Jot("Trial.finished", ("Trial.name", S.TrialRunning.Name), ("Trial.mile", (mile - 1).ToString()));
+                if (trial) PlayStats.Jot("Trial.finished", ("Trial.name", S.TrialRunning.Name), ("Trial.mile", S.ClearedMile.ToString()));
                 if (S.CloseRun()) { Calliope.Play("claim", 0.9f); Footplate.Cheer(); IroncladGame.Instance.Save(true); if (mile >= 20) RateSoon(); AfterRun(); }
             }, 44);
             ((RectTransform)c.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(dbl ? 250 : 0, 44), new Vector2(470, 120));

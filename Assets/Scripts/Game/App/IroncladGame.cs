@@ -151,8 +151,10 @@ namespace Ironclad.Game
             AppleKey.Pump();
             if (!_live) return;
             float real = Time.unscaledDeltaTime;
-            SlowMo.Tick(real, Rules.Running);
-            Rules.Tick(Time.deltaTime * Throttle);
+            // A card over the fight (the pause menu, which save to keep) holds it: no raider moves while the player reads.
+            bool held = Rules.Running && Cab.Instance != null && Cab.Instance.Holding;
+            SlowMo.Tick(held ? 0 : real, Rules.Running);
+            if (!held) Rules.Tick(Time.deltaTime * Throttle);
             FrontierBoards.PostAll(Rules);
             if (Rules.State.runs > 0) RewardedAds.Wake();   // the ad SDK waits until the first run is over
             RewardedAds.Tend();
