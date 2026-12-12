@@ -578,6 +578,11 @@ namespace Ironclad.Game
                 else
                     y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Apple", "Your purchases are tied to your account.", "SIGN OUT", Plates.Off, () => { AppleKey.Unlink(); Wire("Signed out"); again(); });
             }
+            else if (GoogleKey.Linked)
+                y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Google", "Your purchases are tied to your Google Account.", "SIGN OUT", Plates.Off, () => { GoogleKey.Unlink(); Wire("Signed out"); again(); });
+            else if (GoogleKey.Offered)
+                y = Entry(y, Plates.Ic("user"), Plates.Ink, "Sign in with Google", "Optional. Ties your purchases to your Google Account so they follow you to a new phone.", "SIGN IN", Plates.Ink,
+                    () => GoogleKey.Link((ok, msg) => { if (ok || msg != null) Wire(ok ? "Signed in" : msg); if (ok) IroncladGame.Instance.Save(); again(); }));
             y = Entry(y, Plates.Ic("user"), Plates.Ink, "Conductor: " + (string.IsNullOrEmpty(s.State.driverName) ? "(no name yet)" : s.State.driverName), "The name on your train.", "RENAME", Plates.Blue, AskName);
             if (OnAndroid)
             {
@@ -610,7 +615,7 @@ namespace Ironclad.Game
         void AskDelete()
         {
             Confirm("DELETE EVERYTHING?", OnAndroid
-                ? "Your steel, wagons, workshop, seals and gems are erased from this device and from your Google Play Games save. This can't be undone.\n\nThings bought once (not gems) can be restored with the same Google account."
+                ? "Your steel, wagons, workshop, seals and gems are erased from this device and from your Google Play Games save" + (GoogleKey.Linked ? ", and you are signed out of Sign in with Google" : "") + ". This can't be undone.\n\nThings bought once (not gems) can be restored with the same Google account."
                 : "Your steel, wagons, workshop, seals and gems are erased here and from your iCloud, and you are signed out. This can't be undone.\n\nThings bought once (not gems) can be restored. Game Center keeps your scores.",
                 "DELETE", Plates.Coral, () =>
                 {
@@ -622,6 +627,7 @@ namespace Ironclad.Game
                         if (hadApple && !gone && Cab.Instance != null)
                             Cab.Instance.Wire("To also remove Ironclad from Sign in with Apple: iPhone Settings > your name > Sign-In & Security.");
                     });
+                    GoogleKey.Unlink();
                     PlayStats.Forget(); FrontierBoards.Forget();
                     _screen = Page.None;
                     IroncladGame.Instance.StartOver();

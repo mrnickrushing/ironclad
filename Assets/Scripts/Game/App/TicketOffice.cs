@@ -63,9 +63,16 @@ namespace Ironclad.Game
             SyncAccount();
             AppleKey.Turned -= SyncAccount;
             AppleKey.Turned += SyncAccount;
+            GoogleKey.Turned -= SyncAccount;
+            GoogleKey.Turned += SyncAccount;
         }
 
-        static void SyncAccount() { Counter.Attach(AppleKey.Linked ? AppleKey.AppleUser : null); }
+        static void SyncAccount()
+        {
+            Counter.Attach(Application.platform == RuntimePlatform.Android
+                ? (GoogleKey.Linked ? GoogleKey.OfficeId : null)
+                : (AppleKey.Linked ? AppleKey.AppleUser : null));
+        }
 
         /// <summary>The store the player buys through, as the shop's messages name it.</summary>
         public static string StoreName { get { return Application.platform == RuntimePlatform.Android ? "Google Play" : "the App Store"; } }
