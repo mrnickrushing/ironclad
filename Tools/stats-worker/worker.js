@@ -2,6 +2,12 @@
 //
 //   POST /ingest   {"events": [{"name", "device", "sitting", "at", "test", "n", "data": {...}}, ...]}  (1-50 events)
 //   GET  /ping     "ok"
+//   POST /erase    {"device": "<64 hex>"}   Delete account: every row that device sent goes, at once
+//   POST /unlink   {"code": "<Apple authorization code>"}   Delete account: ends Sign in with Apple for the game
+//
+// /unlink needs the secrets APPLE_TEAM, APPLE_KEY_ID and APPLE_KEY (the .p8's text) from a Sign in with Apple key
+// that covers com.rushingtech.ironclad; without them it answers 501 and the game tells the player where to remove
+// the app in iPhone Settings. The code is used once with Apple and nothing about it is kept.
 //
 // The game is Assets/Scripts/Game/App/PlayStats.cs. Nothing can be read back over HTTP (query with wrangler, see
 // README.md) and nothing about the request itself (address, headers) is kept. A batch is filed whole or refused
@@ -20,6 +26,15 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/ping") return reply(200, "ok");
+    if (pathname === "/erase" || pathname === "/unlink") {
+      if (request.method !== "POST") return reply(405, "send a POST");
+      const text = await request.text();
+      if (text.length > 4096) return reply(413, "too big");
+      let asked;
+      try { asked = JSON.parse(text); } catch { return reply(400, "not JSON"); }
+      if (asked === null || typeof asked !== "object") return reply(400, "not JSON");
+      return pathname === "/erase" ? erase(asked, env) : unlink(asked, env);
+    }
     if (pathname !== "/ingest") return reply(404, "nothing here");
     if (request.method !== "POST") return reply(405, "send a POST");
 
@@ -49,6 +64,43 @@ export default {
     await env.DB.prepare("DELETE FROM events WHERE received < ?").bind(cutoff).run().catch(() => {});
   },
 };
+
+// Delete account, the statistics half: the device id is a hash only that install ever knew, so naming it is the proof.
+async function erase(asked, env) {
+  if (typeof asked.device !== "string" || !DEVICE.test(asked.device)) return reply(422, "device");
+  await env.DB.prepare("DELETE FROM signals WHERE device = ?").bind(asked.device).run();
+  return reply(200, "erased");
+}
+
+// Delete account, the Apple half: trades the one-time code for a refresh token and has Apple revoke it, which takes
+// the game off the player's "Sign in with Apple" list. 200 "unlinked", 501 when the key isn't set up, 502 if Apple says no.
+const APP = "com.rushingtech.ironclad", APPLE = "https://appleid.apple.com";
+
+async function unlink(asked, env) {
+  if (typeof asked.code !== "string" || asked.code.length < 8 || asked.code.length > 1024) return reply(422, "code");
+  if (!env.APPLE_TEAM || !env.APPLE_KEY_ID || !env.APPLE_KEY) return reply(501, "not set up");
+  let secret;
+  try { secret = await clientSecret(env); } catch { return reply(501, "not set up"); }
+  const form = fields => ({ method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields) });
+  const traded = await fetch(APPLE + "/auth/token", form({ client_id: APP, client_secret: secret, code: asked.code, grant_type: "authorization_code" }));
+  if (!traded.ok) return reply(502, "apple refused the code");
+  const tokens = await traded.json().catch(() => null);
+  if (!tokens || typeof tokens.refresh_token !== "string") return reply(502, "apple sent no token");
+  const revoked = await fetch(APPLE + "/auth/revoke", form({ client_id: APP, client_secret: secret, token: tokens.refresh_token, token_type_hint: "refresh_token" }));
+  return revoked.ok ? reply(200, "unlinked") : reply(502, "apple refused the revoke");
+}
+
+// The short-lived ES256 token Apple wants as the app's password, signed with the .p8 key.
+async function clientSecret(env) {
+  const url64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const part = obj => url64(new TextEncoder().encode(JSON.stringify(obj)));
+  const pem = String(env.APPLE_KEY).replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+  const key = await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(pem), c => c.charCodeAt(0)), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const at = Math.floor(Date.now() / 1000);
+  const said = part({ alg: "ES256", kid: env.APPLE_KEY_ID }) + "." + part({ iss: env.APPLE_TEAM, iat: at, exp: at + 300, aud: APPLE, sub: APP });
+  const mark = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(said));
+  return said + "." + url64(mark);
+}
 
 // One event: checked, trimmed, and the commonly asked-about fields lifted into their own columns.
 function tidy(item, arrived) {

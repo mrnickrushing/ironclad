@@ -64,7 +64,25 @@ namespace Ironclad.Game
                 done(true, null);
             }, error => done(false, error.GetAuthorizationErrorCode() == AuthorizationErrorCode.Canceled ? null : "Sign in with Apple didn't go through. Please try again."));
         }
+
+        /// <summary>Delete account: asks Apple for a one-time code for the Apple ID signed in here (no form; at most
+        /// Apple's own short confirmation) and has the server end Sign in with Apple with it, then forgets the sign-in
+        /// on this device whatever came of it. done(true) when Apple confirmed the game was removed.</summary>
+        public static void Release(Action<bool> done)
+        {
+            if (_manager == null || !Linked) { Unlink(); done(false); return; }
+            string who = AppleUser;
+            Unlink();       // forgotten here at once: nothing below can leave the old sign-in behind or touch a newer one
+            _manager.QuickLogin(credential =>
+            {
+                var apple = credential as IAppleIDCredential;
+                string code = apple != null && apple.User == who && apple.AuthorizationCode != null && apple.AuthorizationCode.Length > 0
+                    ? System.Text.Encoding.UTF8.GetString(apple.AuthorizationCode) : null;
+                PlayStats.UnlinkApple(code, done);
+            }, _ => done(false));
+        }
 #else
+        public static void Release(Action<bool> done) { Unlink(); done(false); }
         public static bool Offered { get { return Application.isEditor; } }
         public static void Wake() { }
         public static void Pump() { }
