@@ -614,7 +614,15 @@ namespace Ironclad.Game
                 : "Your steel, wagons, workshop, seals and gems are erased here and from your iCloud, and you are signed out. This can't be undone.\n\nThings bought once (not gems) can be restored. Game Center keeps your scores.",
                 "DELETE", Plates.Coral, () =>
                 {
-                    AppleKey.Unlink(); PlayStats.Forget(); FrontierBoards.Forget();
+                    // Signed in with Apple: the server ends that with Apple too. If it couldn't (offline, or the
+                    // server has no key), the player is told where to remove the game themselves.
+                    bool hadApple = AppleKey.Linked && !OnAndroid && !Application.isEditor;
+                    AppleKey.Release(gone =>
+                    {
+                        if (hadApple && !gone && Cab.Instance != null)
+                            Cab.Instance.Wire("To also remove Ironclad from Sign in with Apple: iPhone Settings > your name > Sign-In & Security.");
+                    });
+                    PlayStats.Forget(); FrontierBoards.Forget();
                     _screen = Page.None;
                     IroncladGame.Instance.StartOver();
                     if (CloudLocker.ErasePending && Cab.Instance != null)

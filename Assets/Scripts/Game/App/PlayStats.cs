@@ -55,12 +55,61 @@ namespace Ironclad.Game
         /// <summary>Delete my data: drops the queue and starts again under a brand-new random id.</summary>
         public static void Forget()
         {
+            // What this install already sent is deleted on the server too. The old hashed id waits in ErasePref until
+            // the server has confirmed, so a deletion made offline still happens (tried again at each launch).
+            string old = PlayerPrefs.GetString(IdPref, "");
+            if (old.Length > 0) PlayerPrefs.SetString(ErasePref, Sha256Hex(old + Pepper));
             PlayerPrefs.DeleteKey(BacklogPref);
             PlayerPrefs.SetString(IdPref, Guid.NewGuid().ToString("N"));
             PlayerPrefs.Save();
             if (_live == null) return;
             _live._outbox.Clear();
             _live._who = Sha256Hex(PlayerPrefs.GetString(IdPref) + Pepper);
+            _live.EraseOwed();
+        }
+
+        const string ErasePref = "ironclad.stats.erase";
+        static string Server { get { return Endpoint.Substring(0, Endpoint.LastIndexOf('/')); } }
+
+        void EraseOwed()
+        {
+            string owed = PlayerPrefs.GetString(ErasePref, "");
+            if (owed.Length == 64 && !Application.isEditor) StartCoroutine(Erase(owed));
+        }
+
+        IEnumerator Erase(string device)
+        {
+            using (var post = new UnityWebRequest(Server + "/erase", UnityWebRequest.kHttpVerbPOST))
+            {
+                post.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes("{\"device\":\"" + device + "\"}")) { contentType = "application/json" };
+                post.downloadHandler = new DownloadHandlerBuffer();
+                post.timeout = 15;
+                yield return post.SendWebRequest();
+                // Erased, or refused for good: either way there is nothing more to ask. Offline or busy: next launch.
+                if ((post.responseCode == 200 || post.responseCode == 422) && PlayerPrefs.GetString(ErasePref, "") == device)
+                { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.Save(); }
+            }
+        }
+
+        /// <summary>Delete account: hands Apple's one-time code to the server, which ends Sign in with Apple for the game.
+        /// done(true) only when Apple confirmed it.</summary>
+        public static void UnlinkApple(string code, Action<bool> done)
+        {
+            if (_live == null || string.IsNullOrEmpty(code) || Application.isEditor) { done(false); return; }
+            _live.StartCoroutine(_live.Unlink(code, done));
+        }
+
+        IEnumerator Unlink(string code, Action<bool> done)
+        {
+            using (var post = new UnityWebRequest(Server + "/unlink", UnityWebRequest.kHttpVerbPOST))
+            {
+                string body = "{\"code\":\"" + code.Replace("\\", "").Replace("\"", "") + "\"}";
+                post.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body)) { contentType = "application/json" };
+                post.downloadHandler = new DownloadHandlerBuffer();
+                post.timeout = 15;
+                yield return post.SendWebRequest();
+                done(post.responseCode == 200);
+            }
         }
 
         readonly List<string> _outbox = new List<string>();
@@ -75,6 +124,7 @@ namespace Ironclad.Game
         void Awake()
         {
             _live = this;
+            EraseOwed();
             _newPlayer = !PlayerPrefs.HasKey(IdPref);
             if (_newPlayer) { PlayerPrefs.SetString(IdPref, Guid.NewGuid().ToString("N")); PlayerPrefs.Save(); }
             _who = Sha256Hex(PlayerPrefs.GetString(IdPref) + Pepper);
