@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Sign in with Google" for purchases (Plugins/Android/GoogleSheet.java, Game/Platform/GoogleKey.cs):
+     Android Credential Manager and Google's ID token type. Written into mainTemplate.gradle by the resolver. -->
+<dependencies>
+  <androidPackages>
+    <androidPackage spec="androidx.credentials:credentials:1.3.0" />
+    <androidPackage spec="androidx.credentials:credentials-play-services-auth:1.3.0" />
+    <androidPackage spec="com.google.android.libraries.identity.googleid:googleid:1.1.1" />
+  </androidPackages>
+</dependencies>

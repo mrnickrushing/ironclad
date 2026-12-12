@@ -175,3 +175,10 @@ Tools/yard.py look out.png 8
 
 Keep `com.unity.pipeline` out of the committed `Packages/manifest.json`; don't commit `Packages/packages-lock.json`.
 Only one Unity Editor open at a time on this machine.
+
+- **Sign in with Google (Android, optional)**: `Platform/GoogleKey.cs` + `Plugins/Android/GoogleSheet.java`
+  (Credential Manager, answers by `UnitySendMessage` to `GoogleKeyListener`; libraries in
+  `Editor/GoogleAccountDependencies.xml`). The ticket office files purchases under `GoogleKey.OfficeId` on Android.
+  `WebClient` is the OAuth web client "Ironclad sign-in (web)" in Google Cloud project `rushingtech-ironclad-games`
+  (the Play Games project). Delete everything unlinks it. The stats worker's `/unlink` revokes Sign in with Apple
+  once the secrets `APPLE_TEAM`, `APPLE_KEY_ID`, `APPLE_KEY` are set; `/erase` deletes an install's statistics.
