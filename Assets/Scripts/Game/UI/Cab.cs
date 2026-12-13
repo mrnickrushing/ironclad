@@ -277,14 +277,24 @@ namespace Ironclad.Game
 
         /// <summary>Steps out of whatever is on top: the review plate, a card (by pressing its own way out, as a tap
         /// would), a theme being tried on, then the open screen. A card with no way out (the welcome, the depot's
-        /// steel, which save to keep) waits for its answer, and on the line itself back does nothing.</summary>
+        /// steel, which save to keep) waits for its answer. With nothing left to close, it asks before leaving.</summary>
         void StepBack()
         {
             if (_reviewPlate != null) { CloseReviewPlate(); Calliope.Play("close", 0.4f); return; }
             if (_cloud != null) return;
             if (CardUp) { PressWayOut(_modal); return; }
             if (Consist.PreviewSkin != null) { Consist.PreviewSkin = null; Calliope.Play("close", 0.5f); _dirty = true; return; }
-            if (ScreenOpen) CloseScreen();
+            if (ScreenOpen) { CloseScreen(); return; }
+            AskLeave();
+        }
+
+        /// <summary>Back with nothing left to close: ask before leaving, so a stray press at the depot or on the line
+        /// doesn't drop the player out of the game. Back again (or STAY) keeps them here.</summary>
+        void AskLeave()
+        {
+            Calliope.Play("open", 0.4f);
+            Confirm("LEAVE IRONCLAD?", "Your train, depot and this run are saved. You can pick up right where you are.", "LEAVE", Plates.Coral,
+                () => { IroncladGame.Instance.Save(); Handbill.StepOff(); }, "STAY");
         }
 
         /// <summary>The names cards give their way out, most cautious first (CANCEL before SAVE on the rename card).</summary>
