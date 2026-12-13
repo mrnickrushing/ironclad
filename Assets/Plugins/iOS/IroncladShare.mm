@@ -1,7 +1,7 @@
 // The share sheet for "Tell a friend" in Settings (Handbill.cs): Ironclad's line and store link, editable before sending.
 #import <UIKit/UIKit.h>
 
-extern UIViewController *UnityGetGLViewController(void);
+extern "C" UIViewController *UnityGetGLViewController(void);
 
 extern "C" void ironclad_share_text(const char *text)
 {
