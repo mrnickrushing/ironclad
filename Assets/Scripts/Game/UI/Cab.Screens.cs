@@ -602,6 +602,8 @@ namespace Ironclad.Game
 
             y = Heading(y, "MORE");
             y = Entry(y, Plates.Art("star"), Color.white, "Enjoying Ironclad?", "Rate it on " + TicketOffice.StoreName + ".", "RATE", Plates.Gold, AskForStars);
+            y = Entry(y, Plates.Ic("user"), Plates.Ink, "Tell a friend", "Send Ironclad to someone who'd like it. You can change the message first.", "SHARE", Plates.Blue,
+                () => { if (!Handbill.Pass()) Wire("Sharing works on a phone"); else PlayStats.Jot("Share.opened"); });
             y = Entry(y, Plates.Ic("lock"), Plates.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Plates.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Plates.Ic("bell"), Plates.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Plates.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Plates.Ic("medal"), Plates.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Plates.Blue, ShowCredits);
