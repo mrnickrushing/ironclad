@@ -16,10 +16,10 @@ BODY = os.path.join(ROOT, "Assets", "Resources", "Fonts", "BreeSerif-Regular.ttf
 SHOTS = [
     (1, "PICK YOUR ROUTE AT EVERY JUNCTION", "Throw the switch: trestle, gulch, freight siding or the safe main line"),
     (2, "EVERY WAGON IS A WEAPON", "Gatling, cannon, mortar, sharpshooter, furnace and more"),
-    (4, "TAKE DOWN FOUR BOSSES", "The Baron's Carriage, the Convoy, the Long Gun and the Mending Wagon"),
-    (3, "A TACTIC CARD AT EVERY STATION", "Pick one of three: each one changes how the run is fought"),
-    (6, "COUPLE YOUR TRAIN IN THE ORDER THAT WINS", "Support wagons boost their neighbours. Save three formations"),
-    (5, "UPGRADES YOU KEEP FOR GOOD", "Steel from every mile builds a stronger train for the next run"),
+    (4, "TAKE DOWN FOUR BOSSES", "The Baron's Carriage, the Baron's Convoy, the Long Gun and the Mending Wagon"),
+    (3, "A TACTIC CARD AT EVERY STATION", "Each one changes how the rest of the run is fought"),
+    (6, "COUPLE YOUR TRAIN IN THE ORDER THAT WINS", "Supply and armoured wagons boost their neighbours. Save three formations"),
+    (5, "A STRONGER TRAIN EVERY RUN", "Steel from every mile buys upgrades that carry from run to run"),
 ]
 
 W, H, BAND = 1920, 1080, 196
