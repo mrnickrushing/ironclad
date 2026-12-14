@@ -35,6 +35,8 @@ namespace Ironclad.Game
             if (Instance == null) new GameObject("Ironclad").AddComponent<IroncladGame>();
         }
 
+        static void OnLink(string url) { AppleKey.Arrived(url); }
+
         void Awake()
         {
             Instance = this;
@@ -43,6 +45,8 @@ namespace Ironclad.Game
             ClearScene();
 
             AppleKey.Wake();
+            // Android's Sign in with Apple comes back through ironclad://pass (also when Android had closed the game).
+            Application.deepLinkActivated -= OnLink; Application.deepLinkActivated += OnLink;
             FrontierBoards.Wake();
             PlayCloud.Begin();   // Android: Google Play Games sign-in and the saved game (read over the network, a moment later)
             LineNotices.Sweep();
@@ -51,6 +55,9 @@ namespace Ironclad.Game
 
             var sun = LightTheFrontier();
             gameObject.AddComponent<PlayStats>();
+            // After PlayStats, which collects: Apple's answer arriving with the launch, or one still owed from before.
+            if (!string.IsNullOrEmpty(Application.absoluteURL)) OnLink(Application.absoluteURL);
+            AppleKey.Resume();      // a second pick-up of the same answer is dropped (the round has moved on)
             gameObject.AddComponent<SteamGovernor>();
             Calliope.Init(transform);
             var rig = TrackCamera.Create();

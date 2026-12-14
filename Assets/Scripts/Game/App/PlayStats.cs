@@ -70,6 +70,32 @@ namespace Ironclad.Game
 
         const string ErasePref = "ironclad.stats.erase";
         static string Server { get { return Endpoint.Substring(0, Endpoint.LastIndexOf('/')); } }
+        /// <summary>The stats server's address (Sign in with Apple on Android sends Apple's answer through it).</summary>
+        public static string ServerAddress { get { return Server; } }
+
+        /// <summary>Sign in with Apple on Android: picks up Apple's answer parked at the server, with the secret only this
+        /// phone holds. done(identity token, given name) or done(null, null).</summary>
+        public static void CollectApple(string secret, Action<string, string> done)
+        {
+            if (_live == null) { done(null, null); return; }
+            _live.StartCoroutine(_live.Collect(secret, done));
+        }
+
+        IEnumerator Collect(string secret, Action<string, string> done)
+        {
+            using (var post = new UnityWebRequest(Server + "/apple/collect", UnityWebRequest.kHttpVerbPOST))
+            {
+                post.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes("{\"secret\":\"" + secret + "\"}")) { contentType = "application/json" };
+                post.downloadHandler = new DownloadHandlerBuffer();
+                post.timeout = 15;
+                yield return post.SendWebRequest();
+                Parcel got = null;
+                if (post.responseCode == 200) { try { got = JsonUtility.FromJson<Parcel>(post.downloadHandler.text); } catch (Exception) { got = null; } }
+                if (got == null || string.IsNullOrEmpty(got.token)) done(null, null); else done(got.token, got.given);
+            }
+        }
+
+        [Serializable] sealed class Parcel { public string token = ""; public string given = ""; }
 
         void EraseOwed()
         {

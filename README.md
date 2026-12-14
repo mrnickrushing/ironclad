@@ -41,7 +41,7 @@ of four **faces** (`Cab.cs`, `enum Face`); **screens** open over the depot (`Cab
 | Today | `Page.Today` | Seven-day gift (a missed day loses nothing) and three daily tasks. |
 | Awards | `Page.Awards` | Achievements that pay gems, and Game Center. |
 | Shop | `Page.Shop` | Gem packs and one-time purchases, steel bought with gems, restore purchases. |
-| Settings ("MORE") | `Page.Settings` | Sound, music, battery saver, vibration, reminders, anonymous statistics, Sign in with Apple, the conductor's name, Rate, privacy policy, help and support, Credits, Delete account. |
+| Settings ("MORE") | `Page.Settings` | Sound, music, battery saver, vibration, reminders, anonymous statistics, Sign in with Apple and Sign in with Google (both on both platforms), the conductor's name, Rate, privacy policy, help and support, Credits, Delete account. |
 | Cards | `Cab.Placard(...)` | Welcome ("ALL ABOARD"), The Depot, Fireman's Pack offer, Conductor (the name), rate prompt (`Cab.Review.cs`), Credits, delete confirmation. |
 | Signs | `Cab.Signs.cs` | Words that rise from the fight, and wires (short messages). |
 
@@ -86,7 +86,7 @@ Event types sent: `Session.started`, `Session.paused`, `Run.ended`, `Progress.st
 
 | Purpose | Service | Where |
 |---|---|---|
-| Sign-in | Sign in with Apple (`com.lupidan.apple-signin-unity`) | `Game/Platform/AppleKey.cs` |
+| Sign-in | Sign in with Apple (`com.lupidan.apple-signin-unity` on iPhone; Apple's page for the Services ID `com.rushingtech.ironclad.signin` on Android, answer parked at the stats worker's `/apple/arrive`, back through `ironclad://pass`, collected at `/apple/collect`) and Sign in with Google (Credential Manager on Android; on iPhone `Plugins/iOS/IroncladGoogleWindow.mm` with the iOS OAuth client and PKCE) | `Game/Platform/AppleKey.cs`, `Game/Platform/GoogleKey.cs` |
 | Save sync | iCloud key-value store on iPhone, a Google Play Games saved game on Android (no server) | `Game/Platform/CloudLocker.cs`, `Plugins/iOS/IroncladCloud.mm`, `Game/Platform/PlayCloud.cs`, `Plugins/Android/PlayCloud.java` |
 | Payments | App Store and Google Play in-app purchases through RevenueCat (`com.revenuecat.purchases-unity`) | `Game/App/TicketOffice.cs`, products in `Core/Railroad.Shop.cs`, `Tools/appstore/iap.py` |
 | Ads | Google AdMob, rewarded only and non-personalised (`com.google.ads.mobile`) | `Game/Platform/RewardedAds.cs`, `Assets/GoogleMobileAds/Resources` |

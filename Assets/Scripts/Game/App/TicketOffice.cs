@@ -69,9 +69,8 @@ namespace Ironclad.Game
 
         static void SyncAccount()
         {
-            Counter.Attach(Application.platform == RuntimePlatform.Android
-                ? (GoogleKey.Linked ? GoogleKey.OfficeId : null)
-                : (AppleKey.Linked ? AppleKey.AppleUser : null));
+            // Whichever account the player signed in with, on either platform (one at a time).
+            Counter.Attach(GoogleKey.Linked ? GoogleKey.OfficeId : AppleKey.Linked ? AppleKey.AppleUser : null);
         }
 
         /// <summary>The store the player buys through, as the shop's messages name it.</summary>
@@ -320,14 +319,18 @@ namespace Ironclad.Game
             });
         }
 
+        string _attached;     // the account last asked for: a late answer for any other is ignored
+
         public void Attach(string userId)
         {
             if (!_live) { _waitingUser = userId; _userWaiting = true; return; }
             _userWaiting = false;
+            _attached = userId;
             if (string.IsNullOrEmpty(userId)) { LeaveAccount(); return; }
             _sdk.LogIn(userId, (info, created, error) =>
             {
                 if (error != null) { Debug.LogWarning("[Ironclad] App Store sign-in: " + error.Message); return; }
+                if (_attached != userId) return;      // signed out, switched or deleted while RevenueCat answered
                 // Pending purchases first: a pack waiting for its receipt is paid in full (gems and steel), then
                 // whatever else the account owns comes back.
                 TicketOffice.HandOver(Transactions(info));
@@ -339,12 +342,9 @@ namespace Ironclad.Game
         /// <summary>RevenueCat refuses to log out an anonymous user, so only a named one is logged out.</summary>
         void LeaveAccount()
         {
-            _sdk.GetCustomerInfo((info, error) =>
-            {
-                string who = info?.OriginalAppUserId;
-                if (error != null || who == null || who.StartsWith("$RCAnonymousID", StringComparison.Ordinal)) return;
-                _sdk.LogOut((_, e) => { if (e != null) Debug.LogWarning("[Ironclad] App Store sign-out: " + e.Message); });
-            });
+            // The current user, not the original one: a named account can carry an anonymous original id after aliasing.
+            if (_sdk.IsAnonymous()) return;
+            _sdk.LogOut((_, e) => { if (e != null) Debug.LogWarning("[Ironclad] App Store sign-out: " + e.Message); });
         }
 
         public void Reissue(Action<int> done)

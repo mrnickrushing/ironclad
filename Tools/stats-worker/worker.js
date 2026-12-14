@@ -4,6 +4,8 @@
 //   GET  /ping     "ok"
 //   POST /erase    {"device": "<64 hex>"}   Delete account: every row that device sent goes, at once
 //   POST /unlink   {"code": "<Apple authorization code>"}   Delete account: ends Sign in with Apple for the game
+//   POST /apple/arrive   (form, from Apple)   Sign in with Apple on Android: Apple's answer, parked for the phone
+//   POST /apple/collect  {"secret": "<43 chars>"}   the phone picks its answer up, once
 //
 // /unlink needs the secrets APPLE_TEAM, APPLE_KEY_ID and APPLE_KEY (the .p8's text) from a Sign in with Apple key
 // that covers com.rushingtech.ironclad; without them it answers 501 and the game tells the player where to remove
@@ -26,6 +28,8 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/ping") return reply(200, "ok");
+    if (pathname === "/apple/arrive") return arrive(request, env);
+    if (pathname === "/apple/collect") return collect(request, env);
     if (pathname === "/erase" || pathname === "/unlink") {
       if (request.method !== "POST") return reply(405, "send a POST");
       const text = await request.text();
@@ -58,6 +62,7 @@ export default {
   },
 
   async scheduled(_controller, env) {
+    await env.DB.prepare("DELETE FROM apple_parcels WHERE at < ?").bind(Math.floor(Date.now() / 1000) - PARCEL_LIFE).run().catch(() => {});
     const cutoff = new Date(Date.now() - 365 * 86400 * 1000).toISOString();
     await env.DB.prepare("DELETE FROM signals WHERE arrived < ?").bind(cutoff).run();
     // Builds 8 and earlier wrote to the old events table; it empties itself the same way.
@@ -100,6 +105,93 @@ async function clientSecret(env) {
   const said = part({ alg: "ES256", kid: env.APPLE_KEY_ID }) + "." + part({ iss: env.APPLE_TEAM, iat: at, exp: at + 300, aud: APPLE, sub: APP });
   const mark = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(said));
   return said + "." + url64(mark);
+}
+
+// ---- Sign in with Apple on Android ----
+// Android has no Sign in with Apple of its own, so the game opens Apple's page in the browser for the Services ID below.
+// The phone makes a secret and keeps it; Apple sees only state = SHA-256(secret) and nonce = SHA-256("nonce:" + secret).
+// Apple posts its answer to /apple/arrive: the identity token is checked (Apple's signature, issuer, this Services ID,
+// expiry) and parked under the state; the page then sends the browser back to the game through ironclad://pass?state=
+// with nothing else in it. The game collects the token with the secret; the nonce inside must match it, so an answer
+// from any other sign-in can't be collected. Nothing else from Apple is kept.
+const WEB_ID = "com.rushingtech.ironclad.signin", PARCEL_LIFE = 600;
+const URL64 = /^[A-Za-z0-9_-]{43}$/;
+
+async function arrive(request, env) {
+  if (request.method !== "POST") return reply(405, "send a POST");
+  const text = await request.text();
+  if (text.length > 16384) return reply(413, "too big");
+  const form = new URLSearchParams(text);
+  const state = URL64.test(form.get("state") || "") ? form.get("state") : "";
+  await env.DB.prepare("DELETE FROM apple_parcels WHERE at < ?").bind(Math.floor(Date.now() / 1000) - PARCEL_LIFE).run();
+  let outcome = "failed";
+  if (form.get("error") === "user_cancelled_authorize") outcome = "cancelled";
+  else if (state && await appleSays(form.get("id_token"))) {
+    let given = "";
+    try { given = String(JSON.parse(form.get("user") || "{}").name?.firstName || "").slice(0, 40); } catch { given = ""; }
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("INSERT OR IGNORE INTO apple_parcels (state, token, given, nonce, at) VALUES (?, ?, ?, ?, ?)")
+      .bind(state, form.get("id_token"), given, String(claimsOf(form.get("id_token")).nonce || ""), now).run();
+    outcome = "ok";
+  }
+  const back = "ironclad://pass?state=" + encodeURIComponent(state) + (outcome === "ok" ? "" : "&error=" + outcome);
+  const safe = back.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="0;url=${safe}"><title>Ironclad</title>
+<style>body{margin:0;padding:72px 24px;background:#1d1712;color:#f3e6cf;font:18px Georgia,serif;text-align:center}a{display:inline-block;margin-top:18px;padding:14px 30px;border:2px solid #c99a4a;border-radius:6px;color:#f3e6cf;text-decoration:none;letter-spacing:1px}</style>
+</head><body><p>All aboard&hellip; taking you back to Ironclad.</p><a href="${safe}">BACK TO IRONCLAD</a></body></html>`,
+    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+}
+
+async function collect(request, env) {
+  if (request.method !== "POST") return reply(405, "send a POST");
+  const text = await request.text();
+  if (text.length > 1024) return reply(413, "too big");
+  let asked;
+  try { asked = JSON.parse(text); } catch { return reply(400, "not JSON"); }
+  if (!asked || typeof asked.secret !== "string" || !URL64.test(asked.secret)) return reply(422, "secret");
+  const state = await digest64(asked.secret), nonce = await digest64("nonce:" + asked.secret);
+  // Not deleted here: a phone whose connection dropped asks again with the same secret (which only it holds); rows go
+  // after PARCEL_LIFE, at the next answer or the nightly sweep.
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare("DELETE FROM apple_parcels WHERE at < ?").bind(now - PARCEL_LIFE).run();
+  const rows = (await env.DB.prepare("SELECT token, given, at FROM apple_parcels WHERE state = ? AND nonce = ? LIMIT 4").bind(state, nonce).all()).results || [];
+  const parcel = rows.find(r => { const c = claimsOf(r.token); return c.nonce === nonce && c.exp > now - 60; });
+  if (!parcel) return reply(404, "nothing waiting");
+  return new Response(JSON.stringify({ token: parcel.token, given: parcel.given }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
+
+async function digest64(text) {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+const unpad64 = seg => { const b = seg.replace(/-/g, "+").replace(/_/g, "/"); return Uint8Array.from(atob(b + "===".slice((b.length + 3) % 4)), c => c.charCodeAt(0)); };
+const segment = seg => { try { return JSON.parse(new TextDecoder().decode(unpad64(seg))) || {}; } catch { return {}; } };
+const claimsOf = jwt => segment(String(jwt).split(".")[1] || "");
+
+// True when Apple signed this identity token for the Services ID and it hasn't expired.
+let appleKeys = null, appleKeysAt = 0;
+async function appleSays(jwt) {
+  if (typeof jwt !== "string" || jwt.length > 4000) return false;
+  const parts = jwt.split(".");
+  if (parts.length !== 3) return false;
+  const head = segment(parts[0]);
+  const claims = claimsOf(jwt), now = Math.floor(Date.now() / 1000);
+  if (head.alg !== "RS256" || claims.iss !== APPLE || claims.aud !== WEB_ID || !(claims.exp > now - 60) || typeof claims.sub !== "string") return false;
+  for (let fresh = 0; fresh < 2; fresh++) {
+    if (!appleKeys || fresh || Date.now() - appleKeysAt > 3600_000) {
+      const got = await fetch(APPLE + "/auth/keys");
+      if (!got.ok) return false;
+      appleKeys = (await got.json()).keys || []; appleKeysAt = Date.now();
+    }
+    const jwk = appleKeys.find(k => k.kid === head.kid);
+    if (!jwk) continue;
+    const key = await crypto.subtle.importKey("jwk", { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    try { return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, unpad64(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1])); }
+    catch { return false; }
+  }
+  return false;
 }
 
 // One event: checked, trimmed, and the commonly asked-about fields lifted into their own columns.

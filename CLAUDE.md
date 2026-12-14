@@ -178,6 +178,14 @@ Tools/yard.py look out.png 8
 Keep `com.unity.pipeline` out of the committed `Packages/manifest.json`; don't commit `Packages/packages-lock.json`.
 Only one Unity Editor open at a time on this machine.
 
+- **Both sign-ins on both platforms** (one at a time; the ticket office files purchases under whichever is linked):
+  Apple on Android opens Apple's page for the Services ID `com.rushingtech.ironclad.signin` (state/nonce are hashes of a
+  secret kept in PlayerPrefs `ironclad.apple.ticket`); the stats worker's `/apple/arrive` verifies the token and parks it
+  in D1 `apple_parcels` (migration `Tools/stats-worker/migrations/0001_apple_parcels.sql`), sends the browser back to
+  `ironclad://pass?state=` (manifest intent filter), and `PlayStats.CollectApple` fetches it from `/apple/collect` with
+  the secret. Google on iPhone: `GoogleKey.PhoneClient` (OAuth iOS client), `Plugins/iOS/IroncladGoogleWindow.mm`
+  (ASWebAuthenticationSession), PKCE code traded on the phone, only `sub` kept. Worker tests: `node --test` in
+  `Tools/stats-worker`.
 - **Sign in with Google (Android, optional)**: `Platform/GoogleKey.cs` + `Plugins/Android/GoogleSheet.java`
   (Credential Manager, answers by `UnitySendMessage` to `GoogleKeyListener`; libraries in
   `Editor/GoogleAccountDependencies.xml`). The ticket office files purchases under `GoogleKey.OfficeId` on Android.
