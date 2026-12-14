@@ -2,7 +2,7 @@
 <!-- Ironclad's main manifest for Google Play (Player Settings > Custom Main Manifest; Shipyard.ReadyForPlay turns it on).
      Unity's own template for Application Entry = Activity, plus the permission Android 13 and later need before a
      reminder from the line can be shown (LineNotices asks for it after the second run, never at launch).
-     Ironclad registers no link scheme on iOS, so there is no deep-link intent filter here either.
+     One link scheme, Android only: ironclad://pass brings Apple's sign-in answer back from the browser (AppleKey).
      AD_ID is taken out again: the AdMob SDK adds it, but Ironclad asks only for non-personalised adverts and promises
      never to use the advertising identifier (as on iOS, where it never asks to track). -->
 <manifest
@@ -20,6 +20,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ironclad" android:host="pass" />
             </intent-filter>
             <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
         </activity>

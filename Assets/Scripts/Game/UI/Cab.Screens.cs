@@ -570,19 +570,23 @@ namespace Ironclad.Game
             y = Entry(y, Plates.Ic("chart"), Plates.Ink, "Anonymous play statistics", (PlayStats.Consent ? "On" : "Off") + ": your progress, device, system and language, under a random id. Never your name or account.", PlayStats.Consent ? "TURN OFF" : "TURN ON", Plates.Blue, () => { PlayStats.Consent = !PlayStats.Consent; again(); });
 
             y = Heading(y, "YOUR ACCOUNT");
-            if (!OnAndroid)   // on Android, Google Play keeps purchases with the Google account: nothing to sign in to
-            {
-                if (!AppleKey.Linked)
-                    y = Entry(y, Plates.Ic("user"), Plates.Ink, "Sign in with Apple", "Ties your purchases to your account so they follow you to a new phone.", AppleKey.Offered ? "SIGN IN" : "ON IPHONE", Plates.Ink,
-                        AppleKey.Offered ? (Action)(() => AppleKey.Link((ok, msg) => { Wire(ok ? "Signed in" : msg ?? "Not signed in"); if (ok) IroncladGame.Instance.Save(); again(); })) : null);
-                else
-                    y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Apple", "Your purchases are tied to your account.", "SIGN OUT", Plates.Off, () => { AppleKey.Unlink(); Wire("Signed out"); again(); });
-            }
+            // Both sign-ins on every phone, the phone's own first; one at a time. Each only ties purchases to the account.
+            if (AppleKey.Linked)
+                y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Apple", "Your purchases are tied to your Apple account.", "SIGN OUT", Plates.Off, () => { AppleKey.Unlink(); Wire("Signed out"); again(); });
             else if (GoogleKey.Linked)
                 y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Google", "Your purchases are tied to your Google Account.", "SIGN OUT", Plates.Off, () => { GoogleKey.Unlink(); Wire("Signed out"); again(); });
-            else if (GoogleKey.Offered)
-                y = Entry(y, Plates.Ic("user"), Plates.Ink, "Sign in with Google", "Optional. Ties your purchases to your Google Account so they follow you to a new phone.", "SIGN IN", Plates.Ink,
-                    () => GoogleKey.Link((ok, msg) => { if (ok || msg != null) Wire(ok ? "Signed in" : msg); if (ok) IroncladGame.Instance.Save(); again(); }));
+            else
+            {
+                Action<bool, string> after = (ok, msg) => { if (ok || msg != null) Wire(ok ? "Signed in" : msg); if (ok) IroncladGame.Instance.Save(); again(); };
+                for (int turn = 0; turn < 2; turn++)
+                {
+                    bool google = (turn == 0) == OnAndroid;
+                    if (google && GoogleKey.Offered)
+                        y = Entry(y, Plates.Ic("user"), Plates.Ink, "Sign in with Google", "Optional. Ties your purchases to your Google Account so they follow you to a new phone, iPhone or Android.", "SIGN IN", Plates.Ink, () => GoogleKey.Link(after));
+                    else if (!google && AppleKey.Offered)
+                        y = Entry(y, Plates.Ic("user"), Plates.Ink, "Sign in with Apple", "Optional. Ties your purchases to your Apple account so they follow you to a new phone, iPhone or Android.", "SIGN IN", Plates.Ink, () => AppleKey.Link(after));
+                }
+            }
             y = Entry(y, Plates.Ic("user"), Plates.Ink, "Conductor: " + (string.IsNullOrEmpty(s.State.driverName) ? "(no name yet)" : s.State.driverName), "The name on your train.", "RENAME", Plates.Blue, AskName);
             if (OnAndroid)
             {
@@ -617,17 +621,19 @@ namespace Ironclad.Game
         void AskDelete()
         {
             Confirm("DELETE EVERYTHING?", OnAndroid
-                ? "Your steel, wagons, workshop, seals and gems are erased from this device and from your Google Play Games save" + (GoogleKey.Linked ? ", and you are signed out of Sign in with Google" : "") + ". This can't be undone.\n\nThings bought once (not gems) can be restored with the same Google account."
+                ? "Your steel, wagons, workshop, seals and gems are erased from this device and from your Google Play Games save" + (GoogleKey.Linked ? ", and you are signed out of Sign in with Google" : AppleKey.Linked ? ", and you are signed out of Sign in with Apple" : "") + ". This can't be undone.\n\nThings bought once (not gems) can be restored with the same account."
                 : "Your steel, wagons, workshop, seals and gems are erased here and from your iCloud, and you are signed out. This can't be undone.\n\nThings bought once (not gems) can be restored. Game Center keeps your scores.",
                 "DELETE", Plates.Coral, () =>
                 {
                     // Signed in with Apple: the server ends that with Apple too. If it couldn't (offline, or the
                     // server has no key), the player is told where to remove the game themselves.
-                    bool hadApple = AppleKey.Linked && !OnAndroid && !Application.isEditor;
+                    bool hadApple = AppleKey.Linked && !Application.isEditor, byBrowser = AppleKey.ByBrowser;
                     AppleKey.Release(gone =>
                     {
                         if (hadApple && !gone && Cab.Instance != null)
-                            Cab.Instance.Wire("To also remove Ironclad from Sign in with Apple: iPhone Settings > your name > Sign-In & Security.");
+                            Cab.Instance.Wire(byBrowser
+                                ? "To also remove Ironclad from Sign in with Apple: account.apple.com > Sign-In and Security > Sign in with Apple."
+                                : "To also remove Ironclad from Sign in with Apple: iPhone Settings > your name > Sign-In & Security.");
                     });
                     GoogleKey.Unlink();
                     PlayStats.Forget(); FrontierBoards.Forget();
