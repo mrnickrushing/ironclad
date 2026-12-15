@@ -15,7 +15,9 @@ namespace Ironclad.Game
 {
     /// <summary>
     /// Anonymous play statistics for Ironclad's own Cloudflare Worker (Tools/stats-worker, kept in D1), to learn where
-    /// the line loses players: sittings, stations reached, runs ended, wagons built, lines opened, cards taken, and a
+    /// the line loses players: sittings, stations reached, runs ended, wagons built, lines opened, cards taken, the shop
+    /// and how each purchase ended (product id only, never a price or receipt), rewarded ads, Settings switches, sign-in
+    /// and the cloud save's choices, the reminder permission, uncaught errors (a short cleaned message and where), and a
     /// frame-rate reading every five minutes. The player is a random id made on this device and hashed before it is
     /// sent; no name, no advertising id, no tracking. Never from the Editor, and not at all once Settings turns it off.
     /// Events wait in a short queue that survives a restart and go out in batches.
@@ -39,7 +41,7 @@ namespace Ironclad.Game
                 PlayerPrefs.SetInt(MutedPref, value ? 0 : 1);
                 PlayerPrefs.DeleteKey(BacklogPref);
                 PlayerPrefs.Save();
-                if (!value && _live != null) _live._outbox.Clear();
+                if (!value && _live != null) { _live._outbox.Clear(); _live._outboxRound++; }
             }
         }
 
@@ -51,6 +53,49 @@ namespace Ironclad.Game
 
         /// <summary>Queues an event if statistics are running (safe from anywhere, at any time).</summary>
         public static void Jot(string type, params (string key, string value)[] extra) { _live?.Record(type, float.NaN, extra); }
+
+        /// <summary>A Settings switch thrown: its name and which way it now points.</summary>
+        public static void Flipped(string what, bool nowOn) { Jot("Settings.changed", ("Settings.name", what), ("Settings.on", nowOn ? "true" : "false")); }
+
+        // ---- the fault log: exceptions nobody caught ----
+        const int FaultsEachSitting = 10;
+        readonly List<string> _faultsHeard = new List<string>();
+        bool _inFault;
+
+        void Overheard(string message, string trace, LogType kind)
+        {
+            if (kind != LogType.Exception || _inFault) return;
+            _inFault = true;     // a fault while recording one is never recorded in turn
+            try
+            {
+                string said = Blank(message, 100);
+                if (_faultsHeard.Count >= FaultsEachSitting || _faultsHeard.Contains(said)) return;
+                _faultsHeard.Add(said);
+                string spot = "";
+                foreach (var row in (trace ?? "").Split('\n'))
+                    if (row.Trim().Length > 0) { spot = Blank(row, 150); break; }
+                Record("Error.caught", float.NaN, ("Error.message", said), ("Error.site", spot));
+            }
+            catch (Exception) { }
+            finally { _inFault = false; }
+        }
+
+        static readonly System.Text.RegularExpressions.Regex MailBits = new System.Text.RegularExpressions.Regex(@"\S+@\S+\.\S+"),
+            LongCodes = new System.Text.RegularExpressions.Regex(@"(?=[A-Za-z0-9_\-+/=]*\d)[A-Za-z0-9_\-+/=]{24,}"),
+            HomePaths = new System.Text.RegularExpressions.Regex(@"(?<=/(?:Users|home|var/mobile/Containers/Data/Application|data/user/\d+)/)[^/\s]+");
+
+        /// <summary>Text cleared for sending: one line, with e-mail addresses, long codes or tokens and the folder under a
+        /// home or app container blanked, and no longer than <paramref name="most"/> characters.</summary>
+        public static string Blank(string text, int most)
+        {
+            var t = (text ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+            t = MailBits.Replace(t, "~mail~");
+            t = HomePaths.Replace(t, "~");
+            t = LongCodes.Replace(t, "~code~");
+            return t.Length > most ? t.Substring(0, most) : t;
+        }
+
+        void OnDestroy() { Application.logMessageReceived -= Overheard; }
 
         /// <summary>Delete my data: drops the queue and starts again under a brand-new random id.</summary>
         public static void Forget()
@@ -64,7 +109,9 @@ namespace Ironclad.Game
             PlayerPrefs.Save();
             if (_live == null) return;
             _live._outbox.Clear();
+            _live._outboxRound++;
             _live._who = Sha256Hex(PlayerPrefs.GetString(IdPref) + Pepper);
+            _live.NewSitting();
             _live.EraseOwed();
         }
 
@@ -147,6 +194,7 @@ namespace Ironclad.Game
         }
 
         readonly List<string> _outbox = new List<string>();
+        int _outboxRound;   // goes up when the outbox is emptied, so a batch already in the air leaves the new one alone
         readonly Watch _watch = new Watch();
         string _who, _sitting;
         bool _newPlayer, _greeted, _posting, _testInstall;
@@ -158,6 +206,7 @@ namespace Ironclad.Game
         void Awake()
         {
             _live = this;
+            Application.logMessageReceived += Overheard;
             EraseOwed();
             _newPlayer = !PlayerPrefs.HasKey(IdPref);
             if (_newPlayer) { PlayerPrefs.SetString(IdPref, Guid.NewGuid().ToString("N")); PlayerPrefs.Save(); }
@@ -173,6 +222,7 @@ namespace Ironclad.Game
         {
             _sitting = Guid.NewGuid().ToString();
             _sittingFrom = Time.realtimeSinceStartup;
+            _faultsHeard.Clear();
         }
 
         void Update()
@@ -323,7 +373,7 @@ namespace Ironclad.Game
             while (Recent.Count > 30) Recent.RemoveAt(0);
             if (!Sending) return;
             _outbox.Add(line);
-            if (_outbox.Count > Keep) _outbox.RemoveRange(0, _outbox.Count - Keep);
+            if (_outbox.Count > Keep) { _outbox.RemoveRange(0, _outbox.Count - Keep); _outboxRound++; }   // a batch in the air no longer lines up with the head
         }
 
         void Record(string type, float value) { Record(type, value, Array.Empty<(string, string)>()); }
@@ -387,6 +437,7 @@ namespace Ironclad.Game
         IEnumerator PostBatch(int count)
         {
             _posting = true;
+            int round = _outboxRound;
             byte[] body = Encoding.UTF8.GetBytes("{\"events\":[" + string.Join(",", _outbox.GetRange(0, count)) + "]}");
             using (var post = new UnityWebRequest(Endpoint, UnityWebRequest.kHttpVerbPOST))
             {
@@ -397,7 +448,7 @@ namespace Ironclad.Game
                 switch (post.responseCode)
                 {
                     // Taken, or refused in a way that would only be refused again: off the queue either way.
-                    case 200: case 400: case 413: case 422: _outbox.RemoveRange(0, Math.Min(count, _outbox.Count)); break;
+                    case 200: case 400: case 413: case 422: if (round == _outboxRound) _outbox.RemoveRange(0, Math.Min(count, _outbox.Count)); break;
                     // The Worker is busy: try again soon. Anything else (offline, timeouts) waits for the next round.
                     case 503: _postIn = 10f; break;
                 }

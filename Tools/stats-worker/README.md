@@ -56,3 +56,33 @@ Q "WITH f AS (SELECT device, MIN(date(arrived)) AS d0 FROM signals WHERE test = 
 
 Other events: `Formation.used`, `Debrief.opened` (with the tip shown), `Ad.offered` / `Ad.unfinished` /
 `Ad.skippedWithPass`.
+
+## Added 2026-12-15 (no worker change: any name matching the worker's pattern is filed)
+
+| Event | `data` keys | When |
+|---|---|---|
+| `Shop.opened` | | the shop screen opens |
+| `Purchase.started`, `Purchase.completed`, `Purchase.cancelled`, `Purchase.failed`, `Purchase.alreadyDelivered` | `Purchase.product`, `Purchase.reason` (network, pending, notAllowed, alreadyOwned, productUnavailable, payment, storeUnavailable, other, unknown) | a real-money purchase: product id and outcome only, never a price or receipt |
+| `Purchase.restorePressed`, `Purchase.restored`, `Purchase.restoreFailed`, `Purchase.reconciled` | `Purchase.count` | Restore purchases; purchases delivered late |
+| `Ad.unavailable` | `Ad.reward` | WATCH tapped with no ad loaded (`Ad.offered` is the tap itself) |
+| `Settings.changed` | `Settings.name` (sound, music, lightDetail, batterySaver, vibration, reminders, statistics), `Settings.on` | a Settings switch (turning statistics off can't be counted) |
+| `Rate.prompted`, `Rate.settingsTapped` | | the store's review card was asked for (iOS: the API took it; Android: Play launched its flow); Settings > RATE |
+| `Account.signedIn`, `Account.signedOut` | `Account.key` (apple, google, playGames) | sign-in in Settings |
+| `Account.deleted` | | Delete account (sent under the new anonymous id) |
+| `Cloud.adopted`, `Cloud.offered`, `Cloud.choice` | `Cloud.miles`, `Cloud.localMiles`, `Cloud.kept` (cloud, local) | the iCloud / Google Play Games save |
+| `Notices.permission`, `Notices.opened` | `Notices.granted` | the notification permission answer; the game opened by tapping a notice |
+| `Error.caught` | `Error.message` (first 100 characters), `Error.site` (top stack line) | an uncaught exception: each message once a sitting, ten at most; e-mail addresses, long codes and home folders blanked |
+
+```bash
+# The purchase funnel per product: shop opened, started, completed, cancelled, failed.
+Q "SELECT json_extract(data,'$.\"Purchase.product\"') AS product, name, COUNT(*), COUNT(DISTINCT device) FROM signals
+   WHERE test = 0 AND (name LIKE 'Purchase.%' OR name = 'Shop.opened') GROUP BY 1, 2 ORDER BY 1, 2"
+# Why purchases fail.
+Q "SELECT json_extract(data,'$.\"Purchase.reason\"') AS why, COUNT(*) FROM signals WHERE test = 0 AND name = 'Purchase.failed' GROUP BY 1 ORDER BY 2 DESC"
+# Which switches players turn off.
+Q "SELECT json_extract(data,'$.\"Settings.name\"') AS switch, json_extract(data,'$.\"Settings.on\"') AS now_on, COUNT(DISTINCT device) FROM signals
+   WHERE test = 0 AND name = 'Settings.changed' GROUP BY 1, 2"
+# Errors by message and place, per build.
+Q "SELECT version, json_extract(data,'$.\"Error.message\"') AS msg, json_extract(data,'$.\"Error.site\"') AS site, COUNT(*), COUNT(DISTINCT device)
+   FROM signals WHERE name = 'Error.caught' GROUP BY 1, 2, 3 ORDER BY 1 DESC, 4 DESC"
+```

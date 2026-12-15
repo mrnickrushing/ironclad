@@ -62,7 +62,7 @@ namespace Ironclad.Game
             if (_reviewAwait >= 0)
             {
                 int outcome = CommentBookOutcome();
-                if (outcome == 1) { _reviewAwait = -1; PunchReview(); }
+                if (outcome == 1) { _reviewAwait = -1; PunchReview(); PlayStats.Jot("Rate.prompted"); }
                 else if (outcome < 0 || (_reviewAwait -= Time.unscaledDeltaTime) < 0) _reviewAwait = -1;
             }
 #endif
@@ -78,7 +78,7 @@ namespace Ironclad.Game
         void AskTheStore()
         {
 #if UNITY_IOS && !UNITY_EDITOR
-            if (UnityEngine.iOS.Device.RequestStoreReview()) PunchReview();
+            if (UnityEngine.iOS.Device.RequestStoreReview()) { PunchReview(); PlayStats.Jot("Rate.prompted"); }
 #elif UNITY_ANDROID && !UNITY_EDITOR
             try
             {

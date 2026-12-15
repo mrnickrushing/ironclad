@@ -55,6 +55,8 @@ namespace Ironclad.Game
 
             var sun = LightTheFrontier();
             gameObject.AddComponent<PlayStats>();
+            if (_tookCloud) PlayStats.Jot("Cloud.adopted");      // a new device carried on from the cloud copy at launch
+            LineNotices.Tapped();
             // After PlayStats, which collects: Apple's answer arriving with the launch, or one still owed from before.
             if (!string.IsNullOrEmpty(Application.absoluteURL)) OnLink(Application.absoluteURL);
             AppleKey.Resume();      // a second pick-up of the same answer is dropped (the round has moved on)
@@ -74,6 +76,8 @@ namespace Ironclad.Game
 
         /// <summary>The save on this device, or iCloud's: taken at once on a device with none, offered when another
         /// device wrote it later; a new game when there's neither.</summary>
+        bool _tookCloud;
+
         void OpenSave()
         {
             Waybill local = Logbook.Load(), state = local;
@@ -83,7 +87,7 @@ namespace Ironclad.Game
                 var stamp = CloudLocker.RemoteStamp();
                 switch (SaveSync.Choose(local != null, stamp, CloudLocker.DeviceId, CloudLocker.LastSynced))
                 {
-                    case SyncMove.TakeOver: remote.Tidy(); state = remote; CloudLocker.LastSynced = remote.writtenAt; break;
+                    case SyncMove.TakeOver: remote.Tidy(); state = remote; CloudLocker.LastSynced = remote.writtenAt; _tookCloud = true; break;
                     case SyncMove.AskFirst: CloudOffer = remote; PendingStamp = stamp; break;
                 }
             }
@@ -224,6 +228,7 @@ namespace Ironclad.Game
                 return;
             }
             LineNotices.Sweep();
+            LineNotices.Tapped();
             PlayCloud.Resume();
             if (Rules == null || Rules.State.writtenAt <= 0) return;
             IdleSeconds = Math.Max(0, Logbook.Now - Rules.State.writtenAt);
