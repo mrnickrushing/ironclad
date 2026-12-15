@@ -21,4 +21,4 @@ CREATE TABLE IF NOT EXISTS signals (
 );
 CREATE INDEX IF NOT EXISTS signals_by_name ON signals (name, arrived);
 CREATE INDEX IF NOT EXISTS signals_by_device ON signals (device, arrived);
-CREATE TABLE IF NOT EXISTS apple_parcels (state TEXT NOT NULL, token TEXT NOT NULL, given TEXT NOT NULL DEFAULT '', nonce TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY (state, token));
+CREATE TABLE IF NOT EXISTS apple_parcels (state TEXT NOT NULL, token TEXT NOT NULL, given TEXT NOT NULL DEFAULT '', nonce TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, keep TEXT NOT NULL DEFAULT '', PRIMARY KEY (state, token));

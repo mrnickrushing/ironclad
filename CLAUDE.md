@@ -183,7 +183,9 @@ Only one Unity Editor open at a time on this machine.
   secret kept in PlayerPrefs `ironclad.apple.ticket`); the stats worker's `/apple/arrive` verifies the token and parks it
   in D1 `apple_parcels` (migration `Tools/stats-worker/migrations/0001_apple_parcels.sql`), sends the browser back to
   `ironclad://pass?state=` (manifest intent filter), and `PlayStats.CollectApple` fetches it from `/apple/collect` with
-  the secret. Google on iPhone: `GoogleKey.PhoneClient` (OAuth iOS client), `Plugins/iOS/IroncladGoogleWindow.mm`
+  the secret. At arrive the worker also trades Apple's one-time code (client = the Services ID, client secret `sub` =
+  Services ID) for a refresh token, kept only if Apple's reply names the same user (column `keep`, migration 0002); the
+  phone stores it in PlayerPrefs `ironclad.apple.keep` and Delete account sends it to `/unlink {"keep"}`, which revokes it. Google on iPhone: `GoogleKey.PhoneClient` (OAuth iOS client), `Plugins/iOS/IroncladGoogleWindow.mm`
   (ASWebAuthenticationSession), PKCE code traded on the phone, only `sub` kept. Worker tests: `node --test` in
   `Tools/stats-worker`.
 - **Sign in with Google (Android, optional)**: `Platform/GoogleKey.cs` + `Plugins/Android/GoogleSheet.java`

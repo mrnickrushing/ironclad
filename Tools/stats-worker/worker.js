@@ -3,7 +3,8 @@
 //   POST /ingest   {"events": [{"name", "device", "sitting", "at", "test", "n", "data": {...}}, ...]}  (1-50 events)
 //   GET  /ping     "ok"
 //   POST /erase    {"device": "<64 hex>"}   Delete account: every row that device sent goes, at once
-//   POST /unlink   {"code": "<Apple authorization code>"}   Delete account: ends Sign in with Apple for the game
+//   POST /unlink   {"code": "<Apple authorization code>"}   Delete account: ends Sign in with Apple for the game (iPhone)
+//                  {"keep": "<refresh token from /apple/collect>"}   the same for a sign-in made on Android
 //   POST /apple/arrive   (form, from Apple)   Sign in with Apple on Android: Apple's answer, parked for the phone
 //   POST /apple/collect  {"secret": "<43 chars>"}   the phone picks its answer up, once
 //
@@ -37,7 +38,7 @@ export default {
       let asked;
       try { asked = JSON.parse(text); } catch { return reply(400, "not JSON"); }
       if (asked === null || typeof asked !== "object") return reply(400, "not JSON");
-      return pathname === "/erase" ? erase(asked, env) : unlink(asked, env);
+      return pathname === "/erase" ? erase(asked, env) : typeof asked.keep === "string" ? unlinkWeb(asked, env) : unlink(asked, env);
     }
     if (pathname !== "/ingest") return reply(404, "nothing here");
     if (request.method !== "POST") return reply(405, "send a POST");
@@ -85,8 +86,7 @@ async function unlink(asked, env) {
   if (typeof asked.code !== "string" || asked.code.length < 8 || asked.code.length > 1024) return reply(422, "code");
   if (!env.APPLE_TEAM || !env.APPLE_KEY_ID || !env.APPLE_KEY) return reply(501, "not set up");
   let secret;
-  try { secret = await clientSecret(env); } catch { return reply(501, "not set up"); }
-  const form = fields => ({ method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields) });
+  try { secret = await clientSecret(env, APP); } catch { return reply(501, "not set up"); }
   const traded = await fetch(APPLE + "/auth/token", form({ client_id: APP, client_secret: secret, code: asked.code, grant_type: "authorization_code" }));
   if (!traded.ok) return reply(502, "apple refused the code");
   const tokens = await traded.json().catch(() => null);
@@ -95,14 +95,48 @@ async function unlink(asked, env) {
   return revoked.ok ? reply(200, "unlinked") : reply(502, "apple refused the revoke");
 }
 
-// The short-lived ES256 token Apple wants as the app's password, signed with the .p8 key.
-async function clientSecret(env) {
+const form = fields => ({ method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields) });
+
+// Delete account for a sign-in made on Android: Apple's one-time code from that sign-in was traded at /apple/arrive
+// for a refresh token, which only the phone has kept since. Revoking it takes the game off the player's list.
+async function unlinkWeb(asked, env) {
+  if (!/^[\w.-]{16,512}$/.test(asked.keep)) return reply(422, "keep");
+  if (!env.APPLE_TEAM || !env.APPLE_KEY_ID || !env.APPLE_KEY) return reply(501, "not set up");
+  let secret;
+  try { secret = await clientSecret(env, WEB_ID); } catch { return reply(501, "not set up"); }
+  const revoked = await fetch(APPLE + "/auth/revoke", form({ client_id: WEB_ID, client_secret: secret, token: asked.keep, token_type_hint: "refresh_token" }));
+  return revoked.ok ? reply(200, "unlinked") : reply(502, "apple refused the revoke");
+}
+
+// At /apple/arrive: trades the code Apple sent with the answer (it lasts five minutes) for a refresh token, so a later
+// Delete account on that phone can revoke it. Kept only when Apple's reply names the same user as the checked answer.
+// "" when the key isn't set up or Apple says no; the sign-in goes ahead either way.
+async function tradeWebCode(code, claims, origin, env) {
+  if (typeof code !== "string" || code.length < 8 || code.length > 1024 || !env.APPLE_TEAM || !env.APPLE_KEY_ID || !env.APPLE_KEY) return "";
+  // The signed answer names its code by hash (c_hash): a code posted beside someone else's answer isn't spent.
+  if (claims.c_hash !== undefined) {
+    const half = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code))).slice(0, 16);
+    if (btoa(String.fromCharCode(...half)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") !== claims.c_hash) return "";
+  }
+  try {
+    const traded = await fetch(APPLE + "/auth/token", form({ client_id: WEB_ID, client_secret: await clientSecret(env, WEB_ID), code,
+      grant_type: "authorization_code", redirect_uri: origin + "/apple/arrive" }));
+    if (!traded.ok) return "";
+    const tokens = await traded.json();
+    const keep = tokens && typeof tokens.refresh_token === "string" ? tokens.refresh_token : "";
+    return keep && /^[\w.-]{16,512}$/.test(keep) && claimsOf(tokens.id_token).sub === claims.sub ? keep : "";
+  } catch { return ""; }
+}
+
+// The short-lived ES256 token Apple wants as the client's password, signed with the .p8 key: `client` is the app on
+// iPhone and the Services ID for a sign-in made on Android.
+async function clientSecret(env, client) {
   const url64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const part = obj => url64(new TextEncoder().encode(JSON.stringify(obj)));
   const pem = String(env.APPLE_KEY).replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
   const key = await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(pem), c => c.charCodeAt(0)), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const at = Math.floor(Date.now() / 1000);
-  const said = part({ alg: "ES256", kid: env.APPLE_KEY_ID }) + "." + part({ iss: env.APPLE_TEAM, iat: at, exp: at + 300, aud: APPLE, sub: APP });
+  const said = part({ alg: "ES256", kid: env.APPLE_KEY_ID }) + "." + part({ iss: env.APPLE_TEAM, iat: at, exp: at + 300, aud: APPLE, sub: client });
   const mark = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(said));
   return said + "." + url64(mark);
 }
@@ -113,7 +147,8 @@ async function clientSecret(env) {
 // Apple posts its answer to /apple/arrive: the identity token is checked (Apple's signature, issuer, this Services ID,
 // expiry) and parked under the state; the page then sends the browser back to the game through ironclad://pass?state=
 // with nothing else in it. The game collects the token with the secret; the nonce inside must match it, so an answer
-// from any other sign-in can't be collected. Nothing else from Apple is kept.
+// from any other sign-in can't be collected. Apple's one-time code is traded for a refresh token that waits with the
+// answer and goes to the phone with it (for Delete account, /unlink {"keep"}). Nothing else from Apple is kept.
 const WEB_ID = "com.rushingtech.ironclad.signin", PARCEL_LIFE = 600;
 const URL64 = /^[A-Za-z0-9_-]{43}$/;
 
@@ -121,17 +156,21 @@ async function arrive(request, env) {
   if (request.method !== "POST") return reply(405, "send a POST");
   const text = await request.text();
   if (text.length > 16384) return reply(413, "too big");
-  const form = new URLSearchParams(text);
-  const state = URL64.test(form.get("state") || "") ? form.get("state") : "";
+  const answer = new URLSearchParams(text);
+  const state = URL64.test(answer.get("state") || "") ? answer.get("state") : "";
   await env.DB.prepare("DELETE FROM apple_parcels WHERE at < ?").bind(Math.floor(Date.now() / 1000) - PARCEL_LIFE).run();
   let outcome = "failed";
-  if (form.get("error") === "user_cancelled_authorize") outcome = "cancelled";
-  else if (state && await appleSays(form.get("id_token"))) {
+  if (answer.get("error") === "user_cancelled_authorize") outcome = "cancelled";
+  else if (state && await appleSays(answer.get("id_token"))) {
     let given = "";
-    try { given = String(JSON.parse(form.get("user") || "{}").name?.firstName || "").slice(0, 40); } catch { given = ""; }
+    try { given = String(JSON.parse(answer.get("user") || "{}").name?.firstName || "").slice(0, 40); } catch { given = ""; }
     const now = Math.floor(Date.now() / 1000);
-    await env.DB.prepare("INSERT OR IGNORE INTO apple_parcels (state, token, given, nonce, at) VALUES (?, ?, ?, ?, ?)")
-      .bind(state, form.get("id_token"), given, String(claimsOf(form.get("id_token")).nonce || ""), now).run();
+    const claims = claimsOf(answer.get("id_token"));
+    const keep = await tradeWebCode(answer.get("code"), claims, new URL(request.url).origin, env);
+    // Apple posting the same answer twice: a token from either post is kept, whichever lands first.
+    await env.DB.prepare("INSERT INTO apple_parcels (state, token, given, nonce, at, keep) VALUES (?, ?, ?, ?, ?, ?) "
+      + "ON CONFLICT (state, token) DO UPDATE SET keep = excluded.keep WHERE apple_parcels.keep = ''")
+      .bind(state, answer.get("id_token"), given, String(claims.nonce || ""), now, keep).run();
     outcome = "ok";
   }
   const back = "ironclad://pass?state=" + encodeURIComponent(state) + (outcome === "ok" ? "" : "&error=" + outcome);
@@ -155,10 +194,10 @@ async function collect(request, env) {
   // after PARCEL_LIFE, at the next answer or the nightly sweep.
   const now = Math.floor(Date.now() / 1000);
   await env.DB.prepare("DELETE FROM apple_parcels WHERE at < ?").bind(now - PARCEL_LIFE).run();
-  const rows = (await env.DB.prepare("SELECT token, given, at FROM apple_parcels WHERE state = ? AND nonce = ? LIMIT 4").bind(state, nonce).all()).results || [];
+  const rows = (await env.DB.prepare("SELECT token, given, at, keep FROM apple_parcels WHERE state = ? AND nonce = ? LIMIT 4").bind(state, nonce).all()).results || [];
   const parcel = rows.find(r => { const c = claimsOf(r.token); return c.nonce === nonce && c.exp > now - 60; });
   if (!parcel) return reply(404, "nothing waiting");
-  return new Response(JSON.stringify({ token: parcel.token, given: parcel.given }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  return new Response(JSON.stringify({ token: parcel.token, given: parcel.given, keep: parcel.keep || "" }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 
 async function digest64(text) {
