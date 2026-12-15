@@ -602,6 +602,12 @@ namespace Ironclad.Game
                 else
                     y = Entry(y, Plates.Ic("globe"), Plates.Ink, "Google Play Games save", "Off: sign in to keep your progress safe and take it to a new phone.", "SIGN IN", Plates.Blue,
                         () => PlayCloud.SignIn(ok => { if (ok) PlayStats.Jot("Account.signedIn", ("Account.key", "playGames")); Wire(ok ? "Signed in" : "Couldn't sign in to Google Play Games"); again(); }));
+                if (PlayCloud.SignedIn)
+                {
+                    y = Entry(y, Plates.Ic("trophy"), Plates.Ink, "Leaderboards", "Furthest mile, raiders turned back, best fireman, gulch miles and more, under your Google Play Games name.", "OPEN", Plates.Blue, FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowLadders : () => Wire(FrontierBoards.Barred));
+                    y = Entry(y, Plates.Ic("clock"), Plates.Ink, "This week's furthest run", "The best single run anyone has made this week, on Google Play Games.", "OPEN", Plates.Blue, FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowWeekly : () => Wire(FrontierBoards.Barred));
+                    y = Entry(y, Plates.Ic("medal"), Plates.Ink, "Google Play Games achievements", "Every award you earn here is kept on your Play Games profile.", "OPEN", Plates.Blue, FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowHonours : () => Wire(FrontierBoards.Barred));
+                }
             }
             else   // iCloud and Game Center are Apple's
             {

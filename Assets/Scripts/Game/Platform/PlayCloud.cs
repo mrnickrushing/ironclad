@@ -27,13 +27,56 @@ namespace Ironclad.Game
         static float _saving = -1, _loading = -1;   // when the write / read went out (unscaled time), -1 = none
         static string _note = "";
         static Action<bool> _asked;
+        static float _checking = -1;        // when the sign-in check on coming back went out, -1 = none
+        // Sign-in and load requests carry a ticket the Java side echoes; an answer whose ticket isn't the one awaited
+        // (superseded, or meant for the player before a switch) is dropped. Saves use their write id (WriteAck).
+        static int _tickets;
+        static string _authTicket = "", _loadTicket = "";
+        static string NextTicket() { return (++_tickets).ToString(); }
 
         public static bool Supported { get { return Application.platform == RuntimePlatform.Android; } }
         public static bool SignedIn { get; private set; }
         public static string PlayerName { get; private set; } = "";
+        /// <summary>Play Games' id for the signed-in player ("" when signed out).</summary>
+        public static string PlayerId { get; private set; } = "";
+
+        /// <summary>Finding out who is signed in after coming back to the front (the player may have switched Google
+        /// accounts meanwhile): until the answer nothing is posted or written under the old player.</summary>
+        public static bool Checking { get { return _checking >= 0; } }
+
+        /// <summary>A score or achievement sent to Play Games came back: its ticket and whether Play took it.</summary>
+        public static event Action<string, bool> Posted;
+
+        /// <summary>Posts a score to a Play Games leaderboard (Play id). False if nothing went out.</summary>
+        public static bool PostScore(string playId, long value, string ticket) { return SignedIn && Call("score", playId, value, ticket); }
+
+        /// <summary>Unlocks a Play Games achievement (Play id). False if nothing went out.</summary>
+        public static bool Unlock(string playId, string ticket) { return SignedIn && Call("unlock", playId, ticket); }
+
+        /// <summary>Play Games' own leaderboards screen: one board (Play id) or all ("").</summary>
+        public static void ShowLadders(string playId, bool weekly = false) { if (SignedIn) Call("showLadders", playId ?? "", weekly); }
+
+        /// <summary>Play Games' own achievements screen.</summary>
+        public static void ShowHonours() { if (SignedIn) Call("showHonours"); }
+
+        // A sign-in check with no answer is asked again; Play's own sign-in sheet gets five minutes.
+        void Update()
+        {
+            if (_checking < 0 || Time.unscaledTime - _checking <= GiveUp) return;
+            if (_asked != null && Time.unscaledTime - _checking <= 5 * 60f) return;
+            Answer(false);
+            Check();
+        }
+
+        static void Check()
+        {
+            _checking = Time.unscaledTime;
+            _authTicket = NextTicket();
+            Call("begin", Host, _authTicket);
+        }
 
         /// <summary>Signed in and the saved game has been read: only then can it be looked at or written.</summary>
-        public static bool Ready { get { return SignedIn && _remote != null; } }
+        public static bool Ready { get { return SignedIn && _remote != null && !Checking; } }
 
         /// <summary>Signed in or out, or the saved game was read and isn't what it was (first read, or another device wrote).</summary>
         public static event Action Changed;
@@ -48,7 +91,7 @@ namespace Ironclad.Game
         {
             if (!Supported || _host != null) return;
             MakeHost();
-            Call("begin", Host);
+            Check();    // asked again by Update if no answer comes
         }
 
         static void MakeHost()
@@ -64,15 +107,19 @@ namespace Ironclad.Game
             if (!Supported) { if (done != null) done(false); return; }
             if (_host == null) MakeHost();
             _asked = done;
-            Call("signIn");
+            _checking = Time.unscaledTime;
+            _authTicket = NextTicket();
+            Call("signIn", _authTicket);
         }
 
         /// <summary>The app is back in front: sign-in may have changed, and another device may have saved.</summary>
         public static void Resume()
         {
             if (_host == null) return;
-            if (!SignedIn) Call("begin", Host);
-            else Load();
+            // Always ask again: the player may have switched Google accounts while the game was in the background.
+            // Signed in, the answer reads the saved game again.
+            if (Checking || _asked != null) return;
+            Check();
         }
 
         public static string Get(string key)
@@ -118,16 +165,22 @@ namespace Ironclad.Game
         {
             if (Busy(ref _loading) || Busy(ref _saving)) return;
             _loading = Time.unscaledTime;
-            Call("load", SavedGame);
+            _loadTicket = NextTicket();
+            Call("load", SavedGame, _loadTicket);
         }
 
         static void Flush()
         {
-            if (!_dirty || Busy(ref _saving) || Busy(ref _loading)) return;
+            if (!_dirty || Checking || !SignedIn || Busy(ref _saving) || Busy(ref _loading)) return;
+            if (_loading < 0) _loadTicket = "";   // a read given up on: its answer, if it comes, is old
             _dirty = false;
             _saving = Time.unscaledTime;
             int id = Ack.Sent();      // its own number: the answer names it, and an answer to an older write is ignored
-            Call("save", SavedGame, Encode(CloudBox.Write(Box)), _remote ?? "", _force, _note, id);
+            if (!Call("save", SavedGame, Encode(CloudBox.Write(Box)), _remote ?? "", _force, _note, id))
+            {
+                _dirty = true; _saving = -1; Ack.Failed(id);   // never went out: kept for the next Commit
+                return;
+            }
             _force = false;
         }
 
@@ -145,19 +198,30 @@ namespace Ironclad.Game
 
         // ---- answers from PlayCloud.java (UnitySendMessage, on the main thread) ----
 
-        void OnSignedIn(string who)
+        void OnSignedIn(string answer)
         {
-            var p = (who ?? "").Split('\n');
+            string who;
+            if (!Mine(answer, ref _authTicket, out who)) return;
+            _checking = -1;
+            var p = who.Split('\n');
+            string before = PlayerId;
+            PlayerId = p.Length > 0 ? p[0] : "";
             PlayerName = p.Length > 1 ? p[1] : "";
             bool was = SignedIn;
+            if (was && before != PlayerId) Forget();   // another player now: nothing of the last one's save carries over
             SignedIn = true;
             Answer(true);
-            if (!was && Changed != null) Changed();
+            if ((!was || before != PlayerId) && Changed != null) Changed();
             Load();
         }
 
-        void OnSignedOut(string why)
+        void OnSignedOut(string answer)
         {
+            string why;
+            if (!Mine(answer, ref _authTicket, out why)) return;
+            _checking = -1;
+            if (SignedIn) Forget();
+            PlayerId = "";
             if (!string.IsNullOrEmpty(why)) Debug.Log("[PlayCloud] not signed in: " + why);
             bool was = SignedIn;
             SignedIn = false;
@@ -176,15 +240,44 @@ namespace Ironclad.Game
             if (done != null) done(ok);
         }
 
-        void OnLoaded(string data)
+        // The saved game as known for the last player goes; answers still owed for it are dropped when they come.
+        static void Forget()
         {
+            _loadTicket = "";
+            _loading = _saving = -1;
+            _remote = null;
+            Box.Clear();
+            _dirty = _force = false;
+            Ack.Clear();
+        }
+
+        // Splits "ticket\npayload"; false (drop it) unless the ticket is the one awaited, which is then used up.
+        static bool Mine(string answer, ref string awaited, out string payload)
+        {
+            answer = answer ?? "";
+            int n = answer.IndexOf('\n');
+            string ticket = n < 0 ? answer : answer.Substring(0, n);
+            payload = n < 0 ? "" : answer.Substring(n + 1);
+            if (awaited.Length == 0 || ticket != awaited) return false;
+            awaited = "";
+            return true;
+        }
+
+        void OnPosted(string answer) { var p = (answer ?? "").Split('\n'); if (Posted != null) Posted(p[0], p.Length > 1 && p[1] == "1"); }
+
+        void OnLoaded(string answer)
+        {
+            string data;
+            if (!Mine(answer, ref _loadTicket, out data)) return;
             _loading = -1;
             if (_dirty) { Flush(); return; }   // ours is on its way out; the write itself checks what is there
             Take(data);
         }
 
-        void OnLoadFailed(string why)
+        void OnLoadFailed(string answer)
         {
+            string why;
+            if (!Mine(answer, ref _loadTicket, out why)) return;
             _loading = -1;
             Debug.LogWarning("[PlayCloud] saved game not read: " + why);
         }
@@ -226,13 +319,13 @@ namespace Ironclad.Game
         static string Decode(string data) { return string.IsNullOrEmpty(data) ? "" : Encoding.UTF8.GetString(Convert.FromBase64String(data)); }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-        static void Call(string method, params object[] args)
+        static bool Call(string method, params object[] args)
         {
-            try { using (var c = new AndroidJavaClass(Java)) c.CallStatic(method, args); }
-            catch (Exception e) { Debug.LogWarning("[PlayCloud] " + method + ": " + e.Message); }
+            try { using (var c = new AndroidJavaClass(Java)) c.CallStatic(method, args); return true; }
+            catch (Exception e) { Debug.LogWarning("[PlayCloud] " + method + ": " + e.Message); return false; }
         }
 #else
-        static void Call(string method, params object[] args) { }
+        static bool Call(string method, params object[] args) { return false; }
 #endif
     }
 }
