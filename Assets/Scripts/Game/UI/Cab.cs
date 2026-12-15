@@ -280,7 +280,6 @@ namespace Ironclad.Game
         /// steel, which save to keep) waits for its answer. With nothing left to close, it asks before leaving.</summary>
         void StepBack()
         {
-            if (_reviewPlate != null) { CloseReviewPlate(); Calliope.Play("close", 0.4f); return; }
             if (_cloud != null) return;
             if (CardUp) { PressWayOut(_modal); return; }
             if (Consist.PreviewSkin != null) { Consist.PreviewSkin = null; Calliope.Play("close", 0.5f); _dirty = true; return; }
