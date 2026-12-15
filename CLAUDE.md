@@ -144,7 +144,7 @@ class and method names in the binary, so pick names of this game's own (railroad
   `~/.android-keys/ironclad-upload.{properties,jks}`: never print, copy or commit it, and never leave passwords in
   ProjectSettings. Android-only code sits under `#if UNITY_ANDROID && !UNITY_EDITOR` (or `Cab.OnAndroid` for words and
   rows) so the iOS build is unchanged: AdMob's Android units, RevenueCat's `goog_` key, the `LineNotices` channel and
-  permission, `Footplate.Rumble`, the Play Store review link, and the back button (`Cab.StepBack`, also Escape in the
+  permission, `Footplate.Rumble`, Play's in-app review (`Plugins/Android/CommentBook.java`; the review is only ever the store's own prompt, `Cab.Review.cs`), and the back button (`Cab.StepBack`, also Escape in the
   Editor; with nothing left to close it asks LEAVE IRONCLAD? and `Handbill.StepOff` sends the task to the back). Keep
   `androidPredictiveBackSupport` at 0: with it on, Android 13+ closes the app at the root and the game never sees back.
   Settings > MORE > Tell a friend opens the phone's share sheet (`Platform/Handbill.cs`, iOS `Plugins/iOS/IroncladShare.mm`). On Android, Settings has no Sign in with Apple, iCloud or Game Center rows.
