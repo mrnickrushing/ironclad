@@ -74,14 +74,14 @@ namespace Ironclad.Game
         public static string ServerAddress { get { return Server; } }
 
         /// <summary>Sign in with Apple on Android: picks up Apple's answer parked at the server, with the secret only this
-        /// phone holds. done(identity token, given name) or done(null, null).</summary>
-        public static void CollectApple(string secret, Action<string, string> done)
+        /// phone holds. done(identity token, given name, refresh token for Delete account or "") or done(null, null, null).</summary>
+        public static void CollectApple(string secret, Action<string, string, string> done)
         {
-            if (_live == null) { done(null, null); return; }
+            if (_live == null) { done(null, null, null); return; }
             _live.StartCoroutine(_live.Collect(secret, done));
         }
 
-        IEnumerator Collect(string secret, Action<string, string> done)
+        IEnumerator Collect(string secret, Action<string, string, string> done)
         {
             using (var post = new UnityWebRequest(Server + "/apple/collect", UnityWebRequest.kHttpVerbPOST))
             {
@@ -91,11 +91,11 @@ namespace Ironclad.Game
                 yield return post.SendWebRequest();
                 Parcel got = null;
                 if (post.responseCode == 200) { try { got = JsonUtility.FromJson<Parcel>(post.downloadHandler.text); } catch (Exception) { got = null; } }
-                if (got == null || string.IsNullOrEmpty(got.token)) done(null, null); else done(got.token, got.given);
+                if (got == null || string.IsNullOrEmpty(got.token)) done(null, null, null); else done(got.token, got.given, got.keep ?? "");
             }
         }
 
-        [Serializable] sealed class Parcel { public string token = ""; public string given = ""; }
+        [Serializable] sealed class Parcel { public string token = ""; public string given = ""; public string keep = ""; }
 
         void EraseOwed()
         {
@@ -122,14 +122,22 @@ namespace Ironclad.Game
         public static void UnlinkApple(string code, Action<bool> done)
         {
             if (_live == null || string.IsNullOrEmpty(code) || Application.isEditor) { done(false); return; }
-            _live.StartCoroutine(_live.Unlink(code, done));
+            _live.StartCoroutine(_live.Unlink("code", code, done));
         }
 
-        IEnumerator Unlink(string code, Action<bool> done)
+        /// <summary>Delete account for a sign-in made on Android: hands the server the refresh token it traded for when
+        /// the player signed in (CollectApple), and the server has Apple revoke it. done(true) only when Apple confirmed it.</summary>
+        public static void UnlinkAppleWeb(string keep, Action<bool> done)
+        {
+            if (_live == null || string.IsNullOrEmpty(keep) || Application.isEditor) { done(false); return; }
+            _live.StartCoroutine(_live.Unlink("keep", keep, done));
+        }
+
+        IEnumerator Unlink(string field, string value, Action<bool> done)
         {
             using (var post = new UnityWebRequest(Server + "/unlink", UnityWebRequest.kHttpVerbPOST))
             {
-                string body = "{\"code\":\"" + code.Replace("\\", "").Replace("\"", "") + "\"}";
+                string body = "{\"" + field + "\":\"" + value.Replace("\\", "").Replace("\"", "") + "\"}";
                 post.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body)) { contentType = "application/json" };
                 post.downloadHandler = new DownloadHandlerBuffer();
                 post.timeout = 15;

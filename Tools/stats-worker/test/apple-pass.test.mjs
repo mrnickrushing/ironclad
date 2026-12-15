@@ -38,7 +38,7 @@ test("an answer is parked, the link back holds only the state, and only the secr
   assert.equal((await collect(state)).status, 404, "the state alone collects nothing");
   const got = await collect(secret);
   assert.equal(got.status, 200);
-  assert.deepEqual(await got.json(), { token: idToken, given: "Bea" });
+  assert.deepEqual(await got.json(), { token: idToken, given: "Bea", keep: "" }, "no key set up: nothing to keep");
   assert.equal((await collect(secret)).status, 200, "a phone whose connection dropped can ask again");
 });
 
@@ -55,4 +55,53 @@ test("forged, foreign or mismatched answers are refused", async () => {
   assert.equal((await (await collect(secret)).json()).token, real, "an answer squatting on the state doesn't push the real one out");
   const odd = await back(await arrive({ state: "<b>", id_token: await token({}) }));
   assert.equal(odd.searchParams.get("state"), "");
+});
+
+test("Android sign-in: Apple's code becomes a refresh token for the phone, and /unlink {keep} revokes it", async () => {
+  const ec = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+  const pem = Buffer.from(await crypto.subtle.exportKey("pkcs8", ec.privateKey)).toString("base64");
+  Object.assign(env, { APPLE_TEAM: "TEAM123456", APPLE_KEY_ID: "KEY1234567", APPLE_KEY: `-----BEGIN PRIVATE KEY-----\n${pem}\n-----END PRIVATE KEY-----` });
+  const asked = [];
+  const before = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.endsWith("/auth/token") || u.endsWith("/auth/revoke")) {
+      const f = new URLSearchParams(init.body.toString());
+      asked.push({ u, f });
+      if (u.endsWith("/auth/revoke")) return new Response("", { status: f.get("token") === "r.keep-me.0123456789" ? 200 : 400 });
+      if (f.get("code") === "good-code-1") return new Response(JSON.stringify({ refresh_token: "r.keep-me.0123456789", id_token: await token({}) }));
+      if (f.get("code") === "other-user") return new Response(JSON.stringify({ refresh_token: "r.not-yours.012345678", id_token: await token({ sub: "someone.else" }) }));
+      return new Response("{}", { status: 400 });
+    }
+    return before(url, init);
+  };
+  try {
+    const run = async (code, extra = {}) => {
+      const secret = u64(crypto.getRandomValues(new Uint8Array(32)));
+      await arrive({ state: await sha(secret), id_token: await token({ nonce: await sha("nonce:" + secret), ...extra }), code });
+      return (await (await collect(secret)).json()).keep;
+    };
+    assert.equal(await run("good-code-1"), "r.keep-me.0123456789");
+    const trade = asked.find(a => a.u.endsWith("/auth/token"));
+    assert.equal(trade.f.get("client_id"), "com.rushingtech.ironclad.signin");
+    assert.equal(trade.f.get("redirect_uri"), "https://x/apple/arrive");
+    assert.equal(JSON.parse(Buffer.from(trade.f.get("client_secret").split(".")[1], "base64url")).sub, "com.rushingtech.ironclad.signin");
+    assert.equal(await run("other-user"), "", "a token for another Apple user is not kept");
+    const cHash = u64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("good-code-1"))).slice(0, 16));
+    assert.equal(await run("good-code-1", { c_hash: cHash }), "r.keep-me.0123456789", "the code the answer names");
+    const spent = asked.length;
+    assert.equal(await run("good-code-1", { c_hash: "not-this-code" }), "");
+    assert.equal(asked.length, spent, "a code the signed answer doesn't name is never sent to Apple");
+    assert.equal(await run("refused-code"), "", "Apple saying no still signs in, without a token");
+
+    const unlink = body => worker.fetch(new Request("https://x/unlink", { method: "POST", body: JSON.stringify(body) }), env);
+    const ok = await unlink({ keep: "r.keep-me.0123456789" });
+    assert.equal(ok.status, 200);
+    assert.equal(asked.at(-1).f.get("client_id"), "com.rushingtech.ironclad.signin");
+    assert.equal((await unlink({ keep: "r.wrong-token.000000" })).status, 502);
+    assert.equal((await unlink({ keep: "<x>" })).status, 422);
+  } finally {
+    globalThis.fetch = before;
+    delete env.APPLE_TEAM; delete env.APPLE_KEY_ID; delete env.APPLE_KEY;
+  }
 });

@@ -33,7 +33,10 @@ namespace Ironclad.Game
             Turned?.Invoke();
         }
 
-        public static void Unlink() { DropWaiting(); Remember(null); }
+        // Android only: the refresh token the server traded from Apple's code at sign-in, sent back on Delete account.
+        const string KeepPref = "ironclad.apple.keep";
+
+        public static void Unlink() { DropWaiting(); PlayerPrefs.DeleteKey(KeepPref); Remember(null); }
 
         static int _round;      // bumped by anything that ends a request: an answer for an older round is dropped
 
@@ -103,7 +106,14 @@ namespace Ironclad.Game
         public static bool ByBrowser { get { return !Application.isEditor; } }
         /// <summary>A ticket is held at launch (Android closed the game, or the pick-up failed): try collecting it.</summary>
         public static void Wake() { }
-        public static void Resume() { if (!Application.isEditor && HeldSecret() != null && !Linked && !GoogleKey.Linked) Fetch(HeldSecret(), _round, true); }
+        public static void Resume()
+        {
+            if (Application.isEditor) return;
+            if (HeldSecret() != null && !Linked && !GoogleKey.Linked) Fetch(HeldSecret(), _round, true);
+            var owed = PlayerPrefs.GetString(OwedPref, "").Split('|');
+            int tries;
+            if (owed.Length == 2 && owed[0].Length > 0 && int.TryParse(owed[1], out tries)) Revoke(owed[0], tries, null);
+        }
         public static void Pump() { }
 
         public static void Link(Action<bool, string> done)
@@ -142,7 +152,7 @@ namespace Ironclad.Game
         // game is picked up again at the next launch (quietly, until the ticket's ten minutes are up).
         static void Fetch(string secret, int round, bool quiet)
         {
-            PlayStats.CollectApple(secret, (token, given) =>
+            PlayStats.CollectApple(secret, (token, given, keep) =>
             {
                 if (round != _round) return;                                       // signed out, deleted or started again since
                 var done = _onAndroid;
@@ -150,6 +160,7 @@ namespace Ironclad.Game
                 if (who == null) { if (!quiet) { _onAndroid = null; done?.Invoke(false, "Sign in with Apple didn't go through. Please try again."); } return; }
                 DropWaiting();
                 if (Linked || GoogleKey.Linked) { done?.Invoke(false, null); return; }     // signed in some other way meanwhile
+                if (string.IsNullOrEmpty(keep)) PlayerPrefs.DeleteKey(KeepPref); else PlayerPrefs.SetString(KeepPref, keep);
                 Remember(who);
                 var sim = IroncladGame.Rules;
                 if (!string.IsNullOrEmpty(given) && sim != null && string.IsNullOrEmpty(sim.State.driverName)) sim.Rename(given);
@@ -162,9 +173,33 @@ namespace Ironclad.Game
         /// <summary>Signing in with Google, signing out or deleting everything ends an Apple request still open.</summary>
         public static void DropWaiting() { PlayerPrefs.DeleteKey(TicketPref); PlayerPrefs.Save(); _onAndroid = null; _round++; }
 
-        /// <summary>Delete account on Android: forgets the sign-in here; Apple's list is cleared by the player
-        /// (account.apple.com), as the game says.</summary>
-        public static void Release(Action<bool> done) { Unlink(); done(false); }
+        /// <summary>Delete account on Android: forgets the sign-in here at once, then has the server revoke the refresh
+        /// token kept from sign-in, which takes the game off the player's Sign in with Apple list. done(false) when there is
+        /// none (Apple wouldn't trade the code) or Apple didn't confirm: the game then points to account.apple.com.</summary>
+        public static void Release(Action<bool> done)
+        {
+            string keep = Linked ? PlayerPrefs.GetString(KeepPref, "") : "";
+            if (keep.Length > 0) Owe(keep, 1);     // saved before the sign-in is forgotten, so a kill between can't lose it
+            Unlink();
+            if (keep.Length == 0) { done(false); return; }
+            Revoke(keep, 0, done);
+        }
+
+        static void Owe(string keep, int tries) { PlayerPrefs.SetString(OwedPref, keep + "|" + tries); PlayerPrefs.Save(); }
+
+        // The revoke is owed until Apple confirms it: offline or the game closed mid-way, it is tried again at the next
+        // launches (a few times; after that the player has the account.apple.com directions they were given).
+        const string OwedPref = "ironclad.apple.owed";   // "refresh token|tries"
+        static void Revoke(string keep, int tries, Action<bool> done)
+        {
+            Owe(keep, tries + 1);
+            PlayStats.UnlinkAppleWeb(keep, gone =>
+            {
+                if ((gone || tries + 1 >= 5) && PlayerPrefs.GetString(OwedPref, "").StartsWith(keep + "|", StringComparison.Ordinal))
+                { PlayerPrefs.DeleteKey(OwedPref); PlayerPrefs.Save(); }
+                done?.Invoke(gone);
+            });
+        }
 
         static string HeldSecret()
         {
