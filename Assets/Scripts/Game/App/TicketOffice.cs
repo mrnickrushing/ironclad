@@ -92,7 +92,7 @@ namespace Ironclad.Game
         public static void Book(WareDef product, Action<bool, string> done)
         {
             var sim = IroncladGame.Rules;
-            if (!Staffed) { done(false, "The shop can't reach " + StoreName + " right now. Check your connection and try again."); return; }
+            if (!Staffed) { PlayStats.Jot("Purchase.failed", ("Purchase.product", product.Id), ("Purchase.reason", "storeUnavailable")); done(false, "The shop can't reach " + StoreName + " right now. Check your connection and try again."); return; }
             if (_selling && Time.realtimeSinceStartup - _sellingSince < StaleAfter) { done(false, "A purchase is already under way"); return; }
             if (product.OneOff && sim.Holds(product.Id)) { done(false, "You already own this"); return; }
             if (!sim.Buyable(product)) { done(false, product.Id == Railroad.StockingWare && sim.StockingBought ? "You've had your Stocking this Christmas" : "Not on sale right now"); return; }
@@ -102,6 +102,7 @@ namespace Ironclad.Game
             int mine = ++_sale;
             int ticket = sim.OpenSale(product.Id);      // this attempt: its answer closes this entry, never an earlier one
             IroncladGame.Instance.Save();
+            PlayStats.Jot("Purchase.started", ("Purchase.product", product.Id));
             Counter.Sell(product.Id, (result, detail) =>
             {
                 if (_sale == mine) _selling = false;
@@ -120,19 +121,41 @@ namespace Ironclad.Game
                     {
                         now.CloseSale(ticket);
                         message = "Already delivered";
+                        PlayStats.Jot("Purchase.alreadyDelivered", ("Purchase.product", product.Id));
                     }
                 }
-                else if (result == SaleResult.Cancelled) now.CloseSale(ticket);
-                else Settle();   // the App Store may have charged anyway (dropped connection, Ask to Buy): keep it pending
+                else if (result == SaleResult.Cancelled) { now.CloseSale(ticket); PlayStats.Jot("Purchase.cancelled", ("Purchase.product", product.Id)); }
+                else
+                {
+                    PlayStats.Jot("Purchase.failed", ("Purchase.product", product.Id), ("Purchase.reason", Trouble(detail)));
+                    Settle();   // the App Store may have charged anyway (dropped connection, Ask to Buy): keep it pending
+                }
                 IroncladGame.Instance.Save();
                 done(granted, message);
             });
         }
 
+        /// <summary>What went wrong with a sale, as one fixed word: the store's own text stays on the phone.</summary>
+        static string Trouble(string said)
+        {
+            var w = (said ?? "").ToLowerInvariant();
+            if (w.Length == 0) return "unknown";
+            if (w.Contains("network") || w.Contains("connect") || w.Contains("internet") || w.Contains("offline") || w.Contains("timed out")) return "network";
+            if (w.Contains("pending") || w.Contains("deferred") || w.Contains("approv") || w.Contains("ask to buy")) return "pending";
+            if (w.Contains("not allowed") || w.Contains("restrict") || w.Contains("permission")) return "notAllowed";
+            if (w.Contains("already") || w.Contains("owned")) return "alreadyOwned";
+            if (w.Contains("unavailable") || w.Contains("not available") || w.Contains("product")) return "productUnavailable";
+            if (w.Contains("payment") || w.Contains("billing") || w.Contains("declin")) return "payment";
+            return "other";
+        }
+
         public static void Reissue(Action<string> done)
         {
+            PlayStats.Jot("Purchase.restorePressed");
             Counter.Reissue(count =>
             {
+                if (count < 0) PlayStats.Jot("Purchase.restoreFailed");
+                else PlayStats.Jot("Purchase.restored", ("Purchase.count", count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
                 if (count > 0) IroncladGame.Instance.Save();
                 if (count < 0) done("Couldn't reach " + StoreName + ". Try again in a moment.");
                 else if (count == 0) done("Nothing to restore: one-time purchases you own are already here");
@@ -154,6 +177,7 @@ namespace Ironclad.Game
             if (sim == null || transactions == null || !sim.SalesOpen) return;
             var arrived = sim.SquareBooks(transactions);
             IroncladGame.Instance.Save();
+            if (arrived.Count > 0) PlayStats.Jot("Purchase.reconciled", ("Purchase.count", arrived.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             if (arrived.Count > 0 && Cab.Instance != null) Cab.Instance.Wire("Your purchase arrived: " + string.Join(", ", arrived));
         }
     }

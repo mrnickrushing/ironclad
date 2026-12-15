@@ -330,6 +330,12 @@ namespace Ironclad.Game
         {
             if (S.SkipsAds) { if (S.PayPrize(reward)) { IroncladGame.Instance.Save(); PlayStats.Jot("Ad.skippedWithPass", ("Ad.reward", reward.ToString())); done(); } return; }
             PlayStats.Jot("Ad.offered", ("Ad.reward", reward.ToString()));
+            if (!RewardedAds.Stocked && !Application.isEditor)
+            {
+                PlayStats.Jot("Ad.unavailable", ("Ad.reward", reward.ToString()));
+                Wire("No ad is ready just now. Try again in a moment.");
+                return;
+            }
             RewardedAds.Screen(ok =>
             {
                 if (!ok) { PlayStats.Jot("Ad.unfinished", ("Ad.reward", reward.ToString())); Wire("The ad wasn't finished, so nothing was given."); return; }
@@ -366,9 +372,10 @@ namespace Ironclad.Game
             Plates.Lettering("B", box, (play ? "Your Google Play Games account has a saved game: <b>" : "iCloud has a newer save from another device: <b>") + theirs + " miles</b> across its lines, saved " + Readout.Clock(Math.Max(0, Logbook.Now - cloud.writtenAt)) + " ago.\n\n"
                 + "This device has <b>" + S.Stars + " miles</b>.\n\nThe one you don't pick is replaced.", 34, Plates.Ink, TextAnchor.UpperCenter, false)
                 .rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(820, 330));
-            var yes = Plates.Button("Yes", box, play ? "USE SAVED GAME" : "USE ICLOUD", Plates.Blue, () => { Destroy(_cloud.gameObject); _cloud = null; IroncladGame.Instance.SettleCloud(true); }, 42);
+            PlayStats.Jot("Cloud.offered", ("Cloud.miles", theirs.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Cloud.localMiles", S.Stars.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            var yes = Plates.Button("Yes", box, play ? "USE SAVED GAME" : "USE ICLOUD", Plates.Blue, () => { PlayStats.Jot("Cloud.choice", ("Cloud.kept", "cloud")); Destroy(_cloud.gameObject); _cloud = null; IroncladGame.Instance.SettleCloud(true); }, 42);
             ((RectTransform)yes.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(215, 46), new Vector2(400, 116));
-            var no = Plates.Button("No", box, "KEEP THIS ONE", Plates.Off, () => { Destroy(_cloud.gameObject); _cloud = null; IroncladGame.Instance.SettleCloud(false); }, 42);
+            var no = Plates.Button("No", box, "KEEP THIS ONE", Plates.Off, () => { PlayStats.Jot("Cloud.choice", ("Cloud.kept", "local")); Destroy(_cloud.gameObject); _cloud = null; IroncladGame.Instance.SettleCloud(false); }, 42);
             ((RectTransform)no.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-215, 46), new Vector2(400, 116));
         }
     }

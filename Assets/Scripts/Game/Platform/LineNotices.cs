@@ -43,6 +43,23 @@ namespace Ironclad.Game
 #endif
         }
 
+        static string _rangBefore;
+
+        /// <summary>Launch and coming back: notes a sitting the player began by tapping a notice. Each set of notices
+        /// carries the time it was left with the phone, and one set is counted once (the phone repeats the last tap).</summary>
+        public static void Tapped()
+        {
+#if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
+            if (IroncladGame.Instance == null) return;
+            IroncladGame.Instance.StartCoroutine(WhoRang(tag =>
+            {
+                if (string.IsNullOrEmpty(tag) || tag == _rangBefore) return;
+                _rangBefore = tag;
+                PlayStats.Jot("Notices.opened");
+            }));
+#endif
+        }
+
         /// <summary>Takes back every notice, sent or waiting, and the badge (launch, coming back).</summary>
         public static void Sweep()
         {
@@ -64,11 +81,13 @@ namespace Ironclad.Game
 #if UNITY_IOS && !UNITY_EDITOR
             if (iOSNotificationCenter.GetNotificationSettings().AuthorizationStatus != AuthorizationStatus.Authorized) return;
             var plan = sim.NudgePlan();
+            string left = "ic" + DateTime.UtcNow.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture);
             for (int n = 0; n < plan.Count; n++)
             {
                 var due = TimeSpan.FromSeconds(Math.Max(1, plan[n].In));
                 iOSNotificationCenter.ScheduleNotification(new iOSNotification
                 {
+                    Data = left,
                     Identifier = IdPrefix + n,
                     Title = plan[n].Title,
                     Body = plan[n].Body,
@@ -81,10 +100,12 @@ namespace Ironclad.Game
             if (AndroidNotificationCenter.UserPermissionToPost != PermissionStatus.Allowed) return;
             OpenLine();
             var plan = sim.NudgePlan();
+            string left = "ic" + DateTime.UtcNow.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture);
             for (int n = 0; n < plan.Count; n++)
             {
                 AndroidNotificationCenter.SendNotification(new AndroidNotification
                 {
+                    IntentData = left,
                     Title = plan[n].Title,
                     Text = plan[n].Body,
                     SmallIcon = NoticeGlyph,
@@ -98,7 +119,17 @@ namespace Ironclad.Game
         static IEnumerator Request()
         {
             using (var ask = new AuthorizationRequest(AuthorizationOption.Alert | AuthorizationOption.Sound | AuthorizationOption.Badge, false))
+            {
                 while (!ask.IsFinished) yield return null;
+                PlayStats.Jot("Notices.permission", ("Notices.granted", ask.Granted ? "true" : "false"));
+            }
+        }
+
+        static IEnumerator WhoRang(Action<string> heard)
+        {
+            var op = iOSNotificationCenter.QueryLastRespondedNotification();
+            yield return op;
+            heard(op.State == QueryLastRespondedNotificationState.HaveRespondedNotification && op.Notification != null ? op.Notification.Data : null);
         }
 #elif UNITY_ANDROID && !UNITY_EDITOR
         /// <summary>The status-bar glyph: Assets/Icon/notice_small.png, registered under this id in Project Settings ›
@@ -121,6 +152,16 @@ namespace Ironclad.Game
             OpenLine();
             var ask = new PermissionRequest();   // the prompt on Android 13+; earlier versions answer Allowed at once
             while (ask.Status == PermissionStatus.RequestPending) yield return null;
+            PlayStats.Jot("Notices.permission", ("Notices.granted", ask.Status == PermissionStatus.Allowed ? "true" : "false"));
+        }
+
+        static IEnumerator WhoRang(Action<string> heard)
+        {
+            string tag = null;
+            try { var opened = AndroidNotificationCenter.GetLastNotificationIntent(); if (opened != null) tag = opened.Notification.IntentData; }
+            catch (Exception) { }
+            heard(tag);
+            yield break;
         }
 #endif
     }

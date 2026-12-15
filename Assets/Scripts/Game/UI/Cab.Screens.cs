@@ -32,6 +32,7 @@ namespace Ironclad.Game
 
         void Open(Page s)
         {
+            if (s == Page.Shop && _screen != Page.Shop) PlayStats.Jot("Shop.opened");
             _screen = s; _listY = 0; _list = null; _shuntFrom = -1;
             Calliope.Play("open", 0.5f);
             RefreshScreen();
@@ -561,30 +562,36 @@ namespace Ironclad.Game
             Action again = () => { if (_screen == Page.Settings) ShowSettings(); };
             float y = 0;
             y = Heading(y, "THE GAME");
-            y = Entry(y, Plates.Ic("sound"), Plates.Ink, "Sound", Calliope.Muted ? "Off" : "On", Calliope.Muted ? "TURN ON" : "TURN OFF", Plates.Blue, () => { Calliope.Muted = !Calliope.Muted; again(); });
-            y = Entry(y, Plates.Ic("sound"), Plates.Ink, "Music", Calliope.Music ? "On" : "Off", Calliope.Music ? "TURN OFF" : "TURN ON", Plates.Blue, () => { Calliope.Music = !Calliope.Music; again(); });
-            y = Entry(y, Plates.Ic("sparkle"), Plates.Ink, "Detail", SteamGovernor.LightDetail ? "Light: smoother on most phones" : "Full: every shadow and soft edge", SteamGovernor.LightDetail ? "FULL" : "LIGHT", Plates.Blue, () => { SteamGovernor.LightDetail = !SteamGovernor.LightDetail; again(); });
-            y = Entry(y, Plates.Ic("bolt"), Plates.Ink, "Battery saver", SteamGovernor.LowPower ? "On: 30 frames a second, a cooler phone" : "Off: 60 frames a second", SteamGovernor.LowPower ? "TURN OFF" : "TURN ON", Plates.Blue, () => { SteamGovernor.LowPower = !SteamGovernor.LowPower; again(); });
-            y = Entry(y, Plates.Ic("vibrate"), Plates.Ink, "Vibration", Footplate.On ? "On: a tap you can feel" : "Off", Footplate.On ? "TURN OFF" : "TURN ON", Plates.Blue, () => { Footplate.On = !Footplate.On; again(); });
-            y = Entry(y, Plates.Ic("bell"), Plates.Ink, "Reminders", LineNotices.On ? "On: when the depot is full, the train is waiting, or today's gift is ready" : "Off", LineNotices.On ? "TURN OFF" : "TURN ON", Plates.Blue, () => { LineNotices.On = !LineNotices.On; again(); });
-            y = Entry(y, Plates.Ic("chart"), Plates.Ink, "Anonymous play statistics", (PlayStats.Consent ? "On" : "Off") + ": your progress, device, system and language, under a random id. Never your name or account.", PlayStats.Consent ? "TURN OFF" : "TURN ON", Plates.Blue, () => { PlayStats.Consent = !PlayStats.Consent; again(); });
+            y = Entry(y, Plates.Ic("sound"), Plates.Ink, "Sound", Calliope.Muted ? "Off" : "On", Calliope.Muted ? "TURN ON" : "TURN OFF", Plates.Blue, () => { Calliope.Muted = !Calliope.Muted; PlayStats.Flipped("sound", !Calliope.Muted); again(); });
+            y = Entry(y, Plates.Ic("sound"), Plates.Ink, "Music", Calliope.Music ? "On" : "Off", Calliope.Music ? "TURN OFF" : "TURN ON", Plates.Blue, () => { Calliope.Music = !Calliope.Music; PlayStats.Flipped("music", Calliope.Music); again(); });
+            y = Entry(y, Plates.Ic("sparkle"), Plates.Ink, "Detail", SteamGovernor.LightDetail ? "Light: smoother on most phones" : "Full: every shadow and soft edge", SteamGovernor.LightDetail ? "FULL" : "LIGHT", Plates.Blue, () => { SteamGovernor.LightDetail = !SteamGovernor.LightDetail; PlayStats.Flipped("lightDetail", SteamGovernor.LightDetail); again(); });
+            y = Entry(y, Plates.Ic("bolt"), Plates.Ink, "Battery saver", SteamGovernor.LowPower ? "On: 30 frames a second, a cooler phone" : "Off: 60 frames a second", SteamGovernor.LowPower ? "TURN OFF" : "TURN ON", Plates.Blue, () => { SteamGovernor.LowPower = !SteamGovernor.LowPower; PlayStats.Flipped("batterySaver", SteamGovernor.LowPower); again(); });
+            y = Entry(y, Plates.Ic("vibrate"), Plates.Ink, "Vibration", Footplate.On ? "On: a tap you can feel" : "Off", Footplate.On ? "TURN OFF" : "TURN ON", Plates.Blue, () => { Footplate.On = !Footplate.On; PlayStats.Flipped("vibration", Footplate.On); again(); });
+            y = Entry(y, Plates.Ic("bell"), Plates.Ink, "Reminders", LineNotices.On ? "On: when the depot is full, the train is waiting, or today's gift is ready" : "Off", LineNotices.On ? "TURN OFF" : "TURN ON", Plates.Blue, () => { LineNotices.On = !LineNotices.On; PlayStats.Flipped("reminders", LineNotices.On); again(); });
+            y = Entry(y, Plates.Ic("chart"), Plates.Ink, "Anonymous play statistics", (PlayStats.Consent ? "On" : "Off") + ": your progress, device, system and language, under a random id. Never your name or account.", PlayStats.Consent ? "TURN OFF" : "TURN ON", Plates.Blue, () => { PlayStats.Consent = !PlayStats.Consent; PlayStats.Flipped("statistics", PlayStats.Consent); again(); });
 
             y = Heading(y, "YOUR ACCOUNT");
             // Both sign-ins on every phone, the phone's own first; one at a time. Each only ties purchases to the account.
             if (AppleKey.Linked)
-                y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Apple", "Your purchases are tied to your Apple account.", "SIGN OUT", Plates.Off, () => { AppleKey.Unlink(); Wire("Signed out"); again(); });
+                y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Apple", "Your purchases are tied to your Apple account.", "SIGN OUT", Plates.Off, () => { AppleKey.Unlink(); PlayStats.Jot("Account.signedOut", ("Account.key", "apple")); Wire("Signed out"); again(); });
             else if (GoogleKey.Linked)
-                y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Google", "Your purchases are tied to your Google Account.", "SIGN OUT", Plates.Off, () => { GoogleKey.Unlink(); Wire("Signed out"); again(); });
+                y = Entry(y, Plates.Ic("user"), Plates.Ink, "Signed in with Google", "Your purchases are tied to your Google Account.", "SIGN OUT", Plates.Off, () => { GoogleKey.Unlink(); PlayStats.Jot("Account.signedOut", ("Account.key", "google")); Wire("Signed out"); again(); });
             else
             {
-                Action<bool, string> after = (ok, msg) => { if (ok || msg != null) Wire(ok ? "Signed in" : msg); if (ok) IroncladGame.Instance.Save(); again(); };
+                Func<string, Action<bool, string>> after = key => (ok, msg) =>
+                {
+                    if (ok) PlayStats.Jot("Account.signedIn", ("Account.key", key));
+                    if (ok || msg != null) Wire(ok ? "Signed in" : msg);
+                    if (ok) IroncladGame.Instance.Save();
+                    again();
+                };
                 for (int turn = 0; turn < 2; turn++)
                 {
                     bool google = (turn == 0) == OnAndroid;
                     if (google && GoogleKey.Offered)
-                        y = Entry(y, Plates.Ic("user"), Plates.Ink, "Sign in with Google", "Optional. Ties your purchases to your Google Account so they follow you to a new phone, iPhone or Android.", "SIGN IN", Plates.Ink, () => GoogleKey.Link(after));
+                        y = Entry(y, Plates.Ic("user"), Plates.Ink, "Sign in with Google", "Optional. Ties your purchases to your Google Account so they follow you to a new phone, iPhone or Android.", "SIGN IN", Plates.Ink, () => GoogleKey.Link(after("google")));
                     else if (!google && AppleKey.Offered)
-                        y = Entry(y, Plates.Ic("user"), Plates.Ink, "Sign in with Apple", "Optional. Ties your purchases to your Apple account so they follow you to a new phone, iPhone or Android.", "SIGN IN", Plates.Ink, () => AppleKey.Link(after));
+                        y = Entry(y, Plates.Ic("user"), Plates.Ink, "Sign in with Apple", "Optional. Ties your purchases to your Apple account so they follow you to a new phone, iPhone or Android.", "SIGN IN", Plates.Ink, () => AppleKey.Link(after("apple")));
                 }
             }
             y = Entry(y, Plates.Ic("user"), Plates.Ink, "Conductor: " + (string.IsNullOrEmpty(s.State.driverName) ? "(no name yet)" : s.State.driverName), "The name on your train.", "RENAME", Plates.Blue, AskName);
@@ -594,7 +601,7 @@ namespace Ironclad.Game
                     y = Entry(y, Plates.Ic("globe"), Plates.Ink, "Google Play Games save", CloudLocker.Reachable ? "On: your progress is kept in your Google Play Games account" + (PlayCloud.PlayerName.Length > 0 ? " (" + PlayCloud.PlayerName + ")" : "") + " and follows you to a new phone." : "Reading your saved game...", null, Plates.Off, null, CloudLocker.Reachable ? "ON" : "...");
                 else
                     y = Entry(y, Plates.Ic("globe"), Plates.Ink, "Google Play Games save", "Off: sign in to keep your progress safe and take it to a new phone.", "SIGN IN", Plates.Blue,
-                        () => PlayCloud.SignIn(ok => { Wire(ok ? "Signed in" : "Couldn't sign in to Google Play Games"); again(); }));
+                        () => PlayCloud.SignIn(ok => { if (ok) PlayStats.Jot("Account.signedIn", ("Account.key", "playGames")); Wire(ok ? "Signed in" : "Couldn't sign in to Google Play Games"); again(); }));
             }
             else   // iCloud and Game Center are Apple's
             {
@@ -605,7 +612,7 @@ namespace Ironclad.Game
             }
 
             y = Heading(y, "MORE");
-            y = Entry(y, Plates.Art("star"), Color.white, "Enjoying Ironclad?", "Rate it on " + TicketOffice.StoreName + ".", "RATE", Plates.Gold, AskForStars);
+            y = Entry(y, Plates.Art("star"), Color.white, "Enjoying Ironclad?", "Rate it on " + TicketOffice.StoreName + ".", "RATE", Plates.Gold, () => { PlayStats.Jot("Rate.settingsTapped"); AskForStars(); });
             y = Entry(y, Plates.Ic("user"), Plates.Ink, "Tell a friend", "Send Ironclad to someone who'd like it. You can change the message first.", "SHARE", Plates.Blue,
                 () => { if (!Handbill.Pass()) Wire("Sharing works on a phone"); else PlayStats.Jot("Share.opened"); });
             y = Entry(y, Plates.Ic("lock"), Plates.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Plates.Blue, () => Application.OpenURL(PrivacyUrl));
@@ -639,6 +646,7 @@ namespace Ironclad.Game
                     PlayStats.Forget(); FrontierBoards.Forget();
                     _screen = Page.None;
                     IroncladGame.Instance.StartOver();
+                    PlayStats.Jot("Account.deleted");     // under the new id, with the fresh game's state: nothing ties it back
                     if (CloudLocker.ErasePending && Cab.Instance != null)
                         Cab.Instance.Wire(OnAndroid ? "Erased on this device. Your Google Play Games save goes as soon as Play Games is signed in." : "Erased on this device. Your iCloud copy goes as soon as iCloud is back.");
                 });
