@@ -560,7 +560,7 @@ namespace Ironclad.Game
         void WireTheDispatcher()
         {
             PlayStats.Jot("Feedback.opened");
-            string particulars = "\n\n\n---\nIronclad " + Application.version + "\nPhone: " + SystemInfo.deviceModel + "\nSystem: " + SystemInfo.operatingSystem;
+            string particulars = "\r\n\r\n\r\n---\r\nIronclad " + Application.version + "\r\nPhone: " + SystemInfo.deviceModel + "\r\nSystem: " + SystemInfo.operatingSystem;
             Application.OpenURL($"mailto:{DispatchDesk}?subject={Uri.EscapeDataString("Ironclad feedback")}&body={Uri.EscapeDataString(particulars)}");
         }
 
@@ -635,6 +635,7 @@ namespace Ironclad.Game
             y = Entry(y, Plates.Ic("lock"), Plates.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Plates.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Plates.Ic("bell"), Plates.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Plates.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Plates.Ic("wrench"), Plates.Ink, "Send feedback", "A fault on the line or an idea for the train. Writes to " + DispatchDesk + ".", "WRITE", Plates.Blue, WireTheDispatcher);
+            Destroy(_lastEntryButton.GetComponent<HoldRepeat>());   // one press, one email: holding must not open the mail app again and again
             y = Entry(y, Plates.Ic("medal"), Plates.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Plates.Blue, ShowCredits);
             if (CloudLocker.ErasePending)
                 y = Entry(y, Plates.Ic("globe"), Plates.Ink, "Cloud copy still to erase", OnAndroid ? "Your old progress leaves your Google Play Games save as soon as Play Games is signed in. It won't be offered back." : "Your old progress leaves iCloud as soon as iCloud is reachable. It won't be offered back.", null, Plates.Off, null, "WAITING");
