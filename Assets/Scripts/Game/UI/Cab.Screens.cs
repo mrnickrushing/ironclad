@@ -553,6 +553,17 @@ namespace Ironclad.Game
         /// and the save backed up to Google Play Games instead.</summary>
         static bool OnAndroid { get { return Application.platform == RuntimePlatform.Android; } }
 
+        /// <summary>Send feedback: an email to the studio with the train's particulars (version, phone, system) stamped
+        /// under the player's message.</summary>
+        const string DispatchDesk = "nickrushing@rushingtechnologies.com";
+
+        void WireTheDispatcher()
+        {
+            PlayStats.Jot("Feedback.opened");
+            string particulars = "\r\n\r\n\r\n---\r\nIronclad " + Application.version + "\r\nPhone: " + SystemInfo.deviceModel + "\r\nSystem: " + SystemInfo.operatingSystem;
+            Application.OpenURL($"mailto:{DispatchDesk}?subject={Uri.EscapeDataString("Ironclad feedback")}&body={Uri.EscapeDataString(particulars)}");
+        }
+
         const string PrivacyUrl = "https://mrnickrushing.github.io/ironclad/privacy.html", SupportUrl = "https://mrnickrushing.github.io/ironclad/support.html";
 
         void ShowSettings()
@@ -623,6 +634,8 @@ namespace Ironclad.Game
                 () => { if (!Handbill.Pass()) Wire("Sharing works on a phone"); else PlayStats.Jot("Share.opened"); });
             y = Entry(y, Plates.Ic("lock"), Plates.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Plates.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Plates.Ic("bell"), Plates.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Plates.Blue, () => Application.OpenURL(SupportUrl));
+            y = Entry(y, Plates.Ic("wrench"), Plates.Ink, "Send feedback", "A fault on the line or an idea for the train. Writes to " + DispatchDesk + ".", "WRITE", Plates.Blue, WireTheDispatcher);
+            Destroy(_lastEntryButton.GetComponent<HoldRepeat>());   // one press, one email: holding must not open the mail app again and again
             y = Entry(y, Plates.Ic("medal"), Plates.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Plates.Blue, ShowCredits);
             if (CloudLocker.ErasePending)
                 y = Entry(y, Plates.Ic("globe"), Plates.Ink, "Cloud copy still to erase", OnAndroid ? "Your old progress leaves your Google Play Games save as soon as Play Games is signed in. It won't be offered back." : "Your old progress leaves iCloud as soon as iCloud is reachable. It won't be offered back.", null, Plates.Off, null, "WAITING");
