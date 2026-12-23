@@ -58,7 +58,7 @@ namespace Ironclad.Game
         public static void Recheck()
         {
             if (!Reachable) return;
-            if (ErasePending) { TryErase(); return; }      // the copy being erased is never offered back
+            if (ErasePending) { TryErase(); if (EraseOurs) return; }      // the copy being erased is never offered back
             var remote = RemoteStamp();
             if (Move(remote) == SyncMove.AskFirst && ConflictFound != null) ConflictFound(remote);
         }
@@ -72,7 +72,7 @@ namespace Ironclad.Game
         static void Confirmed(double writtenAt)
         {
             // Any write confirmed at or after the erase replaced the old copy: the erase is done.
-            if (ErasePending && writtenAt >= EraseAt) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.Save(); }
+            if (EraseOurs && writtenAt >= EraseAt) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseHolderPref); PlayerPrefs.Save(); }
             if (writtenAt == EraseAt) return;      // the erase itself is no save of this device's
             if (writtenAt > LastSynced) LastSynced = writtenAt;
             WriteTime(SentPref, writtenAt);
@@ -84,12 +84,12 @@ namespace Ironclad.Game
         /// <summary>Fires when another device's newer save shows up while playing; the HUD asks which to keep.</summary>
         public static event Action<SyncStamp> ConflictFound;
 
-        public static SyncStamp RemoteStamp() { return Reachable && !ErasePending ? SyncStamp.Decode(Native.Get(StampKey)) : null; }
+        public static SyncStamp RemoteStamp() { return Reachable && !EraseOurs ? SyncStamp.Decode(Native.Get(StampKey)) : null; }
 
         /// <summary>The iCloud save, or null when there is none, it can't be read, or there's no iCloud.</summary>
         public static Waybill Pull()
         {
-            if (!Reachable || ErasePending) return null;      // a copy the player deleted is never taken or offered
+            if (!Reachable || EraseOurs) return null;      // a copy the player deleted is never taken or offered
             try
             {
                 Native.Refresh();
@@ -136,12 +136,27 @@ namespace Ironclad.Game
             PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.DeleteKey(SyncedPref);
             PlayerPrefs.DeleteKey(SentPref);
+            PlayerPrefs.SetString(EraseHolderPref, PlayCloud.Holder);      // the holder first: a deletion is never on record without its player
             WriteTime(ErasePref, Math.Max(1, Logbook.Now));
+            PlayerPrefs.Save();
             TryErase();
         }
 
         /// <summary>The player deleted their progress and the cloud copy hasn't been confirmed gone yet.</summary>
         public static bool ErasePending { get { return PlayerPrefs.HasKey(ErasePref); } }
+        const string EraseHolderPref = "ironclad.cloud.erase.holder";
+        /// <summary>The deletion owed is this player's to carry out: always on iPhone (the phone's own iCloud); on
+        /// Android only for the Play Games player it was asked under. A second player on the phone keeps their locker.</summary>
+        static bool EraseOurs
+        {
+            get
+            {
+                if (!ErasePending) return false;
+                if (!PlayCloud.Supported || !PlayerPrefs.HasKey(EraseHolderPref)) return true;      // (no holder noted: asked by an older build)
+                string holder = PlayerPrefs.GetString(EraseHolderPref, "");
+                return holder.Length > 0 && holder == PlayCloud.PlayerId;
+            }
+        }
         static double EraseAt { get { return ReadTime(ErasePref); } }
 
         /// <summary>Sends the deletion if one is owed and the cloud can be reached. True while it is still owed.</summary>
@@ -149,6 +164,13 @@ namespace Ironclad.Game
         {
             if (!ErasePending) return false;
             if (!Reachable) return true;
+            if (PlayCloud.Supported && PlayerPrefs.HasKey(EraseHolderPref) && PlayerPrefs.GetString(EraseHolderPref, "").Length == 0)
+            {
+                // Deleted before Play Games was ever signed in on this phone: no copy of theirs was put there.
+                PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseHolderPref); PlayerPrefs.Save();
+                return false;
+            }
+            if (!EraseOurs) return false;      // another player's session: their locker is left alone, the deletion waits
             try
             {
                 Native.Drop(BodyKey); Native.Drop(StampKey);

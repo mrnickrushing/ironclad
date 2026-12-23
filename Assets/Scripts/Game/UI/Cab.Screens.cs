@@ -633,6 +633,7 @@ namespace Ironclad.Game
             y = Entry(y, Plates.Ic("user"), Plates.Ink, "Tell a friend", "Send Ironclad to someone who'd like it. You can change the message first.", "SHARE", Plates.Blue,
                 () => { if (!Handbill.Pass()) Wire("Sharing works on a phone"); else PlayStats.Jot("Share.opened"); });
             y = Entry(y, Plates.Ic("lock"), Plates.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Plates.Blue, () => Application.OpenURL(PrivacyUrl));
+            if (RewardedAds.ChoicesRowDue) y = Entry(y, Plates.Ic("lock"), Plates.Ink, "Ad privacy choices", "Review what you agreed to for ads.", "REVIEW", Plates.Blue, () => RewardedAds.RevisitChoices(ok => { if (!ok && Cab.Instance != null) Cab.Instance.Wire("Couldn't open that just now. Try again shortly."); }));
             y = Entry(y, Plates.Ic("bell"), Plates.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Plates.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Plates.Ic("wrench"), Plates.Ink, "Send feedback", "A fault on the line or an idea for the train. Writes to " + DispatchDesk + ".", "WRITE", Plates.Blue, WireTheDispatcher);
             Destroy(_lastEntryButton.GetComponent<HoldRepeat>());   // one press, one email: holding must not open the mail app again and again

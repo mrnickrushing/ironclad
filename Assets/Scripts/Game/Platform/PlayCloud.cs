@@ -39,6 +39,9 @@ namespace Ironclad.Game
         public static string PlayerName { get; private set; } = "";
         /// <summary>Play Games' id for the signed-in player ("" when signed out).</summary>
         public static string PlayerId { get; private set; } = "";
+        const string HolderPref = "ironclad.play.holder";
+        /// <summary>The Play Games player whose saved game this device last worked with (signed in now, or before).</summary>
+        public static string Holder { get { return PlayerId.Length > 0 ? PlayerId : PlayerPrefs.GetString(HolderPref, ""); } }
 
         /// <summary>Finding out who is signed in after coming back to the front (the player may have switched Google
         /// accounts meanwhile): until the answer nothing is posted or written under the old player.</summary>
@@ -206,6 +209,7 @@ namespace Ironclad.Game
             var p = who.Split('\n');
             string before = PlayerId;
             PlayerId = p.Length > 0 ? p[0] : "";
+            if (PlayerId.Length > 0 && PlayerPrefs.GetString(HolderPref, "") != PlayerId) { PlayerPrefs.SetString(HolderPref, PlayerId); PlayerPrefs.Save(); }
             PlayerName = p.Length > 1 ? p[1] : "";
             bool was = SignedIn;
             if (was && before != PlayerId) Forget();   // another player now: nothing of the last one's save carries over
