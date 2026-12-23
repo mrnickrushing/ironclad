@@ -259,6 +259,23 @@ namespace Ironclad.Tests
         }
 
         [Test]
+        public void TurningTheClockBackOpensNoGiftAndKeepsTheExpedition()
+        {
+            double now = 1_700_000_000;
+            var s = new Railroad(Waybill.New());
+            s.WallClock = () => now;
+            Assert.IsTrue(s.OpenParcel());
+            s.State.expSeason = s.Season; s.State.expPoints = 42;
+            now -= 40 * 86400;      // the date set back, past a season boundary
+            Assert.IsFalse(s.ParcelWaiting);
+            Assert.IsFalse(s.OpenParcel());
+            Assert.AreEqual(0, s.StepsReady);
+            now += 40 * 86400;      // and corrected
+            Assert.AreEqual(42, s.ExpPoints, 1e-9);
+            Assert.IsFalse(s.OpenParcel());
+        }
+
+        [Test]
         public void TheDailyGiftAndTasksPayOnceADay()
         {
             double now = 1_700_000_000;

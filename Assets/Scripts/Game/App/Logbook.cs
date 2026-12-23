@@ -37,6 +37,9 @@ namespace Ironclad.Game
             try
             {
                 var state = Read(File.ReadAllText(file));
+                // Every save this game writes is stamped. One without a stamp is an emptied or damaged file that still
+                // parses: turning it down lets the spare copy be read instead of being overwritten by a blank campaign.
+                if (state != null && state.writtenAt <= 0) { Debug.LogWarning("[Ironclad] " + Path.GetFileName(file) + " holds no save"); return null; }
                 state?.Tidy();
                 return state;
             }
