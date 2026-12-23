@@ -26,7 +26,7 @@ namespace Ironclad.Core
             new ParcelDef { Gems = 15 }, new ParcelDef { Hours = 4 }, new ParcelDef { Gems = 30 },
         };
 
-        public bool ParcelWaiting { get { return State.parcelDay != Today; } }
+        public bool ParcelWaiting { get { return Today > State.parcelDay; } }      // only a later day: turning the clock back opens nothing
         /// <summary>Which of the week's gifts is next (0..6).</summary>
         public int ParcelIndex { get { return State.parcelRun % Parcels.Length; } }
         public double GiftSteel(ParcelDef g) { return g.Hours <= 0 ? 0 : Math.Max(60 * g.Hours, Math.Floor(DepotRate * g.Hours)); }

@@ -228,7 +228,7 @@ namespace Ironclad.Core
 
         void SeasonTurn()
         {
-            if (State.expSeason == Season) return;
+            if (Season <= State.expSeason) return;      // forward only: a clock set back and corrected must not clear the track
             State.expSeason = Season; State.expPoints = 0; State.expClaimed.Clear();
         }
 
