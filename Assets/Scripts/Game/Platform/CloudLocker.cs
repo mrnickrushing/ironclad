@@ -136,8 +136,9 @@ namespace Ironclad.Game
             PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.DeleteKey(SyncedPref);
             PlayerPrefs.DeleteKey(SentPref);
+            PlayerPrefs.SetString(EraseHolderPref, PlayCloud.Holder);      // the holder first: a deletion is never on record without its player
             WriteTime(ErasePref, Math.Max(1, Logbook.Now));
-            PlayerPrefs.SetString(EraseHolderPref, PlayCloud.Holder); PlayerPrefs.Save();
+            PlayerPrefs.Save();
             TryErase();
         }
 
