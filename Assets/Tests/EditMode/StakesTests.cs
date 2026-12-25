@@ -64,6 +64,28 @@ namespace Ironclad.Tests
         }
 
         [Test]
+        public void AMendedHullIsMeasuredFromWhereItWasMended()
+        {
+            var s = Quiet();
+            s.Run.hull = s.Run.hullMax * 0.4; s.Run.hotHull = 0.4; s.Run.hot = Roster.HotEvery;
+            s.Run.hull = s.Run.hullMax;      // mended at a station
+            Rider(s, "sledge", 0, 1.5, 1e12, s.Run.hullMax * 0.15);
+            for (int i = 0; i < 200 && s.Run.hot > 0 && s.Running; i++) s.Tick(0.05);
+            Assert.AreEqual(0, s.Run.hot, "a big blow after the mend ends it");
+        }
+
+        [Test]
+        public void ARematchProvesNothingForTheAlbum()
+        {
+            var s = Quiet();
+            s.Run.practice = true;
+            Rider(s, "outrider", 6, 6, 0.001, 0);
+            for (int i = 0; i < 100 && s.Run.kills == 0; i++) s.Tick(0.05);
+            Assert.AreEqual(1, s.Run.kills);
+            Assert.IsFalse(s.Saw("foe:outrider"));
+        }
+
+        [Test]
         public void ForcedDraughtTradesTheFireForAFewFastSeconds()
         {
             var s = Quiet();

@@ -513,7 +513,11 @@ namespace Ironclad.Core
                 Add(r.hurtBy, by.kind, damage);
                 if (Roster.Enemy(by.kind).Range < 3) r.hurtClose += damage;
             }
-            if (index == 0 && r.hullMax > 0 && r.hull / r.hullMax < r.hotHull - Roster.HotBlow) CoolOff();
+            if (index == 0 && r.hullMax > 0)
+            {
+                r.hotHull = Math.Max(r.hotHull, Math.Min(1, (r.hull + damage) / r.hullMax));      // mended since: measured from there
+                if (r.hull / r.hullMax < r.hotHull - Roster.HotBlow) CoolOff();
+            }
             Struck?.Invoke(index, damage);
             double vents = CardSum("vents");
             if (vents > 0 && by != null && Roster.Enemy(by.kind).Range < 3) { int was = _from; _from = -1; Hurt(by, damage * vents * MileHp(r.mile) / Math.Max(1e-9, MileDamage(r.mile)), false); _from = was; }
@@ -621,7 +625,7 @@ namespace Ironclad.Core
             double scrip = d.Bounty * Math.Pow(Roster.BountyPerMile, r.mile - 1) * ScripMult * BranchScrip * (e.elite > 0 ? Roster.EliteBounty : 1) * PosterScrip(e);
             r.scrip += scrip; r.kills++; if (!r.practice) State.kills++;
             r.hot++; if (r.hot > r.hotBest) r.hotBest = r.hot;
-            Note("foe:" + e.kind);
+            if (!r.practice) Note("foe:" + e.kind);      // a rematch proves nothing for the album or the path
             PostKill(e);
             BranchPaid(r.branchScrip, scrip, BranchScrip);
             if (_from >= 0 && _from < r.cars.Count && !r.practice) Add(State.carKills, r.cars[_from].type, 1);
@@ -756,7 +760,7 @@ namespace Ironclad.Core
             var p = r.offer[index];
             r.offer.Clear();
             r.cards.Add(p);
-            Note("card:" + p.card);
+            if (!r.practice) Note("card:" + p.card);
             if (Counted) State.cardsTaken++;
             if (p.card == "hull") { r.hullMax = HullMax; r.hull = r.hullMax; }
             if (p.card == "glass") { r.hullMax = HullMax; r.hull = Math.Min(r.hull, r.hullMax); }
@@ -899,7 +903,7 @@ namespace Ironclad.Core
             var r = State.run;
             r.revived = true;
             r.phase = (int)Stage.Rolling;
-            r.hot = 0; r.hotHull = Math.Min(1, Roster.ReviveHull + 0.1 * PerkLevel("wind")); r.choked = 0;
+            r.hot = 0; r.hotHull = Math.Min(1, Roster.ReviveHull + 0.1 * PerkLevel("wind")); r.choked = 0; r.draftLeft = 0;
             r.hull = r.hullMax * Math.Min(1, Roster.ReviveHull + 0.1 * PerkLevel("wind"));
             foreach (var c in r.cars) { c.plating = c.platingMax; c.down = false; }
             // A boss already beaten on this mile stays beaten; one still riding when the engine went rides in again.

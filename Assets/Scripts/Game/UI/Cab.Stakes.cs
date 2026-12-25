@@ -168,7 +168,7 @@ namespace Ironclad.Game
 
         void ShowDispatchCard()
         {
-            var s = S; var t = s.DispatchNow; var terms = s.DispatchTermsNow;
+            var s = S; var t = s.DispatchNow; var terms = s.DispatchTermsNow; long shown = s.Today;
             var card = Placard(1160, 720, "TODAY'S DISPATCH");
             Plates.Lettering("N", card, t.Name + "  ·  " + terms.Name, 44, Plates.Ink).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -96), new Vector2(1040, 60));
             Plates.Lettering("B", card, "TODAY'S TERMS: " + terms.Hard, 28, Plates.Coral, TextAnchor.MiddleCenter).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -156), new Vector2(1000, 40));
@@ -184,6 +184,7 @@ namespace Ironclad.Game
                 .rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -480), new Vector2(1040, 44));
             var go = Plates.Button("Go", card, "SET OFF", Plates.Green, () =>
             {
+                if (S.Today != shown) { ShowDispatchCard(); return; }      // midnight passed with the card open: show the new day's
                 if (!S.StartDispatch()) return;
                 CloseCard(); Calliope.Play("dispatch", 0.9f); Footplate.Thud();
                 PlayStats.Jot("Dispatch.started", ("Trial.name", S.TrialRunning.Name), ("Contract.id", S.Run.contract));

@@ -95,6 +95,7 @@ namespace Ironclad.Core
     public sealed class Rematch
     {
         public int mile, route;
+        public string contract = "";                        // the contract the lost run was under
         public string ground = ""; public int groundMiles;
         public List<string> train = new List<string>();
         public List<int> field = new List<int>();          // the engine's first, then each wagon's
@@ -305,7 +306,9 @@ namespace Ironclad.Core
             if (paints == null) paints = new List<string>();
             if (coats == null) coats = new List<Coat>();
             coats.RemoveAll(c => c == null || c.car == null || Roster.Paint(c.paint) == null);
-            if (run != null && run.contract == null) run.contract = "";
+            if (Roster.Contract(contract) == null) contract = "";
+            if (run != null && Roster.Contract(run.contract) == null) run.contract = "";
+            if (rematch != null && Roster.Contract(rematch.contract) == null) rematch.contract = "";
             if (holdings != null && skins != null && holdings.Contains("ironclad.yule.livery") && !skins.Contains("candle")) skins.Add("candle");
             if (train == null) train = new List<string>();
             if (cars == null) cars = new List<Rung>();

@@ -322,7 +322,7 @@ namespace Ironclad.Game
             if (_mileFill.transform.parent.gameObject.activeSelf != rollingFace) _mileFill.transform.parent.gameObject.SetActive(rollingFace);
             _hint.anchoredPosition = new Vector2(0, say ? -188 : -154);
             if (r.practice) _lineText.text = "<color=#9FE3FF>REMATCH  ·  PRACTICE</color>  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile, r.route)).Name.ToUpperInvariant() + "</color>";
-            else if (r.trial) _lineText.text = (r.dispatchDay >= 0 ? "<color=#D9B8FF>TODAY'S DISPATCH</color>  ·  " + s.TrialRunning.Name + "  ·  " + s.Signed.Hard + (s.DispatchBest > 0 ? "  ·  best today " + s.DispatchBest : "") : "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "")) + (s.BossMile ? "  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile, r.route)).Name.ToUpperInvariant() + "</color>" : "");
+            else if (r.trial) _lineText.text = (r.dispatchDay >= 0 ? "<color=#D9B8FF>TODAY'S DISPATCH</color>  ·  " + s.TrialRunning.Name + (s.Signed != null ? "  ·  " + s.Signed.Hard : "") + (s.DispatchBest > 0 ? "  ·  best today " + s.DispatchBest : "") : "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "")) + (s.BossMile ? "  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile, r.route)).Name.ToUpperInvariant() + "</color>" : "");
             else
             {
                 var br = s.OnBranch;
