@@ -136,6 +136,7 @@ namespace Ironclad.Core
             {
                 var r = State.run;
                 if (r == null || !r.trial) return TrialNow;
+                if (r.dispatchDay >= 0) return DispatchOf(r.dispatchDay);
                 if (r.trialWeek < 0) r.trialWeek = Week;      // a trial saved before runs kept their week
                 return TrialOf(r.trialWeek);
             }
@@ -171,6 +172,7 @@ namespace Ironclad.Core
         /// <summary>A trial run ends: its best this week, and what each mark gives (once ever).</summary>
         void CloseTrial(RunState r)
         {
+            if (r.dispatchDay >= 0) { CloseDispatch(r); return; }
             int reached = Cleared(r);
             long week = r.trialWeek >= 0 ? r.trialWeek : Week;
             if (r.homeSeed >= 0) State.seed = (uint)r.homeSeed;      // the campaign's luck comes back as it was

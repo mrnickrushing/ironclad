@@ -4,6 +4,7 @@ using System.Collections.Generic;
 namespace Ironclad.Core
 {
     [Serializable] public sealed class Rung { public string id; public int level; }
+    [Serializable] public sealed class Coat { public string car, paint; }
 
     /// <summary>A car of the train on a run. Index 0 is the engine.</summary>
     [Serializable]
@@ -196,6 +197,13 @@ namespace Ironclad.Core
         public List<int> bossField = new List<int>(); public double bossScrip = -1;     // field levels and scrip on rolling into this boss's mile
         public BossEntry bossEntry = new BossEntry();                                    // and hull, plating, steam, reloads and luck
         public string bossGround = ""; public int bossGroundMiles;                        // and the ground it is fought on
+        public int hot;                     // raiders turned back since the train last took a real blow (the hot run)
+        public double hotHull = 1;          // hull share when that count began
+        public int hotBest;                 // the longest of them this run
+        public double draftLeft;            // real seconds of forced draught left
+        public double choked;               // real seconds the firebox stays choked (a saboteur got to it)
+        public string contract = "";        // the contract the run set off under ("": none)
+        public long dispatchDay = -1;       // Today's Dispatch: the day it set off on (-1: not one)
         public double freightLeft;          // the freight siding: real seconds left to raise full steam and haul the freight out
     }
 
@@ -271,6 +279,15 @@ namespace Ironclad.Core
         public Experiment experiment = new Experiment();
         public Yule yule = new Yule();
 
+        // Contracts, Today's Dispatch, the Conductor's Path, the album and the wagons' own paint.
+        public string contract = "";                          // taken for the next run ("": none)
+        public long dispatchDay = -1; public int dispatchBest, dispatchBestEver; public long dispatchPaid = -1;
+        public List<string> path = new List<string>();        // steps of the Conductor's Path already paid
+        public List<string> seen = new List<string>();        // the album: "card:id", "foe:id", "branch:id"
+        public bool albumSeeded;
+        public List<string> paints = new List<string>();      // wagon paints owned
+        public List<Coat> coats = new List<Coat>();           // which kind of wagon wears which
+
         public static Waybill New()
         {
             var s = new Waybill();
@@ -282,6 +299,13 @@ namespace Ironclad.Core
         public void Tidy()
         {
             if (yule == null) yule = new Yule();
+            if (contract == null) contract = "";
+            if (path == null) path = new List<string>();
+            if (seen == null) seen = new List<string>();
+            if (paints == null) paints = new List<string>();
+            if (coats == null) coats = new List<Coat>();
+            coats.RemoveAll(c => c == null || c.car == null || Roster.Paint(c.paint) == null);
+            if (run != null && run.contract == null) run.contract = "";
             if (holdings != null && skins != null && holdings.Contains("ironclad.yule.livery") && !skins.Contains("candle")) skins.Add("candle");
             if (train == null) train = new List<string>();
             if (cars == null) cars = new List<Rung>();

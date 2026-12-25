@@ -40,6 +40,7 @@ namespace Ironclad.Core
         public double Windup;           // seconds it aims (a red mark on the train) before a shot that hits the car and its neighbours
         public double Heal;             // share of their health it gives back each second to raiders near it
         public string Hint;             // what to do about it, under the mile
+        public double Choke;            // goes for the firebox: real seconds its blow chokes the boiler
     }
 
     /// <summary>
@@ -94,6 +95,18 @@ namespace Ironclad.Core
     }
 
     public enum Rarity { Common, Rare, Epic }
+
+    /// <summary>A contract signed at the depot: a harder run that pays for it.</summary>
+    public sealed class ContractDef
+    {
+        public string Id, Name, Tag, Body;
+        public double Hull = 1, Steel = 1;
+        public bool NoWhistle, Rush;        // Rush: elite raiders from the first mile, twice as many
+        public int Hand;                    // more cards to choose from at every station
+    }
+
+    /// <summary>Paint for one kind of wagon. Paint only: it changes nothing about how the wagon fights.</summary>
+    public sealed class PaintDef { public string Id, Name; public double R, G, B; public int Gems; }
 
     /// <summary>A livery for the engine: its model and paint. Nothing else changes.</summary>
     public sealed class SkinDef
@@ -185,6 +198,7 @@ namespace Ironclad.Core
             new EnemyDef { Id = "gunwagon", Name = "Gun Wagon", Hp = 32, Speed = 3.5, Damage = 5, Interval = 1.5, Range = 8, Bounty = 3, Threat = 3, Mile = 7 },
             new EnemyDef { Id = "powder", Name = "Powder Monkey", Hp = 18, Speed = 7.5, Damage = 40, Interval = 1, Bounty = 2, Threat = 2, Mile = 12, Blast = true },
             new EnemyDef { Id = "handcar", Name = "Handcar Gang", Hp = 45, Speed = 9, Damage = 8, Interval = 0.9, Bounty = 4, Threat = 3, Mile = 16, Rail = true },
+            new EnemyDef { Id = "saboteur", Name = "Saboteur", Hp = 30, Speed = 6.5, Damage = 5, Interval = 1.4, Bounty = 5, Threat = 3, Mile = 26, Choke = 6 },
             new EnemyDef { Id = "warwagon", Name = "War Wagon", Hp = 320, Speed = 2, Damage = 22, Interval = 2, Range = 8, Bounty = 16, Threat = 12, Mile = 22 },
             new EnemyDef { Id = "boss", Name = "The Baron's Carriage", Hp = 230, Speed = 1.6, Damage = 20, Interval = 2, Range = 7, Bounty = 50, Threat = 0, Mile = 10, Boss = true, Hint = "tap it to point every gun at it" },
             new EnemyDef { Id = "convoy", Name = "The Baron's Convoy", Hp = 200, Speed = 1.5, Damage = 18, Interval = 2, Range = 7, Bounty = 55, Threat = 0, Mile = 20, Boss = true, Escorts = 3, Shield = 0.75, Hint = "its escort shields it: bring the war wagons down first" },
@@ -332,6 +346,30 @@ namespace Ironclad.Core
             new CardDef { Id = "relay", Name = "Relay Lines", Blurb = "A Supply Car's boost reaches two wagons each side, the outer ones at {0}% of it.", Amount = 0.5, Behaviour = true, Needs = "supply", Icon = "gear" },
             new CardDef { Id = "glass", Name = "Glass Cannon", Blurb = "+{0}% damage from every gun, but a quarter less hull.", Amount = 0.4, Behaviour = true, Icon = "crown" },
         };
+
+        public static readonly List<ContractDef> Contracts = new List<ContractDef>
+        {
+            new ContractDef { Id = "thin", Name = "THIN PLATE", Tag = "HALF HULL · +60% STEEL", Body = "The line wants the freight through fast and light: the engine sets off with half its hull, and every mile pays 60% more steel.", Hull = 0.5, Steel = 1.6 },
+            new ContractDef { Id = "silent", Name = "SILENT RUNNING", Tag = "NO WHISTLE · +25% STEEL", Body = "Night freight through sleeping towns: the whistle stays tied down for the whole run. Every mile pays a quarter more steel.", Steel = 1.25, NoWhistle = true },
+            new ContractDef { Id = "rush", Name = "THE BARON'S BEST", Tag = "ELITES FROM MILE 1 · +1 CARD", Body = "His picked riders are out from the first mile, and twice as many of them. Every station lays one more card on the table.", Rush = true, Hand = 1 },
+        };
+        public static ContractDef Contract(string id) { return string.IsNullOrEmpty(id) ? null : Contracts.Find(c => c.Id == id); }
+
+        public static readonly List<PaintDef> Paints = new List<PaintDef>
+        {
+            new PaintDef { Id = "oxblood", Name = "Oxblood", R = 1.25, G = 0.42, B = 0.38, Gems = 40 },
+            new PaintDef { Id = "teal", Name = "Lake Teal", R = 0.45, G = 1.05, B = 1.0, Gems = 40 },
+            new PaintDef { Id = "cream", Name = "Coach Cream", R = 1.3, G = 1.22, B = 0.95, Gems = 40 },
+            new PaintDef { Id = "plum", Name = "Plum", R = 0.95, G = 0.5, B = 1.15, Gems = 40 },
+            new PaintDef { Id = "soot", Name = "Soot", R = 0.42, G = 0.42, B = 0.46, Gems = 40 },
+            new PaintDef { Id = "gilt", Name = "Gilded", R = 1.45, G = 1.15, B = 0.4, Gems = 90 },
+        };
+        public static PaintDef Paint(string id) { return string.IsNullOrEmpty(id) ? null : Paints.Find(p => p.Id == id); }
+
+        public const int HotEvery = 25, HotMost = 10;             // a hot run: every 25 raiders turned back is a step, up to ten
+        public const double HotStep = 0.02, HotBlow = 0.10;       // each step pays 2% more scrip and steel; a tenth of the hull lost ends it
+        public const double DraftAt = 0.8, DraftSeconds = 4, DraftRate = 1.6;     // forced draught: from this pressure, for this long, every gun this much faster
+        public const double ChokeDrain = 4;                       // a choked firebox loses pressure this many times faster
 
         public static CarDef Car(string id) { return Cars.Find(c => c.Id == id); }
         public static EnemyDef Enemy(string id) { return Enemies.Find(e => e.Id == id); }
