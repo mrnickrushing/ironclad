@@ -59,6 +59,9 @@ namespace Ironclad.Game
         /// <summary>Play Games' own leaderboards screen: one board (Play id) or all ("").</summary>
         public static void ShowLadders(string playId, bool weekly = false) { if (SignedIn) Call("showLadders", playId ?? "", weekly); }
 
+        /// <summary>One board, opened on today's scores (Play Games starts its day at 07:00 UTC).</summary>
+        public static void ShowLadderToday(string playId) { if (SignedIn) Call("showLadderToday", playId ?? ""); }
+
         /// <summary>Play Games' own achievements screen.</summary>
         public static void ShowHonours() { if (SignedIn) Call("showHonours"); }
 

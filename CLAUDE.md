@@ -210,3 +210,11 @@ Only one Unity Editor open at a time on this machine.
   grounds: the Mending Wagon mends itself fast on the dry lake, the Long Gun's blast reaches two cars each way in the
   box canyon (`Cab.GroundHint`). Telemetry: Boiler.draught/choked, Contract.signed, Dispatch.started/finished,
   Path.taken, Paint.bought/worn.
+  The dispatch has its own day, `DispatchDay` (turns at 07:00 UTC everywhere, as Play Games' daily boards do), and a daily
+  board `ironclad.board.dispatch` (`FrontierBoards.ReportDispatch`/`ShowDispatch`; Game Center recurring PT24H from 07:00
+  UTC, "recurrence": "daily" in gamecenter.json; Play id in docs/play/games.json, opened with `PlayCloud.ShowLadderToday`).
+  Contracts are six (also Company Scrip `Scrip`, Express Timetable `Pace`, Iron Riders `Tough`), three to a page on the card.
+  **Service marks** (`Railroad.Marks`, `MarkDef`, `TakeMark`; card `ShowMarksCard`, rows on AWARDS): three marks
+  (`Roster.GunMarks`/`HaulMarks`/`BossMarks`, gems `MarkGems`) for every gun (`State.carKills`), every other wagon
+  (`State.hauls`, miles cleared while it rolls) and every boss (`State.falls`); never on a trial or practice train. They sit
+  beside the older nine masteries of `Railroad.Meta` (titles and skins), not in place of them.

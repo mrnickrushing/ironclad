@@ -83,7 +83,7 @@
    "id": "ironclad.board.dispatch",
    "ref": "dispatch",
    "name": "Today's Dispatch",
-   "description": "The furthest mile in today's dispatch: one train, one contract and the same raiders for everyone. A new dispatch every day.",
+   "description": "The furthest mile in today's dispatch: the same train and raiders for everyone. A new one every day.",
    "suffix": " miles",
    "singular": " mile",
    "glyph": "bell",

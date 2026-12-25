@@ -634,7 +634,7 @@ namespace Ironclad.Core
                 if (r.bossDown) { if (r.mark == e.id) r.mark = 0; Fell?.Invoke(e, scrip); return; }      // never paid twice on one mile
                 r.bossDown = true;
                 if (r.practice) { if (r.mark == e.id) r.mark = 0; Fell?.Invoke(e, scrip); return; }      // practice: the lesson only
-                State.bosses++; AddExp(5); Add(State.falls, e.kind, 1);
+                State.bosses++; AddExp(5); if (!r.trial) Add(State.falls, e.kind, 1);      // a loaned train earns no service marks
                 int more = (Arena != null ? Arena.Seals : 0) + (e.kind == "baron" ? Roster.BaronSeals : 0);
                 if (!r.trial) { State.seals += 1 + more; r.seals += 1 + more; double boss = Roster.BossSteel * MileSteel(Route, r.mile) / Roster.SteelPerMileBase * SteelMult * BranchSteel; r.steel += boss; BranchPaid(r.branchSteel, boss, BranchSteel); }
                 if (Arena != null) State.arenas++;
@@ -655,7 +655,7 @@ namespace Ironclad.Core
             if (r.trial) steel = 0;      // a trial pays nothing but its place on the week's list
             r.steel += steel;
             State.miles++; AddExp(1);
-            if (!r.practice) { var hauled = new HashSet<string>(); foreach (var c in r.cars) if (!c.down && hauled.Add(c.type)) Add(State.hauls, c.type, 1); }
+            if (!r.practice && !r.trial) { var hauled = new HashSet<string>(); foreach (var c in r.cars) if (!c.down && hauled.Add(c.type)) Add(State.hauls, c.type, 1); }
             int before = BestMile;
             if (!r.trial && r.mile > State.best[r.route])
             {

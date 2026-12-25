@@ -52,7 +52,8 @@ namespace Ironclad.Game
             { "ironclad.board.fireman", "CgkI78rksvEMEAIQBA" },
             { "ironclad.board.gulch", "CgkI78rksvEMEAIQBQ" },
             { "ironclad.board.week", "CgkI78rksvEMEAIQBg" },
-            { "ironclad.board.trial", "CgkI78rksvEMEAIQBw" }
+            { "ironclad.board.trial", "CgkI78rksvEMEAIQBw" },
+            { "ironclad.board.dispatch", "CgkI78rksvEMEAIQGQ" }
         };
         static readonly Dictionary<string, string> PlayHonours = new Dictionary<string, string>
         {
@@ -303,7 +304,7 @@ namespace Ironclad.Game
         public static void ShowDispatch()
         {
             if (!Seated) return;
-            if (OnPlay) { string play; if (PlayLadders.TryGetValue(DispatchBoard, out play)) PlayCloud.ShowLadders(play, true); else PlayCloud.ShowLadders(""); return; }
+            if (OnPlay) { PlayCloud.ShowLadderToday(PlayLadders[DispatchBoard]); return; }
 #if UNITY_IOS
             GameCenterPlatform.ShowLeaderboardUI(DispatchBoard, TimeScope.AllTime);
 #else
