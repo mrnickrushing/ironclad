@@ -104,6 +104,7 @@ namespace Ironclad.Core
         public double Hull = 1, Steel = 1;
         public bool NoWhistle, Rush;        // Rush: elite raiders from the first mile, twice as many
         public int Hand;                    // more cards to choose from at every station
+        public double Scrip = 1, Pace = 1, Tough = 1;      // what raiders pay, how fast they ride, how much they take
     }
 
     /// <summary>Paint for one kind of wagon. Paint only: it changes nothing about how the wagon fights.</summary>
@@ -353,7 +354,13 @@ namespace Ironclad.Core
             new ContractDef { Id = "thin", Name = "THIN PLATE", Tag = "HALF HULL · +60% STEEL", Hard = "HALF THE HULL", Body = "The line wants the freight through fast and light: the engine sets off with half its hull, and every mile pays 60% more steel.", Hull = 0.5, Steel = 1.6 },
             new ContractDef { Id = "silent", Name = "SILENT RUNNING", Tag = "NO WHISTLE · +25% STEEL", Hard = "NO WHISTLE", Body = "Night freight through sleeping towns: the whistle stays tied down for the whole run. Every mile pays a quarter more steel.", Steel = 1.25, NoWhistle = true },
             new ContractDef { Id = "rush", Name = "THE BARON'S BEST", Tag = "ELITES FROM MILE 1 · +1 CARD", Hard = "ELITES FROM MILE 1 · +1 CARD", Body = "His picked riders are out from the first mile, and twice as many of them. Every station lays one more card on the table.", Rush = true, Hand = 1 },
+            new ContractDef { Id = "scrip", Name = "COMPANY SCRIP", Tag = "HALF SCRIP · +40% STEEL", Hard = "RAIDERS PAY HALF THE SCRIP", Body = "The company keeps half of every bounty for itself, so the wagons level up slower all run. Every mile pays 40% more steel.", Scrip = 0.5, Steel = 1.4 },
+            new ContractDef { Id = "express", Name = "EXPRESS TIMETABLE", Tag = "RAIDERS 25% FASTER · +35% STEEL", Hard = "RAIDERS RIDE 25% FASTER", Body = "No time to slow for anyone: every raider closes on the train a quarter faster. Every mile pays 35% more steel.", Pace = 1.25, Steel = 1.35 },
+            new ContractDef { Id = "iron", Name = "IRON RIDERS", Tag = "RAIDERS TAKE 40% MORE · +50% STEEL", Hard = "RAIDERS TAKE 40% MORE TO STOP", Body = "The Baron has plated his riders: every raider and boss takes 40% more to turn back. Every mile pays half as much steel again.", Tough = 1.4, Steel = 1.5 },
         };
+        /// <summary>Mastery marks: raiders turned back by a gun, miles hauled by a wagon without one, times a boss fell.</summary>
+        public static readonly int[] GunMarks = { 250, 2500, 25000 }, HaulMarks = { 25, 250, 2500 }, BossMarks = { 1, 10, 50 }, MarkGems = { 2, 4, 8 };
+
         public static ContractDef Contract(string id) { return string.IsNullOrEmpty(id) ? null : Contracts.Find(c => c.Id == id); }
 
         public static readonly List<PaintDef> Paints = new List<PaintDef>

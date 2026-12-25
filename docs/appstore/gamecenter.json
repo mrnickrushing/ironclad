@@ -78,6 +78,18 @@
    "tier": 3,
    "image": "gamecenter/board_trial.png",
    "recurrence": "weekly"
+  },
+  {
+   "id": "ironclad.board.dispatch",
+   "ref": "dispatch",
+   "name": "Today's Dispatch",
+   "description": "The furthest mile in today's dispatch: one train, one contract and the same raiders for everyone. A new dispatch every day.",
+   "suffix": " miles",
+   "singular": " mile",
+   "glyph": "bell",
+   "tier": 3,
+   "image": "gamecenter/board_dispatch.png",
+   "recurrence": "daily"
   }
  ],
  "achievements": [

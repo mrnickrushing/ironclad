@@ -173,7 +173,7 @@ namespace Ironclad.Tests
             uint luck = s.State.seed; int gems = s.State.gems;
             Assert.IsTrue(s.StartDispatch());
             Assert.IsTrue(s.Dispatch);
-            Assert.AreEqual(Railroad.DispatchTerms(s.Today).Id, s.Run.contract);
+            Assert.AreEqual(Railroad.DispatchTerms(s.DispatchDay).Id, s.Run.contract);
             Assert.AreEqual(s.DispatchNow.Cars.Length + 1, s.Run.cars.Count);
             Assert.AreSame(s.DispatchNow, s.TrialRunning);
             s.Run.cleared = Railroad.DispatchMark;
@@ -186,6 +186,74 @@ namespace Ironclad.Tests
             s.StartDispatch(); s.Run.cleared = 30; s.Retire(); s.CloseRun();
             Assert.AreEqual(gems + Railroad.DispatchGems, s.State.gems, "once a day");
             Assert.AreEqual(30, s.DispatchBest);
+        }
+
+        [Test]
+        public void TheDispatchDayIsTheSameInEveryTimeZone()
+        {
+            var a = Seasoned(); var b = Seasoned();
+            a.UtcOffset = -8 * 3600; b.UtcOffset = 10 * 3600;
+            Assert.AreEqual(a.DispatchDay, b.DispatchDay);
+            Assert.AreSame(a.DispatchNow, b.DispatchNow);
+        }
+
+        [Test]
+        public void EveryContractIsAHardshipThatPays()
+        {
+            foreach (var c in Roster.Contracts)
+            {
+                var s = Seasoned();
+                double steel = s.SteelMult;
+                Assert.IsTrue(s.SignContract(c.Id), c.Id);
+                s.StartRun();
+                Assert.IsFalse(string.IsNullOrEmpty(c.Hard), c.Id);
+                bool harder = c.Hull < 1 || c.NoWhistle || c.Rush || c.Scrip < 1 || c.Pace > 1 || c.Tough > 1;
+                Assert.IsTrue(harder, c.Id + " asks something");
+                Assert.IsTrue(s.SteelMult > steel || c.Hand > 0, c.Id + " pays for it");
+            }
+        }
+
+        [Test]
+        public void IronRidersAndCompanyScripDoWhatTheySay()
+        {
+            var s = Seasoned();
+            double scrip = s.ScripMult;
+            s.SignContract("iron"); s.StartRun();
+            s.Run.queue.Clear(); s.Run.queue.Add("outrider"); s.Run.spawnGap = 0;
+            for (int i = 0; i < 40 && s.Run.enemies.Count == 0; i++) s.Tick(0.05);
+            Assert.AreEqual(1, s.Run.enemies.Count);
+            var plain = Roster.Enemy("outrider");
+            Assert.Greater(s.Run.enemies[0].hpMax, plain.Hp * 1.39);
+            s.Retire(); s.CloseRun();
+            s.SignContract("scrip"); s.StartRun();
+            Assert.AreEqual(scrip * 0.5, s.ScripMult, 1e-9);
+        }
+
+        [Test]
+        public void MarksPayOnce()
+        {
+            var s = Seasoned();
+            var gun = Railroad.Marks.Find(m => m.Id == "car:gatling");
+            var boss = Railroad.Marks.Find(m => m.Id == "foe:boss");
+            Assert.AreEqual(0, s.MarkTier(gun));
+            Assert.IsFalse(s.TakeMark(gun.Id));
+            s.State.carKills.Add(new Tally { id = "gatling", v = Roster.GunMarks[1] });
+            Assert.AreEqual(2, s.MarkTier(gun));
+            int gems = s.State.gems;
+            Assert.IsTrue(s.TakeMark(gun.Id)); Assert.IsTrue(s.TakeMark(gun.Id)); Assert.IsFalse(s.TakeMark(gun.Id));
+            Assert.AreEqual(gems + Roster.MarkGems[0] + Roster.MarkGems[1], s.State.gems);
+            Assert.AreEqual(0, s.MarksReady - (s.MarkTier(boss) - s.MarkTaken(boss)));
+            Assert.AreEqual(Railroad.Marks.Count * 3, Railroad.MarksTotal);
+            Assert.IsTrue(Railroad.Marks.Exists(m => m.Haul) && Railroad.Marks.Exists(m => m.Foe));
+        }
+
+        [Test]
+        public void AMileHauledCountsForEveryWagonStillRolling()
+        {
+            var s = Quiet();
+            s.Run.mileTime = 1e6;
+            for (int i = 0; i < 400 && s.State.hauls.Count == 0; i++) s.Tick(0.05);
+            Assert.IsTrue(s.State.hauls.Exists(t => t.id == "engine" && t.v == 1));
         }
 
         [Test]

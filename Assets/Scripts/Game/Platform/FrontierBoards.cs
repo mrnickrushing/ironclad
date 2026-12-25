@@ -24,6 +24,8 @@ namespace Ironclad.Game
         /// <summary>Starts over every week: the furthest mile of a single run.</summary>
         public const string Weekly = "ironclad.board.week";
         public const string TrialBoard = "ironclad.board.trial";      // this week's trial: the same train and luck for all
+        /// <summary>Today's Dispatch: starts over every day at 07:00 UTC (<see cref="Railroad.DispatchDay"/>).</summary>
+        public const string DispatchBoard = "ironclad.board.dispatch";
         public const string HonourPrefix = "ironclad.ach.";
 
         const string ReportedPref = "ironclad.gc.reported";
@@ -174,7 +176,7 @@ namespace Ironclad.Game
             Post(Fireman, st.bestChain);
             Post(Gulch, st.gulchMiles);
             Award(sim);
-            SendWaiting(sim.Week);
+            SendWaiting(sim.Week, sim.DispatchDay);
         }
 
         static void Post(string board, long value)
@@ -220,6 +222,12 @@ namespace Ironclad.Game
             if (cleared > 0) Submit(TrialBoard, cleared, week);
         }
 
+        /// <summary>A dispatch run cleared this mile on this dispatch day; the store keeps the day's best.</summary>
+        public static void ReportDispatch(int cleared, long day)
+        {
+            if (cleared > 0) Submit(DispatchBoard, cleared, day);
+        }
+
         /// <summary>Sends a weekly score now, or keeps it (signed out, offline, refused) to send again while its week
         /// is still on (<see cref="SendWaiting"/>), instead of losing it.</summary>
         static void Submit(string board, long value, long week)
@@ -261,12 +269,12 @@ namespace Ironclad.Game
 
         /// <summary>Sends the scores kept while their week is still Game Center's current one; older ones are dropped
         /// (that week's board has closed, and a score sent now would land on this week's).</summary>
-        static void SendWaiting(long week)
+        static void SendWaiting(long week, long day)
         {
             var list = Waiting();
             if (list.Count == 0) return;
             // Other weeks are dropped now; this week's stay kept until the store has taken them.
-            var current = list.FindAll(f => long.TryParse(f[2], out long w) && w == week);
+            var current = list.FindAll(f => long.TryParse(f[2], out long w) && w == (f[0] == DispatchBoard ? day : week));
             if (current.Count != list.Count) Store(current);
             foreach (var f in current)
             {
@@ -287,6 +295,17 @@ namespace Ironclad.Game
             if (OnPlay) { PlayCloud.ShowLadders(PlayLadders[TrialBoard], true); return; }
 #if UNITY_IOS
             GameCenterPlatform.ShowLeaderboardUI(TrialBoard, TimeScope.AllTime);
+#else
+            Social.ShowLeaderboardUI();
+#endif
+        }
+
+        public static void ShowDispatch()
+        {
+            if (!Seated) return;
+            if (OnPlay) { string play; if (PlayLadders.TryGetValue(DispatchBoard, out play)) PlayCloud.ShowLadders(play, true); else PlayCloud.ShowLadders(""); return; }
+#if UNITY_IOS
+            GameCenterPlatform.ShowLeaderboardUI(DispatchBoard, TimeScope.AllTime);
 #else
             Social.ShowLeaderboardUI();
 #endif

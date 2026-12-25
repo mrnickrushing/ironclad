@@ -15,6 +15,14 @@ namespace Ironclad.Core
         }
     }
 
+    /// <summary>A wagon's or a boss's service marks: three along one count (beside the older masteries in Railroad.Meta).</summary>
+    public sealed class MarkDef
+    {
+        public string Id, Subject, Name, Unit;
+        public int[] At;
+        public bool Haul, Foe;
+    }
+
     /// <summary>
     /// What a run is played for beyond the mile: the hot run (raiders turned back without the train taking a real
     /// blow), forced draught, contracts signed at the depot, Today's Dispatch, the Conductor's Path, the album and
@@ -84,21 +92,24 @@ namespace Ironclad.Core
         // ---- Today's Dispatch ----
 
         public const int DispatchMark = 10, DispatchGems = 5;
+        /// <summary>The dispatch's day: the same for every player wherever they are, turning over at 07:00 UTC (when
+        /// Google Play Games starts its daily boards; Game Center's daily board is set to the same hour).</summary>
+        public long DispatchDay { get { return (long)Math.Floor((WallClock() - 7 * 3600) / 86400); } }
         public bool Dispatch { get { var r = State.run; return r != null && r.trial && r.dispatchDay >= 0; } }
-        public int DispatchBest { get { return State.dispatchDay == Today ? State.dispatchBest : 0; } }
-        public bool DispatchPaid { get { return State.dispatchPaid == Today; } }
+        public int DispatchBest { get { return State.dispatchDay == DispatchDay ? State.dispatchBest : 0; } }
+        public bool DispatchPaid { get { return State.dispatchPaid == DispatchDay; } }
         /// <summary>The day's train: one of the trial trains, never the one the week's trial is on.</summary>
         static TrialDef DispatchOf(long day) { return Trials[(int)(((day * 5 + 2) % Trials.Count + Trials.Count) % Trials.Count)]; }
-        public TrialDef DispatchNow { get { return DispatchOf(Today); } }
+        public TrialDef DispatchNow { get { return DispatchOf(DispatchDay); } }
         public static ContractDef DispatchTerms(long day) { return Roster.Contracts[(int)((day % Roster.Contracts.Count + Roster.Contracts.Count) % Roster.Contracts.Count)]; }
-        public ContractDef DispatchTermsNow { get { return DispatchTerms(Today); } }
+        public ContractDef DispatchTermsNow { get { return DispatchTerms(DispatchDay); } }
 
         /// <summary>Sets off on the day's dispatch: the day's train, luck and contract, the same for everyone. Pays no
         /// steel; the first one each day to reach its mark pays a few gems.</summary>
         public bool StartDispatch()
         {
             if (State.run != null || !TrialOpen) return false;
-            long day = Today;
+            long day = DispatchDay;
             if (State.dispatchDay != day) { State.dispatchDay = day; State.dispatchBest = 0; }
             var t = DispatchOf(day);
             var r = new RunState { route = 0, trial = true, dispatchDay = day, startBest = State.dispatchBest, homeSeed = State.seed, contract = DispatchTerms(day).Id };
@@ -203,6 +214,55 @@ namespace Ironclad.Core
                 bool met = e.Id == "baron" ? State.best.Count > 4 && State.best[4] >= Roster.BaronEvery : BestMile >= e.Mile;
                 if (met && !State.seen.Contains("foe:" + e.Id)) State.seen.Add("foe:" + e.Id);
             }
+        }
+
+        // ---- service marks ----
+
+        static List<MarkDef> _marks;
+        /// <summary>One for every gun (raiders it turned back), every other wagon (miles it was hauled) and every boss
+        /// (times it fell): three marks each, paid in gems when collected.</summary>
+        public static List<MarkDef> Marks
+        {
+            get
+            {
+                if (_marks != null) return _marks;
+                var list = new List<MarkDef>();
+                foreach (var c in Roster.Cars)
+                    list.Add(c.Damage > 0 ? new MarkDef { Id = "car:" + c.Id, Subject = c.Id, Name = c.Name, Unit = "raiders turned back", At = Roster.GunMarks }
+                                          : new MarkDef { Id = "car:" + c.Id, Subject = c.Id, Name = c.Name, Unit = "miles hauled", At = Roster.HaulMarks, Haul = true });
+                foreach (var e in Roster.Enemies)
+                    if (e.Boss) list.Add(new MarkDef { Id = "foe:" + e.Id, Subject = e.Id, Name = e.Name, Unit = "times brought down", At = Roster.BossMarks, Foe = true });
+                return _marks = list;
+            }
+        }
+
+        static double Told(List<Tally> list, string id) { var t = list.Find(x => x.id == id); return t == null ? 0 : t.v; }
+        public double MarkCount(MarkDef m)
+        {
+            // A boss met before its falls were counted has fallen at least once.
+            if (m.Foe) return Math.Max(Told(State.falls, m.Subject), Saw(m.Id) ? 1 : 0);
+            return Told(m.Haul ? State.hauls : State.carKills, m.Subject);
+        }
+        /// <summary>Marks reached (0..3).</summary>
+        public int MarkTier(MarkDef m) { double n = MarkCount(m); int t = 0; while (t < m.At.Length && n >= m.At[t]) t++; return t; }
+        /// <summary>Marks collected (0..3).</summary>
+        public int MarkTaken(MarkDef m) { return (int)Told(State.marks, m.Id); }
+        public int MarksReady { get { int n = 0; foreach (var m in Marks) n += Math.Max(0, MarkTier(m) - MarkTaken(m)); return n; } }
+        public int MarksHave { get { int n = 0; foreach (var m in Marks) n += MarkTaken(m); return n; } }
+        public static int MarksTotal { get { int n = 0; foreach (var m in Marks) n += m.At.Length; return n; } }
+
+        /// <summary>Collects the next mark reached: its gems, once. Every mark of every one gives the title.</summary>
+        public bool TakeMark(string id)
+        {
+            var m = Marks.Find(x => x.Id == id);
+            if (m == null) return false;
+            int taken = MarkTaken(m);
+            if (taken >= MarkTier(m)) return false;
+            Add(State.marks, id, 1);
+            State.gems += Roster.MarkGems[taken];
+            if (MarksHave >= MarksTotal) GiveTitle("Master of the Line");
+            Stir();
+            return true;
         }
 
         // ---- the wagons' own paint ----
