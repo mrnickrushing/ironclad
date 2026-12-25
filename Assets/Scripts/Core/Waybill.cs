@@ -254,6 +254,9 @@ namespace Ironclad.Core
         public long perfects, steams, junctions;         // perfect shovels, full heads of steam, switches thrown off the main line
         public long bestChain, gulchMiles, arenas;      // most perfect shovels in a row, miles rolled through the gulch, bosses beaten on their own ground
         public List<Tally> carKills = new List<Tally>();       // raiders turned back by each kind of wagon
+        public List<Tally> hauls = new List<Tally>();          // miles cleared with each kind of wagon still rolling
+        public List<Tally> falls = new List<Tally>();          // times each boss was brought down
+        public List<Tally> marks = new List<Tally>();          // mastery marks collected, by "car:id" / "foe:id"
         public List<Tally> wanted = new List<Tally>();         // the Wanted board: raiders turned back by poster
         public List<Tally> posters = new List<Tally>();        // tiers claimed on each poster
         public int testGroup = -1;             // 0..99, fixed per save: which way a test of the shop's timing goes
@@ -334,6 +337,9 @@ namespace Ironclad.Core
             if (skins == null) skins = new List<string>();
             if (orderIds == null) orderIds = new List<string>();
             if (carKills == null) carKills = new List<Tally>();
+            if (hauls == null) hauls = new List<Tally>();
+            if (falls == null) falls = new List<Tally>();
+            if (marks == null) marks = new List<Tally>();
             if (wanted == null) wanted = new List<Tally>();
             if (posters == null) posters = new List<Tally>();
             if (formations == null) formations = new List<Formation>();

@@ -117,7 +117,7 @@ namespace Ironclad.Game
         void DispatchOver(RectTransform p, Transform well, RunState r)
         {
             var s = S;
-            int reached = Railroad.Cleared(r), best = r.dispatchDay == s.Today ? Mathf.Max(s.DispatchBest, reached) : reached;
+            int reached = Railroad.Cleared(r), best = r.dispatchDay == s.DispatchDay ? Mathf.Max(s.DispatchBest, reached) : reached;
             var tl = Plates.Lettering("S", well, "Reached mile " + reached + "  <size=30>best today " + best + "</size>", 44, Plates.Ink); tl.rectTransform.Spread(8); tl.resizeTextForBestFit = true; tl.resizeTextMinSize = 24; tl.resizeTextMaxSize = 44;
             bool paid = s.State.dispatchPaid >= r.dispatchDay;
             string line = paid ? "<color=#2E7D32>Today's dispatch is delivered. A new one tomorrow</color>"
@@ -161,14 +161,14 @@ namespace Ironclad.Game
             if (s.State.runs > 0)
             {
                 var next = s.PathNext;
-                var p = Tile("Path", right, -24, -70, Plates.Gold, "medal", "CONDUCTOR'S PATH\n<size=20>" + (s.PathReady > 0 ? s.PathReady + " to collect" : next != null ? "next: " + next.Name : "walked to the end") + "</size>", () => Open(Page.Awards));
-                if (s.PathReady > 0) Badge(p);
+                var p = Tile("Path", right, -24, -70, Plates.Gold, "medal", "CONDUCTOR'S PATH\n<size=20>" + (s.PathReady + s.MarksReady > 0 ? (s.PathReady + s.MarksReady) + " to collect" : next != null ? "next: " + next.Name : "walked to the end") + "</size>", () => Open(Page.Awards));
+                if (s.PathReady + s.MarksReady > 0) Badge(p);
             }
         }
 
         void ShowDispatchCard()
         {
-            var s = S; var t = s.DispatchNow; var terms = s.DispatchTermsNow; long shown = s.Today;
+            var s = S; var t = s.DispatchNow; var terms = s.DispatchTermsNow; long shown = s.DispatchDay;
             var card = Placard(1160, 720, "TODAY'S DISPATCH");
             Plates.Lettering("N", card, t.Name + "  ·  " + terms.Name, 44, Plates.Ink).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -96), new Vector2(1040, 60));
             Plates.Lettering("B", card, "TODAY'S TERMS: " + terms.Hard, 28, Plates.Coral, TextAnchor.MiddleCenter).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -156), new Vector2(1000, 40));
@@ -178,30 +178,37 @@ namespace Ironclad.Game
                 string type = i == n - 1 ? "engine" : t.Cars[n - 2 - i];
                 var pic = CarPicture(card, type); pic.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((i - (n - 1) * 0.5f) * w, -206), new Vector2(130, 130));
             }
-            string rules = "One train, one contract and the same raiders for everyone today. Every wagon at level " + t.Rung + ", starting with " + Roster.Card(t.Cards[0]).Name + ". Nothing from your workshop, no AUTO fireman and no steel. Run it as often as you like.";
+            string rules = "One train, one contract and the same raiders for everyone in the world today, and a board for the furthest. Every wagon at level " + t.Rung + ", starting with " + Roster.Card(t.Cards[0]).Name + ". Nothing from your workshop, no AUTO fireman and no steel. Run it as often as you like.";
             var rl = Plates.Lettering("R", card, rules, 26, Plates.Ink, TextAnchor.MiddleCenter, false); rl.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -350), new Vector2(1040, 90)); rl.resizeTextForBestFit = true; rl.resizeTextMinSize = 18; rl.resizeTextMaxSize = 26;
             Plates.Lettering("W", card, s.DispatchPaid ? "<color=#2E7D32>Delivered today</color>  ·  your best: mile " + s.DispatchBest : "Reach mile " + Railroad.DispatchMark + " today for " + Railroad.DispatchGems + " gems" + (s.DispatchBest > 0 ? "  ·  your best: mile " + s.DispatchBest : ""), 28, Plates.Dim, TextAnchor.MiddleCenter, false)
                 .rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -480), new Vector2(1040, 44));
             var go = Plates.Button("Go", card, "SET OFF", Plates.Green, () =>
             {
-                if (S.Today != shown) { ShowDispatchCard(); return; }      // midnight passed with the card open: show the new day's
+                if (S.DispatchDay != shown) { ShowDispatchCard(); return; }      // the day turned with the card open: show the new day's
                 if (!S.StartDispatch()) return;
                 CloseCard(); Calliope.Play("dispatch", 0.9f); Footplate.Thud();
                 PlayStats.Jot("Dispatch.started", ("Trial.name", S.TrialRunning.Name), ("Contract.id", S.Run.contract));
                 IroncladGame.Instance.Save();
             }, 40);
-            ((RectTransform)go.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(210, 40), new Vector2(380, 110));
-            var no = Plates.Button("No", card, "NOT NOW", Plates.Off, CloseCard, 38); ((RectTransform)no.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-210, 40), new Vector2(380, 110));
+            ((RectTransform)go.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(370, 40), new Vector2(340, 110));
+            var no = Plates.Button("No", card, "NOT NOW", Plates.Off, CloseCard, 38); ((RectTransform)no.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-370, 40), new Vector2(340, 110));
+            var board = Plates.Button("Board", card, "TODAY'S BOARD", Plates.Blue, () => { if (FrontierBoards.Barred != null) Wire(FrontierBoards.Barred); else FrontierBoards.ShowDispatch(); }, 32);
+            ((RectTransform)board.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(340, 110));
         }
 
-        void ShowContractCard()
+        int _contractPage = -1;
+        void ShowContractCard() { _contractPage = -1; ContractCard(); }
+        void ContractCard()
         {
             var s = S;
+            int pages = (Roster.Contracts.Count + 2) / 3;
+            if (_contractPage < 0) _contractPage = Mathf.Max(0, Roster.Contracts.FindIndex(c => c.Id == s.State.contract)) / 3;      // opens on the one signed
+            int page = _contractPage % pages;
             var card = Placard(1240, 800, "CONTRACTS");
             var help = Plates.Lettering("H", card, "Sign one before you depart: a harder run that pays for it. It holds for every run until you tear it up.", 26, Plates.Dim, TextAnchor.MiddleCenter, false);
             help.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -92), new Vector2(1120, 40)); help.resizeTextForBestFit = true; help.resizeTextMinSize = 16; help.resizeTextMaxSize = 26;
             float y = -150;
-            foreach (var c in Roster.Contracts)
+            foreach (var c in Roster.Contracts.GetRange(page * 3, Mathf.Min(3, Roster.Contracts.Count - page * 3)))
             {
                 var id = c.Id; bool on = s.State.contract == id;
                 var row = Plates.Painted("Row", card, "card", on ? new Color(0.76f, 0.93f, 0.72f) : Plates.Card, 26); row.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(1140, 150));
@@ -214,12 +221,17 @@ namespace Ironclad.Game
                     if (!S.SignContract(S.State.contract == id ? "" : id)) return;
                     Calliope.Play(S.State.contract.Length > 0 ? "claim" : "close", 0.7f); Footplate.Thud();
                     PlayStats.Jot("Contract.signed", ("Contract.id", S.State.contract));
-                    IroncladGame.Instance.Save(); ShowContractCard();
+                    IroncladGame.Instance.Save(); ContractCard();
                 }, 32);
                 ((RectTransform)sign.transform).Pin(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-16, 2), new Vector2(260, 92));
                 y -= 160;
             }
-            var no = Plates.Button("No", card, "DONE", Plates.Blue, () => { CloseCard(); _dirty = true; }, 38); ((RectTransform)no.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(380, 100));
+            var no = Plates.Button("No", card, "DONE", Plates.Blue, () => { CloseCard(); _dirty = true; }, 38); ((RectTransform)no.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(pages > 1 ? -200 : 0, 36), new Vector2(380, 100));
+            if (pages > 1)
+            {
+                var more = Plates.Button("More", card, "MORE  " + (page + 1) + " / " + pages, Plates.Off, () => { _contractPage = (page + 1) % pages; Calliope.Play("click", 0.5f); ContractCard(); }, 34);
+                ((RectTransform)more.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(200, 36), new Vector2(380, 100));
+            }
         }
 
         /// <summary>The Conductor's Path and the album's way in, at the top of AWARDS.</summary>
@@ -239,8 +251,40 @@ namespace Ironclad.Game
                     done ? (Action)(() => { if (S.TakePath(id)) { Calliope.Play("claim", 0.8f); Footplate.Cheer(); PlayStats.Jot("Path.taken", ("Path.id", id)); IroncladGame.Instance.Save(); } }) : null, null, done);
             }
             if (next == null && s.PathReady == 0) y = Entry(y, Plates.Ic("medal"), Plates.Ink, "The path is walked", "Every step taken. You wear the title Conductor.", null, Plates.Green, null, "DONE");
+            foreach (var m in Railroad.Marks)
+            {
+                int taken = s.MarkTaken(m);
+                if (taken >= s.MarkTier(m)) continue;
+                var id = m.Id;
+                y = Entry(y, Plates.Ic("star"), Plates.Ink, m.Name + ": " + MarkWord(taken + 1) + " mark", Readout.Count(m.At[taken]) + " " + m.Unit, "+" + Roster.MarkGems[taken] + " gems", Plates.Green,
+                    () => { if (S.TakeMark(id)) { Calliope.Play("claim", 0.8f); Footplate.Cheer(); PlayStats.Jot("Mark.taken", ("Mark.id", id)); IroncladGame.Instance.Save(); } }, null, true);
+            }
+            y = Entry(y, Plates.Ic("star"), Plates.Ink, "Service marks", "Three marks for every wagon and every boss, paid in gems: " + s.MarksHave + " of " + Railroad.MarksTotal + " collected.", "OPEN", Plates.Blue, ShowMarksCard);
             y = Entry(y, Plates.Ic("chart"), Plates.Ink, "The album", "Every card, raider, boss and branch you have met on the line: " + s.AlbumHave + " of " + Railroad.AlbumTotal + ". All of them gives the title Line Historian.", "OPEN", Plates.Blue, ShowAlbumCard);
             return y;
+        }
+
+        static string MarkWord(int n) { return n == 1 ? "first" : n == 2 ? "second" : "third"; }
+
+        void ShowMarksCard()
+        {
+            var s = S;
+            var card = Placard(1320, 760, "SERVICE MARKS");
+            const int cols = 5; const float w = 244, h = 150;
+            for (int i = 0; i < Railroad.Marks.Count; i++)
+            {
+                var m = Railroad.Marks[i];
+                int tier = s.MarkTier(m);
+                var cell = Plates.Painted("Cell", card, "card", tier >= m.At.Length ? new Color(0.98f, 0.9f, 0.6f) : tier > 0 ? new Color(0.86f, 0.93f, 0.82f) : Plates.Card, 20);
+                cell.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((i % cols - (cols - 1) * 0.5f) * (w + 8), -100 - (i / cols) * (h + 8)), new Vector2(w, h));
+                var n = Plates.Lettering("N", cell.transform, m.Name, 24, Plates.Ink, TextAnchor.UpperCenter); n.rectTransform.Spread(); n.rectTransform.offsetMin = new Vector2(8, 0); n.rectTransform.offsetMax = new Vector2(-8, -8);
+                n.resizeTextForBestFit = true; n.resizeTextMinSize = 14; n.resizeTextMaxSize = 24; n.verticalOverflow = VerticalWrapMode.Truncate;
+                string goal = tier >= m.At.Length ? Readout.Count(s.MarkCount(m)) + " " + m.Short : Readout.Count(s.MarkCount(m)) + " / " + Readout.Count(m.At[tier]) + " " + m.Short;
+                var b = Plates.Lettering("B", cell.transform, "<color=#8A6508>" + tier + " of " + m.At.Length + " marks</color>\n" + goal, 20, Plates.Dim, TextAnchor.LowerCenter, false); b.rectTransform.Spread(); b.rectTransform.offsetMin = new Vector2(6, 12); b.rectTransform.offsetMax = new Vector2(-6, -44);
+                b.resizeTextForBestFit = true; b.resizeTextMinSize = 13; b.resizeTextMaxSize = 20;
+            }
+            Plates.Lettering("T", card, s.MarksHave + " of " + Railroad.MarksTotal + " collected" + (s.MarksReady > 0 ? "  ·  " + s.MarksReady + " waiting on AWARDS" : ""), 28, Plates.Ink, TextAnchor.MiddleLeft).rectTransform.Pin(new Vector2(0, 0), new Vector2(0, 0), new Vector2(36, 44), new Vector2(760, 44));
+            var no = Plates.Button("No", card, "CLOSE", Plates.Blue, CloseCard, 34); ((RectTransform)no.transform).Pin(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-26, 22), new Vector2(240, 84));
         }
 
         void ShowAlbumCard()

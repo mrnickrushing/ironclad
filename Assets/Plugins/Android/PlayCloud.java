@@ -206,6 +206,20 @@ public final class PlayCloud {
     }
 
     /** Play Games' own screen: one leaderboard ({@code board}, on its weekly view if asked) or all of them (empty). */
+    public static void showLadderToday(final String board) {
+        final Activity a = activity();
+        if (a == null) return;
+        a.runOnUiThread(() -> {
+            try {
+                PlayGames.getLeaderboardsClient(a).getLeaderboardIntent(board, com.google.android.gms.games.leaderboard.LeaderboardVariant.TIME_SPAN_DAILY)
+                    .addOnSuccessListener(intent -> a.startActivityForResult(intent, 7311))
+                    .addOnFailureListener(t -> Log.w(TAG, "leaderboards", t));
+            } catch (Throwable t) {
+                Log.w(TAG, "leaderboards", t);
+            }
+        });
+    }
+
     public static void showLadders(final String board, final boolean weekly) {
         final Activity a = activity();
         if (a == null) return;

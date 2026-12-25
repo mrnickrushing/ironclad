@@ -222,7 +222,7 @@ namespace Ironclad.Core
         public double RangeMult { get { return 1 + CardSum("range"); } }
         public double CritChance { get { return Roster.CritBase + Roster.Upgrade("crit").Step * UpgradeLevel("crit") + CardSum("crit"); } }
         public double CritDamage { get { return Roster.CritDamageBase + Roster.Upgrade("critdmg").Step * UpgradeLevel("critdmg"); } }
-        public double ScripMult { get { return (1 + Roster.Upgrade("scrip").Step * UpgradeLevel("scrip")) * (1 + CardSum("scrip")) * HotMult; } }
+        public double ScripMult { get { return (1 + Roster.Upgrade("scrip").Step * UpgradeLevel("scrip")) * (1 + CardSum("scrip")) * HotMult * (Signed != null ? Signed.Scrip : 1); } }
         public double SteelMult { get { return (1 + Roster.Upgrade("steel").Step * UpgradeLevel("steel")) * (1 + CardSum("steel")) * (Holds("ironclad.doubler") ? 2 : 1) * CharterMult * HotMult * (Signed != null ? Signed.Steel : 1); } }
         public double HullMax { get { return Roster.HullBase * (1 + Roster.Upgrade("hull").Step * UpgradeLevel("hull")) * (1 + CardSum("hull")) * Math.Pow(0.75, CardCount("glass")) * (Signed != null ? Signed.Hull : 1); } }
         public double PlateMax(string type) { return Roster.PlateBase * Roster.Car(type).Plating * (1 + Roster.Upgrade("plate").Step * UpgradeLevel("plate")) * (1 + CardSum("plate")); }

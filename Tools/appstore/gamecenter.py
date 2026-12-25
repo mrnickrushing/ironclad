@@ -25,6 +25,15 @@ def next_monday():
     return monday.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
+def next_seven():
+    """The next 07:00 UTC: when the dispatch's day turns (Railroad.DispatchDay) and Play Games starts its daily boards."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    seven = now.replace(hour=7, minute=0, second=0, microsecond=0)
+    if seven <= now:
+        seven += datetime.timedelta(days=1)
+    return seven.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
 class Kind:
     """What differs between a leaderboard and an achievement in Apple's API."""
 
@@ -106,6 +115,8 @@ def board_setup(b):
     if b.get("recurrence") == "weekly":
         # Apple takes the length only in hours and the rule only as MINUTELY/HOURLY/DAILY: a week is 7 days of 24 h.
         setup.update(recurrenceStartDate=next_monday(), recurrenceDuration="PT168H", recurrenceRule="FREQ=DAILY;INTERVAL=7")
+    if b.get("recurrence") == "daily":
+        setup.update(recurrenceStartDate=next_seven(), recurrenceDuration="PT24H", recurrenceRule="FREQ=DAILY;INTERVAL=1")
     return setup
 
 
