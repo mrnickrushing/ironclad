@@ -68,6 +68,8 @@ namespace Ironclad.Game
                 var tlab = Plates.Lettering("L", trt, "WEEKLY TRIAL\n<size=20>" + (s.TrialBest > 0 ? "best: mile " + s.TrialBest : s.TrialNow.Name) + "</size>", 26, Color.white); tlab.rectTransform.Spread(); tlab.rectTransform.offsetMin = new Vector2(74, 10); tlab.rectTransform.offsetMax = new Vector2(-10, -4); tlab.Inked(2f); tlab.lineSpacing = 0.85f;
             }
 
+            StakesTiles();
+
             // Christmas: the board (presents, the pass, what is for sale).
             if (s.YuleOpen) YuleTile();
 
@@ -135,7 +137,7 @@ namespace Ironclad.Game
             bool show = waiting >= 1 && s.DepotSeconds >= 300;      // not worth a button until the patrols have been out a while
             if (_depotChip.gameObject.activeSelf != show) _depotChip.gameObject.SetActive(show);
             if (show) _depotText.text = "DEPOT  +" + Readout.Count(waiting) + (s.DepotSeconds >= s.DepotCap ? "  (full)" : "");
-            if (_awardDot != null) _awardDot.gameObject.SetActive(s.AchievementsReady > 0 || s.MasteriesReady > 0 || s.PostersReady > 0);
+            if (_awardDot != null) _awardDot.gameObject.SetActive(s.AchievementsReady > 0 || s.MasteriesReady > 0 || s.PostersReady > 0 || s.PathReady > 0);
             if (_todayDot != null) _todayDot.gameObject.SetActive(s.TodayReady > 0 || s.StepsReady > 0);
             if (!_yuleSeen && s.YuleCardDue && !CardUp && !ScreenOpen && Consist.PreviewSkin == null) { _yuleSeen = true; ShowYule("launch"); }
             if (_yuleDot != null) _yuleDot.gameObject.SetActive(s.PresentsWaiting > 0);

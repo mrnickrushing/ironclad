@@ -168,6 +168,7 @@ namespace Ironclad.Game
             BuildJunction();
             BuildStrip();
             BuildFirebox();
+            BuildStakes();
 
             // One line of help while the game is new.
             var hint = Plates.Painted("Hint", _face, "plate", Plates.Ink, 36); _hint = hint.rectTransform;
@@ -268,8 +269,11 @@ namespace Ironclad.Game
                 EnemyState pick = null;
                 foreach (var e in r.enemies)
                     if (e.hp > 0 && Roster.Enemy(e.kind).Boss && Roster.Enemy(e.kind).Hint != null && (pick == null || e.kind == r.bossKind)) pick = e;
-                if (pick != null) return Roster.Enemy(pick.kind).Name + ": " + Roster.Enemy(pick.kind).Hint;
+                if (pick != null) return Roster.Enemy(pick.kind).Name + ": " + Roster.Enemy(pick.kind).Hint + GroundHint(pick.kind);
             }
+            if (s.BoilerChoked) return "THE BOILER'S CHOKED: no steam for the guns or the whistle until it clears";
+            if (!s.Saw("foe:saboteur")) foreach (var e in r.enemies) if (e.hp > 0 && e.kind == "saboteur") return "SABOTEUR: it runs past the wagons for the firebox. Tap it so every gun takes it first";
+            if (s.Signed != null && !r.trial && r.mile <= r.startMile + 1) return "CONTRACT · " + s.Signed.Name + ": " + s.Signed.Tag.ToLowerInvariant();
             // The line's own rule: named as the run sets off, and called out while it blows.
             var line = Roster.Routes[r.route];
             if (s.DustUp) return "DUST STORM: the guns reach less, the raiders ride slower";
@@ -318,7 +322,7 @@ namespace Ironclad.Game
             if (_mileFill.transform.parent.gameObject.activeSelf != rollingFace) _mileFill.transform.parent.gameObject.SetActive(rollingFace);
             _hint.anchoredPosition = new Vector2(0, say ? -188 : -154);
             if (r.practice) _lineText.text = "<color=#9FE3FF>REMATCH  ·  PRACTICE</color>  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile, r.route)).Name.ToUpperInvariant() + "</color>";
-            else if (r.trial) _lineText.text = "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "") + (s.BossMile ? "  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile, r.route)).Name.ToUpperInvariant() + "</color>" : "");
+            else if (r.trial) _lineText.text = (r.dispatchDay >= 0 ? "<color=#D9B8FF>TODAY'S DISPATCH</color>  ·  " + s.TrialRunning.Name + "  ·  " + s.Signed.Hard + (s.DispatchBest > 0 ? "  ·  best today " + s.DispatchBest : "") : "<color=#D9B8FF>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name + (s.TrialBest > 0 ? "  ·  best this week " + s.TrialBest : "")) + (s.BossMile ? "  ·  <color=#FFB347>" + Roster.Enemy(Railroad.BossKind(r.mile, r.route)).Name.ToUpperInvariant() + "</color>" : "");
             else
             {
                 var br = s.OnBranch;
@@ -365,6 +369,7 @@ namespace Ironclad.Game
             }
             float cool = s.WhistleEvery > 0 ? Mathf.Clamp01((float)(r.whistleIn / s.WhistleEvery)) : 0;
             _whistleFill.fillAmount = cool;
+            UpdateStakes();
             string hint = _shown == Face.Run ? Hint() : null;
             if (_hint.gameObject.activeSelf != (hint != null)) _hint.gameObject.SetActive(hint != null);
             if (hint != null) _hintText.text = hint;
@@ -620,19 +625,20 @@ namespace Ironclad.Game
             var fit = Plates.Rect("Fit", _face); fit.Spread(); fit.gameObject.AddComponent<FitsInside>().Need = new Vector2(1040, 950);
             var panel = Plates.Painted("Over", fit, "panel", Color.white, 60); panel.raycastTarget = true;
             var p = panel.rectTransform; p.Pin(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -25), new Vector2(1040, 900));
-            if (_overShownFor != r.time) { _overShownFor = r.time; panel.gameObject.AddComponent<SpringIn>(); if (!r.trial) FrontierBoards.ReportRun(r.mile, s.Week); else if (r.trialWeek < 0 || r.trialWeek == s.Week) FrontierBoards.ReportTrial(Railroad.Cleared(r), s.Week); }      // a trial that crossed Monday counts for its own week here only: Game Center's board has moved on
+            if (_overShownFor != r.time) { _overShownFor = r.time; panel.gameObject.AddComponent<SpringIn>(); if (!r.trial) FrontierBoards.ReportRun(r.mile, s.Week); else if (r.dispatchDay < 0 && (r.trialWeek < 0 || r.trialWeek == s.Week)) FrontierBoards.ReportTrial(Railroad.Cleared(r), s.Week); }      // a trial that crossed Monday counts for its own week here only: Game Center's board has moved on
             var ribbon = Plates.Nameboard("R", p, Plates.Coral); ribbon.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(700, 116));
             var t = Plates.Lettering("T", ribbon.transform, "END OF THE LINE", 50, Color.white); t.rectTransform.Spread(); t.rectTransform.offsetMin = new Vector2(40, 24); t.rectTransform.offsetMax = new Vector2(-40, 0); t.Inked(2.5f);
             bool best = Railroad.Cleared(r) >= s.State.best[r.route] && Railroad.Cleared(r) > 0;
             Plates.Lettering("M", p, r.trial ? "MILE " + Railroad.Cleared(r) : "MILE " + r.mile, 88, Plates.Ink).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -74), new Vector2(900, 100));
-            if (r.trial) Plates.Lettering("L", p, "<color=#7A3FB0>WEEKLY TRIAL</color>  ·  " + s.TrialRunning.Name, 30, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -172), new Vector2(900, 38));
+            if (r.trial) Plates.Lettering("L", p, "<color=#7A3FB0>" + (r.dispatchDay >= 0 ? "TODAY'S DISPATCH" : "WEEKLY TRIAL") + "</color>  ·  " + s.TrialRunning.Name, 30, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -172), new Vector2(900, 38));
             else Plates.Lettering("L", p, s.Route.Name + (best ? "  ·  <color=#C8501E>your furthest yet</color>" : "  ·  best " + s.State.best[r.route]), 30, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -172), new Vector2(900, 38));
             // How close it came: the thing that makes the next run feel winnable.
             var miss = s.NearMiss;
             if (miss != null) { var ml = Plates.Lettering("Miss", p, miss, 34, Plates.Coral); ml.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -212), new Vector2(940, 44)); }
             Plates.Lettering("K", p, Readout.Count(r.kills) + " raiders turned back  ·  " + r.cards.Count + (r.cards.Count == 1 ? " card" : " cards") + (r.seals > 0 ? "  ·  <color=#7A3FB0>+" + r.seals + (r.seals == 1 ? " seal" : " seals") + "</color>" : ""), 26, Plates.Dim, TextAnchor.MiddleCenter, false).rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, miss != null ? -254 : -216), new Vector2(900, 36));
             var steel = Plates.Painted("Steel", p, "well", Color.white, 30); steel.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -296), new Vector2(620, 104));
-            if (r.trial)
+            if (r.trial && r.dispatchDay >= 0) DispatchOver(p, steel.transform, r);
+            else if (r.trial)
             {
                 int reached = Railroad.Cleared(r), wk = r.trialWeek < 0 || r.trialWeek == s.Week ? Mathf.Max(s.TrialBest, reached) : reached;
                 var tl = Plates.Lettering("S", steel.transform, "Reached mile " + reached + "  <size=30>best this week " + wk + "</size>", 44, Plates.Ink); tl.rectTransform.Spread(8); tl.resizeTextForBestFit = true; tl.resizeTextMinSize = 24; tl.resizeTextMaxSize = 44;
@@ -772,7 +778,7 @@ namespace Ironclad.Game
             var c = Plates.Button("Collect", p, "COLLECT", Plates.Green, () =>
             {
                 int mile = S.Run.mile; bool trial = S.Run.trial;
-                if (trial) PlayStats.Jot("Trial.finished", ("Trial.name", S.TrialRunning.Name), ("Trial.mile", S.ClearedMile.ToString()));
+                if (trial) PlayStats.Jot(S.Dispatch ? "Dispatch.finished" : "Trial.finished", ("Trial.name", S.TrialRunning.Name), ("Trial.mile", S.ClearedMile.ToString()));
                 if (S.CloseRun()) { Calliope.Play("claim", 0.9f); Footplate.Cheer(); IroncladGame.Instance.Save(true); if (mile >= 20) RateSoon(); AfterRun(); }
             }, 44);
             ((RectTransform)c.transform).Pin(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(dbl ? 250 : 0, 44), new Vector2(470, 120));

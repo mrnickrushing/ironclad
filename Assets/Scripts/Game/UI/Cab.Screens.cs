@@ -286,6 +286,7 @@ namespace Ironclad.Game
                     built ? Price(cost, levels) : "BUILD  " + Readout.Count(cost) + " steel", built ? Plates.Green : Plates.Gold, can ? (Action)(() => { if (S.BuyCars(id, S.Built(id) ? BulkN : 1) > 0) { Calliope.Play("build", 0.7f); Footplate.Tap(); } }) : null, null, !built);
             }
             y = LiveryRows(y);
+            y = PaintRows(y);
             EndList(-y + 30);
         }
 
@@ -445,6 +446,7 @@ namespace Ironclad.Game
             if (!OnAndroid)
                 y = Entry(y, Plates.Ic("trophy"), Plates.Ink, "This week's furthest run", "Every run counts toward this week's board on Game Center. It starts again every Monday.", "SEE", Plates.Blue,
                     FrontierBoards.Barred == null ? (Action)FrontierBoards.ShowWeekly : () => Wire(FrontierBoards.Barred));
+            y = PathRows(y);
             y = WantedRows(y);
             y = Heading(y, "MASTERY: long goals. Each gives a title, some a theme for the whole train.");
             foreach (var m in Railroad.Masteries)

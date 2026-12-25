@@ -100,6 +100,7 @@ namespace Ironclad.Core
     public sealed class ContractDef
     {
         public string Id, Name, Tag, Body;
+        public string Hard;                 // the hardship alone, for a run that pays no steel (the day's dispatch)
         public double Hull = 1, Steel = 1;
         public bool NoWhistle, Rush;        // Rush: elite raiders from the first mile, twice as many
         public int Hand;                    // more cards to choose from at every station
@@ -349,9 +350,9 @@ namespace Ironclad.Core
 
         public static readonly List<ContractDef> Contracts = new List<ContractDef>
         {
-            new ContractDef { Id = "thin", Name = "THIN PLATE", Tag = "HALF HULL · +60% STEEL", Body = "The line wants the freight through fast and light: the engine sets off with half its hull, and every mile pays 60% more steel.", Hull = 0.5, Steel = 1.6 },
-            new ContractDef { Id = "silent", Name = "SILENT RUNNING", Tag = "NO WHISTLE · +25% STEEL", Body = "Night freight through sleeping towns: the whistle stays tied down for the whole run. Every mile pays a quarter more steel.", Steel = 1.25, NoWhistle = true },
-            new ContractDef { Id = "rush", Name = "THE BARON'S BEST", Tag = "ELITES FROM MILE 1 · +1 CARD", Body = "His picked riders are out from the first mile, and twice as many of them. Every station lays one more card on the table.", Rush = true, Hand = 1 },
+            new ContractDef { Id = "thin", Name = "THIN PLATE", Tag = "HALF HULL · +60% STEEL", Hard = "HALF THE HULL", Body = "The line wants the freight through fast and light: the engine sets off with half its hull, and every mile pays 60% more steel.", Hull = 0.5, Steel = 1.6 },
+            new ContractDef { Id = "silent", Name = "SILENT RUNNING", Tag = "NO WHISTLE · +25% STEEL", Hard = "NO WHISTLE", Body = "Night freight through sleeping towns: the whistle stays tied down for the whole run. Every mile pays a quarter more steel.", Steel = 1.25, NoWhistle = true },
+            new ContractDef { Id = "rush", Name = "THE BARON'S BEST", Tag = "ELITES FROM MILE 1 · +1 CARD", Hard = "ELITES FROM MILE 1 · +1 CARD", Body = "His picked riders are out from the first mile, and twice as many of them. Every station lays one more card on the table.", Rush = true, Hand = 1 },
         };
         public static ContractDef Contract(string id) { return string.IsNullOrEmpty(id) ? null : Contracts.Find(c => c.Id == id); }
 
