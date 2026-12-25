@@ -74,6 +74,7 @@ namespace Ironclad.Core
             if (dt <= 0) return;
             if (State.startDay < 0) State.startDay = Today;
             RollTasks();
+            SeedAlbum();
             State.played += dt;
             if (!Running) { _carry = 0; return; }
             TickBoiler(Math.Min(dt, 1));

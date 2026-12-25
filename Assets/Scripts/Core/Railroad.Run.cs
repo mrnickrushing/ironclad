@@ -37,7 +37,7 @@ namespace Ironclad.Core
         {
             if (State.run != null) return false;
             if (!RouteOpen(State.route)) State.route = 0;
-            var r = new RunState { route = State.route, startBest = State.best[State.route] };
+            var r = new RunState { route = State.route, startBest = State.best[State.route], contract = ContractsOpen ? State.contract : "" };
             State.run = r;
             r.cars.Add(NewCar("engine"));
             foreach (var id in State.train) if (r.cars.Count - 1 < Slots) r.cars.Add(NewCar(id));
@@ -147,7 +147,7 @@ namespace Ironclad.Core
             // so it changes nothing else about the run.
             if (!d.Boss && !r.practice && (beside == null || !Roster.Enemy(beside.kind).Boss))
             {
-                double share = EliteChance(r.mile, Roster.Routes[r.route].Rule == "baron");
+                double share = EliteChance(r.mile, Roster.Routes[r.route].Rule == "baron" || Signed != null && Signed.Rush);
                 if (share > 0 && Hash01(e.id, r.mile) < share)
                 {
                     e.elite = 1 + Math.Min(2, (int)(Hash01(e.id * 7 + 3, r.mile) * 3));
@@ -266,7 +266,7 @@ namespace Ironclad.Core
         {
             var r = State.run;
             r.time += dt; r.mileTime += dt;
-            if (r.whistleIn > 0) r.whistleIn -= dt * (1 + 0.5 * SteamUp);      // a hot boiler builds the whistle's steam sooner
+            if (r.whistleIn > 0 && r.choked <= 0) r.whistleIn -= dt * (1 + 0.5 * SteamUp);      // a choked firebox builds no steam for it      // a hot boiler builds the whistle's steam sooner
 
             // Raiders ride in.
             if (r.queue.Count > 0 && r.enemies.Count < Roster.MaxRaiders)
@@ -320,7 +320,7 @@ namespace Ironclad.Core
                 if (d.Heal > 0)
                     foreach (var o in r.enemies)
                         if (o.hp > 0 && o.hp < o.hpMax && Sq(o.x - e.x, o.z - e.z) <= 12 * 12)
-                            o.hp = Math.Min(o.hpMax, o.hp + o.hpMax * d.Heal * (o == e ? 0.5 : 1) * dt);
+                            o.hp = Math.Min(o.hpMax, o.hp + o.hpMax * d.Heal * (o == e ? (On("drylake") ? 1.5 : 0.5) : 1) * dt);      // alone on the dry lake it has only itself to mend
                 if (e.windup > 0)
                 {
                     e.windup -= dt;
@@ -336,6 +336,7 @@ namespace Ironclad.Core
                     if (dist < best) { best = dist; target = c; }
                 }
                 if (decoy && target == last) best += 6;
+                if (d.Choke > 0) { target = 0; best = Reach(e.x, e.z, 0); }      // a saboteur passes the wagons by: it wants the firebox
                 // A boss on the move (and its escort) rides alongside the car it is working on, on its own side of
                 // the track, just inside its reach; the escort a little to either side of it, not on top of it.
                 int lane = Lane(e, d); double hx = 0, hz = 0;
@@ -367,10 +368,11 @@ namespace Ironclad.Core
                 {
                     // The Long Gun marks a car and fires when its aim is done (the whistle spoils it).
                     e.windup = d.Windup; e.aimCar = target;
-                    Warning?.Invoke(CarX(target), 0, Roster.CarLength * 1.5, d.Windup);
+                    Warning?.Invoke(CarX(target), 0, Roster.CarLength * (On("boxcanyon") ? 2.5 : 1.5), d.Windup);
                     continue;
                 }
                 Strike(target, e.damage, e);
+                if (d.Choke > 0 && r.phase == (int)Stage.Rolling) { r.choked = d.Choke; Choked?.Invoke(); }
                 if (d.Blast) { Burst?.Invoke(e.x, e.z, 4); e.hp = 0; }
                 if (r.phase != (int)Stage.Rolling) return;
             }
@@ -500,7 +502,7 @@ namespace Ironclad.Core
                 car.plating -= damage;
                 if (car.plating <= 0 && !car.down)
                 {
-                    car.plating = 0; car.down = true; car.outs++; r.legOut = true;
+                    car.plating = 0; car.down = true; car.outs++; r.legOut = true; CoolOff();
                     if (r.firstOut < 0) { r.firstOut = index; r.firstOutType = car.type; r.firstOutMile = r.mile; }
                     Stir();
                 }
@@ -510,6 +512,11 @@ namespace Ironclad.Core
             {
                 Add(r.hurtBy, by.kind, damage);
                 if (Roster.Enemy(by.kind).Range < 3) r.hurtClose += damage;
+            }
+            if (index == 0 && r.hullMax > 0)
+            {
+                r.hotHull = Math.Max(r.hotHull, Math.Min(1, (r.hull + damage) / r.hullMax));      // mended since: measured from there
+                if (r.hull / r.hullMax < r.hotHull - Roster.HotBlow) CoolOff();
             }
             Struck?.Invoke(index, damage);
             double vents = CardSum("vents");
@@ -617,6 +624,8 @@ namespace Ironclad.Core
             var d = Roster.Enemy(e.kind);
             double scrip = d.Bounty * Math.Pow(Roster.BountyPerMile, r.mile - 1) * ScripMult * BranchScrip * (e.elite > 0 ? Roster.EliteBounty : 1) * PosterScrip(e);
             r.scrip += scrip; r.kills++; if (!r.practice) State.kills++;
+            r.hot++; if (r.hot > r.hotBest) r.hotBest = r.hot;
+            if (!r.practice) Note("foe:" + e.kind);      // a rematch proves nothing for the album or the path
             PostKill(e);
             BranchPaid(r.branchScrip, scrip, BranchScrip);
             if (_from >= 0 && _from < r.cars.Count && !r.practice) Add(State.carKills, r.cars[_from].type, 1);
@@ -695,8 +704,9 @@ namespace Ironclad.Core
         {
             var r = State.run;
             int at = Math.Max(0, Math.Min(r.cars.Count - 1, e.aimCar));
-            Burst?.Invoke(CarX(at), 0, Roster.CarLength * 1.2);
-            for (int c = Math.Max(0, at - 1); c <= Math.Min(r.cars.Count - 1, at + 1) && r.phase == (int)Stage.Rolling; c++)
+            int wide = On("boxcanyon") ? 2 : 1;      // between the canyon's walls the blast carries a car further each way
+            Burst?.Invoke(CarX(at), 0, Roster.CarLength * (wide + 0.2));
+            for (int c = Math.Max(0, at - wide); c <= Math.Min(r.cars.Count - 1, at + wide) && r.phase == (int)Stage.Rolling; c++)
                 if (!r.cars[c].Out || c == 0) Strike(c, e.damage, e);
         }
 
@@ -710,6 +720,7 @@ namespace Ironclad.Core
             r.hull = Math.Min(r.hullMax, r.hull + r.hullMax * Roster.StationHull);
             foreach (var c in r.cars) { c.plating = c.platingMax; c.down = false; c.cooldown = 0; }
             r.rerolled = false;
+            if (Signed != null && !r.trial && !r.practice) Note("contract");
             if (!r.legOut) State.stationsClean++;
             if (r.cars.Count - 1 <= 2) State.stationsLight++;
             r.legOut = false;
@@ -729,7 +740,7 @@ namespace Ironclad.Core
             left.RemoveAll(c => c.Needs != null && (c.Needs == "splash" ? !shells : !r.cars.Exists(k => k.type == c.Needs)));
             left.RemoveAll(c => c.Behaviour && r.cards.Exists(p => p.card == c.Id));
             var odds = CardOdds; double epic = odds[2], rare = odds[1];
-            for (int i = 0; i < 3 + PerkLevel("hand") && left.Count > 0; i++)
+            for (int i = 0; i < 3 + PerkLevel("hand") + (Signed != null ? Signed.Hand : 0) && left.Count > 0; i++)
             {
                 int k = (int)(Roll() * left.Count);
                 double roll = Roll();
@@ -749,6 +760,7 @@ namespace Ironclad.Core
             var p = r.offer[index];
             r.offer.Clear();
             r.cards.Add(p);
+            if (!r.practice) Note("card:" + p.card);
             if (Counted) State.cardsTaken++;
             if (p.card == "hull") { r.hullMax = HullMax; r.hull = r.hullMax; }
             if (p.card == "glass") { r.hullMax = HullMax; r.hull = Math.Min(r.hull, r.hullMax); }
@@ -828,7 +840,7 @@ namespace Ironclad.Core
             return true;
         }
 
-        public bool WhistleReady { get { return Running && State.run.whistleIn <= 0; } }
+        public bool WhistleReady { get { return Running && State.run.whistleIn <= 0 && !WhistleTied; } }
 
         /// <summary>The whistle: a blast of steam that throws back and stuns every raider near the train.</summary>
         public bool Whistle()
@@ -891,6 +903,7 @@ namespace Ironclad.Core
             var r = State.run;
             r.revived = true;
             r.phase = (int)Stage.Rolling;
+            r.hot = 0; r.hotHull = Math.Min(1, Roster.ReviveHull + 0.1 * PerkLevel("wind")); r.choked = 0; r.draftLeft = 0;
             r.hull = r.hullMax * Math.Min(1, Roster.ReviveHull + 0.1 * PerkLevel("wind"));
             foreach (var c in r.cars) { c.plating = c.platingMax; c.down = false; }
             // A boss already beaten on this mile stays beaten; one still riding when the engine went rides in again.

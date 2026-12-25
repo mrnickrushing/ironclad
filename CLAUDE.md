@@ -194,3 +194,19 @@ Only one Unity Editor open at a time on this machine.
   `WebClient` is the OAuth web client "Ironclad sign-in (web)" in Google Cloud project `rushingtech-ironclad-games`
   (the Play Games project). Delete everything unlinks it. The stats worker's `/unlink` revokes Sign in with Apple
   once the secrets `APPLE_TEAM`, `APPLE_KEY_ID`, `APPLE_KEY` are set; `/erase` deletes an install's statistics.
+
+- **Stakes** (`Core/Railroad.Stakes.cs`, tests `StakesTests`, UI `UI/Cab.Stakes.cs`): the **hot run** (`run.hot` counts raiders
+  turned back; every `HotEvery` is a step of `HotStep` more scrip and steel up to `HotMost`; a wagon knocked out or `HotBlow`
+  of the hull lost ends it, `Cooled`; chip under the hull bar); **forced draught** (`ForcedDraft` from `DraftAt` pressure:
+  `DraftRate` on every gun for `DraftSeconds`, the fire back to banked; the button over the firebox); the **Saboteur**
+  (`EnemyDef.Choke`: passes the wagons for the engine, its blow chokes the firebox: no steam gift, no whistle steam,
+  `Choked`); the slow beat under a tenth of the hull (`Cab.UpdateStakes`); **contracts** (`Roster.Contracts`,
+  `SignContract`, `Signed`, open at mile 20: Thin Plate, Silent Running, The Baron's Best; `run.contract`);
+  **Today's Dispatch** (`StartDispatch`: a trial run with `run.dispatchDay`, the day's train `DispatchOf`, luck and
+  contract `DispatchTerms`; `DispatchGems` once a day at `DispatchMark`; never reported to the weekly trial board);
+  the **Conductor's Path** (`Railroad.Path`, `TakePath`, at the top of AWARDS); the **album** (`State.seen`: `card:`,
+  `foe:`, `branch:` keys, `Note`, `SeedAlbum` for older saves; title Line Historian); **wagon paint** (`Roster.Paints`,
+  `BuyPaint`, `Repaint`, `CoatOf`: gems, paint only, under WAGONS on the TRAIN screen; `Consist` tints the body). Boss
+  grounds: the Mending Wagon mends itself fast on the dry lake, the Long Gun's blast reaches two cars each way in the
+  box canyon (`Cab.GroundHint`). Telemetry: Boiler.draught/choked, Contract.signed, Dispatch.started/finished,
+  Path.taken, Paint.bought/worn.

@@ -58,7 +58,7 @@ namespace Ironclad.Core
         {
             if (!CanRematch) return false;
             var r = State.run;
-            var m = new Rematch { mile = r.mile, route = r.route, ground = r.bossGround, groundMiles = r.bossGroundMiles, scrip = r.bossScrip,
+            var m = new Rematch { mile = r.mile, route = r.route, contract = r.contract ?? "", ground = r.bossGround, groundMiles = r.bossGroundMiles, scrip = r.bossScrip,
                 hull = r.departHull < 0 ? 1 : r.departHull, lost = MarksOf(r), entry = r.bossEntry ?? new BossEntry() };
             if (m.entry.kept) m.hull = m.entry.hull;
             for (int i = 1; i < r.cars.Count; i++) m.train.Add(r.cars[i].type);
@@ -130,7 +130,7 @@ namespace Ironclad.Core
         {
             var m = State.rematch;
             if (m.mile <= 0 || State.run != null || m.field.Count != m.train.Count + 1) return false;
-            var r = new RunState { route = m.route, practice = true, mile = m.mile - 1, phase = (int)Stage.Station, startBest = State.best[m.route], rerolled = true };
+            var r = new RunState { route = m.route, practice = true, mile = m.mile - 1, phase = (int)Stage.Station, startBest = State.best[m.route], rerolled = true, contract = m.contract ?? "" };
             State.run = r;
             State.train = new List<string>(m.train);
             r.cars.Add(NewCar("engine"));

@@ -20,10 +20,10 @@ namespace Ironclad.Core
         static double NeedleAt(double t) { double p = t / Roster.NeedlePeriod % 1; return p < 0.5 ? p * 2 : 2 - p * 2; }
 
         /// <summary>How much of the boiler's gift the steam gives now: 0 banked, 1 at full.</summary>
-        public double SteamUp { get { var r = State.run; return r == null ? 0 : Math.Max(0, Math.Min(1, (r.pressure - Roster.BoilerHot) / (Roster.ValveAt - Roster.BoilerHot))); } }
+        public double SteamUp { get { var r = State.run; return r == null || r.choked > 0 ? 0 : Math.Max(0, Math.Min(1, (r.pressure - Roster.BoilerHot) / (Roster.ValveAt - Roster.BoilerHot))); } }
 
         /// <summary>What the boiler does for the guns' rate of fire.</summary>
-        public double BoilerRate { get { var r = State.run; return r == null ? 1 : (1 + Roster.BoilerRate * SteamUp) * (r.steamLeft > 0 ? Roster.SteamRate : 1); } }
+        public double BoilerRate { get { var r = State.run; return r == null ? 1 : (1 + Roster.BoilerRate * SteamUp) * (r.steamLeft > 0 ? Roster.SteamRate : 1) * (r.draftLeft > 0 ? Roster.DraftRate : 1); } }
 
         public bool FullSteam { get { var r = State.run; return r != null && r.steamLeft > 0; } }
 
@@ -38,7 +38,9 @@ namespace Ironclad.Core
             if (r.shovelIn > 0) r.shovelIn -= dt;
             if (r.steamLeft > 0) r.steamLeft = Math.Max(0, r.steamLeft - dt);
             if (r.freightLeft > 0 && (r.freightLeft -= dt) <= 0) { r.freightLeft = 0; Freight?.Invoke(false); }     // the raiders cut it off
-            double drain = Roster.BoilerDrain * (On("grade") ? 2 : 1);
+            if (r.draftLeft > 0) r.draftLeft = Math.Max(0, r.draftLeft - dt);
+            if (r.choked > 0) r.choked = Math.Max(0, r.choked - dt);
+            double drain = Roster.BoilerDrain * (On("grade") ? 2 : 1) * (r.choked > 0 ? Roster.ChokeDrain : 1);
             if (r.pressure > Roster.BoilerFloor) r.pressure = Math.Max(Roster.BoilerFloor, r.pressure - drain * dt);
             // AUTO: the fireman keeps a working fire, never a hot one.
             if (State.auto && !r.trial && r.pressure < Roster.BoilerHot && r.shovelIn <= 0)       // a trial: no fireman, the same for everyone

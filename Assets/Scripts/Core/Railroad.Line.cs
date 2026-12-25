@@ -93,6 +93,7 @@ namespace Ironclad.Core
             if (id != Roster.MainLine) Add(r.rode, id, 1);
             r.leg.Add(id);
             r.boostKind = id; r.boostMiles = b.Miles;
+            Note("branch:" + id);
             if (id == Roster.MainLine) return;
             State.choicesTaken++; State.junctions++;
             switch (id)

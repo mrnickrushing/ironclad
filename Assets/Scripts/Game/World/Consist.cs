@@ -666,6 +666,8 @@ namespace Ironclad.Game
                 // The whole train wears the theme: every wagon's body takes its tint.
                 var th = Roster.Skin(skin) ?? Roster.Skins[0];
                 var wear = new Color((float)th.WR, (float)th.WG, (float)th.WB);
+                var coat = S != null ? S.CoatOf(type) : null;      // a wagon's own paint goes over the livery's
+                if (coat != null) wear = new Color((float)coat.R, (float)coat.G, (float)coat.B);
                 if (wear != Color.white)
                     foreach (var mr in v.Body.GetComponentsInChildren<MeshRenderer>())
                     {
@@ -831,6 +833,12 @@ namespace Ironclad.Game
                     Lineside.Tall("dynamite", body, 0.7f).localPosition = new Vector3(0, 0.85f, -0.25f);
                     v.Height = 2.2f;
                     break;
+                case "saboteur":
+                    // A runner in dark clothes with a sack of wet ash for the firebox.
+                    Man(body, e.id, 1.45f, "walk", striders);
+                    Lineside.Tall("box", body, 0.6f, new Color(0.35f, 0.4f, 0.6f)).localPosition = new Vector3(0, 0.95f, -0.3f);
+                    v.Height = 2.2f;
+                    break;
                 case "gunwagon":
                     Lineside.Along("west_cart", body, 3.4f).localRotation = Quaternion.Euler(0, -90, 0);
                     Lineside.Along("horse_f", body, 2.6f, false, HorseTint(e.id)).localPosition = new Vector3(0, 0, 2.9f); body.GetChild(1).localRotation = Quaternion.Euler(0, -90, 0);
@@ -962,6 +970,7 @@ namespace Ironclad.Game
             else types.AddRange(s.State.train.GetRange(0, Mathf.Min(s.State.train.Count, s.Slots)));
             string key = string.Join(",", types) + "|" + SkinNow + "|";
             foreach (var ty in types) key += s.CarTier(ty);
+            foreach (var ct in s.State.coats) key += "|" + ct.car + ":" + ct.paint;
             if (key != _trainKey) { _trainKey = key; BuildTrain(types); }
 
             bool stopped = r == null || r.phase != (int)Stage.Rolling;
