@@ -270,7 +270,7 @@ namespace Ironclad.Game
         {
             var s = S;
             var card = Placard(1320, 760, "SERVICE MARKS");
-            const int cols = 5; const float w = 244, h = 112;
+            const int cols = 5; const float w = 244, h = 150;
             for (int i = 0; i < Railroad.Marks.Count; i++)
             {
                 var m = Railroad.Marks[i];
@@ -279,8 +279,9 @@ namespace Ironclad.Game
                 cell.rectTransform.Pin(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((i % cols - (cols - 1) * 0.5f) * (w + 8), -100 - (i / cols) * (h + 8)), new Vector2(w, h));
                 var n = Plates.Lettering("N", cell.transform, m.Name, 24, Plates.Ink, TextAnchor.UpperCenter); n.rectTransform.Spread(); n.rectTransform.offsetMin = new Vector2(8, 0); n.rectTransform.offsetMax = new Vector2(-8, -8);
                 n.resizeTextForBestFit = true; n.resizeTextMinSize = 14; n.resizeTextMaxSize = 24; n.verticalOverflow = VerticalWrapMode.Truncate;
-                string goal = tier >= m.At.Length ? Readout.Count(s.MarkCount(m)) + " " + m.Unit : Readout.Count(s.MarkCount(m)) + " / " + Readout.Count(m.At[tier]) + " " + m.Unit;
-                var b = Plates.Lettering("B", cell.transform, "<color=#B8860B>" + tier + " of " + m.At.Length + " marks</color>\n" + goal, 18, Plates.Dim, TextAnchor.LowerCenter, false); b.rectTransform.Spread(); b.rectTransform.offsetMin = new Vector2(6, 8); b.rectTransform.offsetMax = new Vector2(-6, -36);
+                string goal = tier >= m.At.Length ? Readout.Count(s.MarkCount(m)) + " " + m.Short : Readout.Count(s.MarkCount(m)) + " / " + Readout.Count(m.At[tier]) + " " + m.Short;
+                var b = Plates.Lettering("B", cell.transform, "<color=#8A6508>" + tier + " of " + m.At.Length + " marks</color>\n" + goal, 20, Plates.Dim, TextAnchor.LowerCenter, false); b.rectTransform.Spread(); b.rectTransform.offsetMin = new Vector2(6, 12); b.rectTransform.offsetMax = new Vector2(-6, -44);
+                b.resizeTextForBestFit = true; b.resizeTextMinSize = 13; b.resizeTextMaxSize = 20;
             }
             Plates.Lettering("T", card, s.MarksHave + " of " + Railroad.MarksTotal + " collected" + (s.MarksReady > 0 ? "  ·  " + s.MarksReady + " waiting on AWARDS" : ""), 28, Plates.Ink, TextAnchor.MiddleLeft).rectTransform.Pin(new Vector2(0, 0), new Vector2(0, 0), new Vector2(36, 44), new Vector2(760, 44));
             var no = Plates.Button("No", card, "CLOSE", Plates.Blue, CloseCard, 34); ((RectTransform)no.transform).Pin(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-26, 22), new Vector2(240, 84));

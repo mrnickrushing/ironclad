@@ -18,7 +18,7 @@ namespace Ironclad.Core
     /// <summary>A wagon's or a boss's service marks: three along one count (beside the older masteries in Railroad.Meta).</summary>
     public sealed class MarkDef
     {
-        public string Id, Subject, Name, Unit;
+        public string Id, Subject, Name, Unit, Short;
         public int[] At;
         public bool Haul, Foe;
     }
@@ -228,10 +228,10 @@ namespace Ironclad.Core
                 if (_marks != null) return _marks;
                 var list = new List<MarkDef>();
                 foreach (var c in Roster.Cars)
-                    list.Add(c.Damage > 0 ? new MarkDef { Id = "car:" + c.Id, Subject = c.Id, Name = c.Name, Unit = "raiders turned back", At = Roster.GunMarks }
-                                          : new MarkDef { Id = "car:" + c.Id, Subject = c.Id, Name = c.Name, Unit = "miles hauled", At = Roster.HaulMarks, Haul = true });
+                    list.Add(c.Damage > 0 ? new MarkDef { Id = "car:" + c.Id, Subject = c.Id, Name = c.Name, Unit = "raiders turned back", Short = "turned back", At = Roster.GunMarks }
+                                          : new MarkDef { Id = "car:" + c.Id, Subject = c.Id, Name = c.Name, Unit = "miles hauled", Short = "miles hauled", At = Roster.HaulMarks, Haul = true });
                 foreach (var e in Roster.Enemies)
-                    if (e.Boss) list.Add(new MarkDef { Id = "foe:" + e.Id, Subject = e.Id, Name = e.Name, Unit = "times brought down", At = Roster.BossMarks, Foe = true });
+                    if (e.Boss) list.Add(new MarkDef { Id = "foe:" + e.Id, Subject = e.Id, Name = e.Name, Unit = "times brought down", Short = "brought down", At = Roster.BossMarks, Foe = true });
                 return _marks = list;
             }
         }
