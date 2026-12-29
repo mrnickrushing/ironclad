@@ -25,10 +25,25 @@ const INSERT = `INSERT INTO signals (${COLUMNS.join(", ")}) VALUES (${COLUMNS.ma
 
 const reply = (status, text) => new Response(text, { status, headers: { "content-type": "text/plain" } });
 
+// All the games' servers share one Cloudflare account and its free daily allowance of database writes, so each game
+// files at most a day's share (many times what its players send). Rows are numbered in the order they arrive: when the
+// row DAY_SHARE back also came today, the share is used up. The game keeps what is refused and sends it later.
+const DAY_SHARE = 3000;
+async function full(env) {
+  const row = await env.DB.prepare("SELECT arrived AS at FROM signals WHERE id <= (SELECT MAX(id) FROM signals) - ? ORDER BY id DESC LIMIT 1").bind(DAY_SHARE - 1).first();
+  return !!row && row.at >= new Date().toISOString().slice(0, 10);
+}
+
+// Posts from one address: 30 a minute (GATE in wrangler.toml). The address is only counted inside Cloudflare's limiter
+// for that minute; it is not stored.
+const busy = async (req, env) => req.method === "POST" && env.GATE
+  && !(await env.GATE.limit({ key: req.headers.get("cf-connecting-ip") || "" })).success;
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/ping") return reply(200, "ok");
+    if (await busy(request, env)) return reply(429, "slow down");
     if (pathname === "/apple/arrive") return arrive(request, env);
     if (pathname === "/apple/collect") return collect(request, env);
     if (pathname === "/erase" || pathname === "/unlink") {
@@ -57,6 +72,7 @@ export default {
       if (row.problem) return reply(422, row.problem);
       rows.push(row);
     }
+    if (await full(env)) return reply(429, "full for today");
     const insert = env.DB.prepare(INSERT);
     await env.DB.batch(rows.map(r => insert.bind(...COLUMNS.map(c => r[c]))));
     return reply(200, String(rows.length));

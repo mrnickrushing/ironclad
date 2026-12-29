@@ -11,3 +11,9 @@ database_id = "d0d2bc9a-232d-4808-a001-264c79141669"
 
 [triggers]
 crons = ["41 3 * * *"]    # nightly tidy: signals older than 400 days go
+
+# Posts from one address: 30 a minute.
+[[ratelimits]]
+name = "GATE"
+namespace_id = "2705"
+simple = { limit = 30, period = 60 }
