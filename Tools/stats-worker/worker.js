@@ -21,14 +21,30 @@ const WORD = /^[A-Za-z][\w.-]{0,63}$/;
 const DEVICE = /^[0-9a-f]{64}$/;
 const COLUMNS = ["arrived", "made", "device", "sitting", "name", "test", "n", "line", "mile", "best_mile", "lines_open",
                  "minutes", "version", "platform", "model", "data"];
-const INSERT = `INSERT INTO signals (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map(() => "?").join(", ")})`;
+const INSERT = `INSERT INTO signals (${COLUMNS.join(", ")}) SELECT ${COLUMNS.map(() => "?").join(", ")} `;
 
 const reply = (status, text) => new Response(text, { status, headers: { "content-type": "text/plain" } });
+
+// All the games' servers share one Cloudflare account and its free daily allowance of database writes, so each game
+// files at most a day's share (many times what its players send). Rows are numbered in the order they arrive: there is
+// room while the last DAY_SHARE numbers reach back before today. Each insert checks it, so posts that overlap can't slip
+// past. What doesn't fit is dropped with a 200: the game resends a refused batch at once, for as long as it is refused.
+// shortcut: this table reuses the numbers of rows erased at its end, so erasing makes room again; count days in a table
+// of their own if that is ever abused.
+const DAY_SHARE = 3000;
+const ROOM = `WHERE COALESCE((SELECT MAX(id) FROM signals), 0) < ${DAY_SHARE} ` +
+  `OR (SELECT arrived FROM signals WHERE id > (SELECT MAX(id) FROM signals) - ${DAY_SHARE} ORDER BY id LIMIT 1) < ?`;
+
+// Posts from one address: 30 a minute (GATE in wrangler.toml). The address is only counted inside Cloudflare's limiter
+// for that minute; it is not stored.
+const busy = async (req, env) => req.method === "POST" && env.GATE
+  && !(await env.GATE.limit({ key: req.headers.get("cf-connecting-ip") || "" })).success;
 
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/ping") return reply(200, "ok");
+    if (await busy(request, env)) return pathname === "/ingest" ? reply(200, "0") : reply(429, "slow down");
     if (pathname === "/apple/arrive") return arrive(request, env);
     if (pathname === "/apple/collect") return collect(request, env);
     if (pathname === "/erase" || pathname === "/unlink") {
@@ -57,8 +73,8 @@ export default {
       if (row.problem) return reply(422, row.problem);
       rows.push(row);
     }
-    const insert = env.DB.prepare(INSERT);
-    await env.DB.batch(rows.map(r => insert.bind(...COLUMNS.map(c => r[c]))));
+    const insert = env.DB.prepare(INSERT + ROOM);
+    await env.DB.batch(rows.map(r => insert.bind(...COLUMNS.map(c => r[c]), arrived.slice(0, 10))));
     return reply(200, String(rows.length));
   },
 
